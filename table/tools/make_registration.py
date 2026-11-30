@@ -479,6 +479,8 @@ CHECK = {
                         "actual": {}, "expected": {}}}},
                     # 2.6.0：按格核对（cell、text）的条目另带（mengosv2 17 TL-21a report.checks 契约）——牵涉的格、恒真、读出量、作者提示、自检
                     "message": {"type": "string"}, "hint": {"type": "string"}, "restates": {"type": "boolean"}, "self": {"type": "boolean"},
+                    # 2.6.2（17 TL-21a 条目契约加可选 na）：被核的对象没有数据行，这条这次不适用；verdict 照常给
+                    "na": {"type": "boolean"},
                     "cells": {"type": "object", "properties": {"target": POS, "reads": {"type": "array", "items": POS}}},
                     "inputs": {"type": "array", "items": POS}}}},
                 "table_sha256": SHA,

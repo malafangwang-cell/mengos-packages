@@ -99,7 +99,8 @@ def builtin(t: Table, optional=None):
                  and c.key not in skip and c.title not in skip and c.numbering is None]   # 编号列由工具编，可以整列为空
         out.append({"line": 0, "src": f"(内置) {sh.name}：没有整列为空", "kind": "empty_column",
                     "verdict": "fail" if empty else "pass",
-                    **({"where": [c.title for c in empty], "reason": "这些列一个值都没有"} if empty else {})})
+                    **({"where": [c.title for c in empty], "reason": "这些列一个值都没有"} if empty else {}),
+                    **({"na": True} if not sh.rows else {})})
         hits = []
         for ri, r in enumerate(sh.rows):
             for j, (c, v) in enumerate(zip(sh.columns, r)):
@@ -107,7 +108,8 @@ def builtin(t: Table, optional=None):
                     hits.append(_cell(sh, ri, j))
         out.append({"line": 0, "src": f"(内置) {sh.name}：没有“待补”“TODO”之类占位", "kind": "placeholder",
                     "verdict": "fail" if hits else "pass",
-                    **({"where": hits[:MAX_WHERE], "actual": len(hits)} if hits else {})})
+                    **({"where": hits[:MAX_WHERE], "actual": len(hits)} if hits else {}),
+                    **({"na": True} if not sh.rows else {})})
         blank = [ri for ri, r in enumerate(sh.rows) if all(v is None for c, v in zip(sh.columns, r) if c.formula is None and c.numbering is None)]
         if blank:      # 2.2.0：空行不算错，只提示（T2-03）；只在有空行时出这一条，原有各条的次序不变
             out.append({"line": 0, "src": f"(内置) {sh.name}：有没有整行为空的行", "kind": "empty_row", "verdict": "pass",
@@ -259,10 +261,40 @@ def run_checks(t: Table, expect):
             if current is not None and "sheet" not in p[2]:
                 p[2]["sheet"] = current
             c = _one(t, no, src, *p)
+            if _not_applicable(t, *p):
+                c["na"] = True
             if hint is not None:
                 c["hint"] = hint
             checks.append(c)
     return checks, assumptions
+
+
+# 2.6.2（结果分级 步 5，17 TL-21a 条目契约加可选 na）：被核的对象没有数据行 ⟹ 这条核对项这次不适用，条目标 na: true；
+#   verdict 照常给（老引擎读到新回执行为不变），总判定不变。哪些写法标：按表核内容的五类（nonempty、unique、range、total、sorted）
+#   指明的表没有数据行；跨表两类（match、sum_equal）目标表没有数据行，或来源表全都没有数据行；sheet=* 的：全部表都没有数据行；
+#   内置“没有整列为空”“没有占位”：那张表没有数据行。不标：columns、order、optional、rows（核表头、列序、可空列、行数），
+#   按格的 cell / text，以及表不存在（那是不过）。
+_NA_CONTENT = ("nonempty", "unique", "range", "total", "sorted")
+
+
+def _not_applicable(t, kind, names, params, flags):
+    if kind in ("match", "sum_equal"):
+        tgt, _ = _find_sheet(t, params["sheet"]) if "sheet" in params else (None, None)
+        if tgt is None:
+            return False
+        src_key = "against" if kind == "match" else "from"
+        others = [_find_sheet(t, x.strip())[0] for x in params.get(src_key, "").split(",") if x.strip()]
+        if not others or any(o is None for o in others):
+            return False
+        return not tgt.rows or all(not o.rows for o in others)
+    if kind not in _NA_CONTENT:
+        return False
+    if not t.sheets:
+        return False
+    if params.get("sheet") == "*":
+        return all(not sh.rows for sh in t.sheets)
+    sh, _ = _sheet_of(t, params, 0)
+    return sh is not None and not sh.rows
 
 
 def _one(t, line, src, kind, names, params, flags):
