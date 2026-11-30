@@ -252,7 +252,7 @@ def infer_type(values):
 # ---------------------------------------------------------------- 结构
 class Column:
     __slots__ = ("key", "title", "type", "unit", "decimals", "formula", "node", "align", "width", "inferred",
-                 "style", "date_format", "thousands", "numbering", "identifier", "required", "count")
+                 "style", "date_format", "thousands", "numbering", "identifier", "required", "count", "alias")
 
     def to_json(self):
         o = {"key": self.key, "title": self.title, "type": self.type}
@@ -279,6 +279,8 @@ class Column:
             o["required"] = True          # 2.4.0：必填列（只在为真时写出，旧表的表模型逐字节不变）
         if getattr(self, "count", False):
             o["count"] = True             # 2.5.1：只认经 $count 写入的格（只在为真时写出）
+        if getattr(self, "alias", None):
+            o["alias"] = self.alias       # 2.6.1：被丢掉的不合规 key（只在有时写出；表模型重读时照样认它，公式不失效）
         return o
 
     @property
@@ -305,10 +307,13 @@ class Sheet:
         return next(c for c in self.columns if c.key == key)
 
     def find(self, name):
-        """按 key 或列标题找列；找不到返回 None。"""
+        """按 key 或列标题找列；找不到返回 None。2.6.1：被丢掉的不合规 key 作别名，排在 key 之后、标题之前。"""
         n = _norm(name)
         for c in self.columns:
             if c.key == name:
+                return c
+        for c in self.columns:
+            if getattr(c, "alias", None) and _norm(c.alias) == n:
                 return c
         for c in self.columns:
             if _norm(c.title) == n:
@@ -676,10 +681,20 @@ def _sheet(s, where, i, t, used, from_model, build=False) -> Sheet:
         raise BadInput("rows 是行的数组：每行是一个数组（按列的顺序）或一个对象（列名 → 值）", f"{where}.rows")
     if len(rows) > MAX_ROWS:
         raise BadInput(f"一张表最多 {MAX_ROWS:,} 行", f"{where}.rows")
-    sh.columns = [_column(c, f"{where}.columns[{j}]", j) for j, c in enumerate(cols)]
+    split = [_drop_bad_key(c, f"{where}.columns[{j}]", t, from_model) for j, c in enumerate(cols)]
+    sh.columns = [_column(c, f"{where}.columns[{j}]", j) for j, (c, _) in enumerate(split)]
+    for col, (_, alias) in zip(sh.columns, split):
+        col.alias = alias
     keys = [c.key for c in sh.columns]
     if len(set(keys)) != len(keys):
         dup = next(k for k in keys if keys.count(k) > 1)
+        raise BadInput(f"列的 key 重复：{dup}", f"{where}.columns")
+    # 2.6.1（验收返工）：被丢掉的不合规 key 留作别名，几列写了同一个（比时同 Sheet.find：NFKC、去空白、不分大小写）⟹ 与合规 key 重复同样拒、同一句拒因
+    #   （否则只有第一列认得到，后面的列静默留空）
+    aliases = [c.alias for c in sh.columns if getattr(c, "alias", None)]
+    normed = [_norm(a) for a in aliases]
+    if len(set(normed)) != len(normed):
+        dup = next(a for a, n in zip(aliases, normed) if normed.count(n) > 1)
         raise BadInput(f"列的 key 重复：{dup}", f"{where}.columns")
     titles = [_norm(c.title) for c in sh.columns]
     if len(set(titles)) != len(titles):
@@ -836,6 +851,26 @@ def _declared_types(s, sh, where, errs=None):
             if errs is None:
                 raise e
             errs.append(e)          # 2.3.5：各列独立，收齐后与行宽、逐格的错误一起报
+
+
+def _drop_bad_key(c, where, t, from_model=False):
+    """2.6.1（mengosv2 读图器 2.0 第 2 轮 T6）：列的 key 是字符串、但写了不合规的字符（如中文）⟹ 不拒整张表：这个 key 不作 key
+    （key 由工具照“没写 key”补成 c<序号>），留作这一列的别名——对象行、公式、核对项里写它照样找得到这一列（Sheet.find：key、别名、标题依次认）；
+    回执 warnings 记一条。表模型里写出别名（alias，只在有时写出），重读表模型时照样认。返回 (去掉 key 的列, 别名或 None)。
+    提示文字是逐字稿草稿（进模型的文字，待调度过目）。"""
+    if not isinstance(c, dict):
+        return c, None
+    if from_model and "alias" in c:           # 表模型重读：别名是工具自己写的
+        alias = c["alias"]
+        if not isinstance(alias, str) or not alias or len(alias) > 200:
+            raise BadInput("alias 是字符串：表模型里被丢掉的 key", f"{where}.alias")
+        return {k: v for k, v in c.items() if k != "alias"}, alias
+    if isinstance(c.get("key"), str) and c["key"] and not KEY_RE.match(c["key"]):
+        t.warnings.append({"where": f"{where}.key", "code": "key_dropped",
+                           "message": f"列“{c.get('title')}”的 key“{c['key']}”不合规（key 由字母、数字、下划线组成，字母或下划线开头，最多 32 个字符），"
+                                      f"工具另编了 key；写“{c['key']}”的地方照样认这一列"})
+        return {k: v for k, v in c.items() if k != "key"}, c["key"]
+    return c, None
 
 
 def _column(c, where, j) -> Column:
@@ -1147,7 +1182,7 @@ def locate(t, addr):
         raise LocateFail("sheet", addr)
     col = sh.find(parts[2].strip())
     if col is None:
-        col = next((c for c in sh.columns if squash(c.key) == cn or squash(c.title) == cn), None)
+        col = next((c for c in sh.columns if squash(c.key) == cn or squash(c.title) == cn or (getattr(c, "alias", None) and squash(c.alias) == cn)), None)
     if col is None:
         raise LocateFail("col", addr)
     j = sh.columns.index(col)

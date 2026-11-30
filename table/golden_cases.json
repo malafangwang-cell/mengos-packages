@@ -18236,6 +18236,73 @@
   }
  },
  {
+  "id": "b_key_dropped_261",
+  "note": "2.6.1：列的 key 写了不合规的字符（中文）⟹ 不拒整张表，工具另编 key，原 key 留作别名（公式、对象行照样认），warnings 记一条",
+  "tool": "table.build",
+  "payload": {
+   "table": {
+    "title": "虚构表",
+    "columns": [
+     {
+      "key": "名目",
+      "title": "名目"
+     },
+     {
+      "key": "数值",
+      "title": "数值",
+      "type": "number"
+     },
+     {
+      "key": "two",
+      "title": "两倍",
+      "type": "number",
+      "formula": "数值 * 2"
+     },
+     {
+      "key": "three",
+      "title": "三倍",
+      "type": "number",
+      "formula": "数值 * 3"
+     }
+    ],
+    "rows": [
+     [
+      "甲",
+      3,
+      null,
+      null
+     ],
+     {
+      "名目": "乙",
+      "数值": 4
+     }
+    ]
+   }
+  },
+  "expect": {
+   "sheets[0].columns": [
+    "名目",
+    "数值",
+    "两倍",
+    "三倍"
+   ],
+   "sheets[0].rows": 2,
+   "warning_codes": [
+    "key_dropped",
+    "key_dropped"
+   ],
+   "model_contains": [
+    "\"key\":\"c1\"",
+    "\"alias\":\"名目\"",
+    "\"alias\":\"数值\"",
+    "\"6\"",
+    "\"8\"",
+    "\"9\"",
+    "\"12\""
+   ]
+  }
+ },
+ {
   "id": "c_pass",
   "note": "列、唯一、非空、合计、行数全过",
   "tool": "table.check",

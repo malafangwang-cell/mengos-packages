@@ -32,7 +32,8 @@ def strip_250(schema):
                     v = v.replace(x, "")
                 out[k] = v
             elif k == "properties" and isinstance(v, dict) and v.get("count") == {"type": "boolean"} and "required" in v:
-                out[k] = {pk: walk(pv) for pk, pv in v.items() if pk != "count"}   # 2.5.1：列属性 count
+                # 2.5.1：列属性 count；2.6.1（mengosv2 第 2 轮 T6）：列 key 的签名换回 ID 的 pattern（不合规的 key 改由执行体丢掉）
+                out[k] = {pk: (dict(mr.ID) if pk == "key" and pv == getattr(mr, "COL_KEY", None) else walk(pv)) for pk, pv in v.items() if pk != "count"}
             else:
                 out[k] = walk(v)
         return out

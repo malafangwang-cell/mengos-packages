@@ -65,11 +65,14 @@ ROW_STYLES = {"type": "array", "maxItems": len(ROW_KINDS), "items": {
     "type": "object", "required": ["kind"], "additionalProperties": False,
     "properties": {"kind": {"enum": list(ROW_KINDS)}, "style": STYLE}}}
 
+# 2.6.1（mengosv2 读图器 2.0 第 2 轮 T6）：列的 key 在签名里只要求是字符串——写了不合规的字符（如中文）时不再整张表被引擎拒收，
+#   由执行体丢掉这个 key、按标题引用、回执 warnings 记一条（model._drop_bad_key）。说明文字不改（仍写“字母、数字、下划线”）
+COL_KEY = {"type": "string", "minLength": 1, "maxLength": 200}
 COLUMN = {
     "oneOf": [
         {"type": "string", "minLength": 1, "maxLength": 200},
         {"type": "object", "required": ["title"], "additionalProperties": False, "properties": {
-            "key": ID,
+            "key": COL_KEY,
             "title": {"type": "string", "minLength": 1, "maxLength": 200},
             "type": {"enum": ["text", "integer", "number", "money", "percent", "date", "bool"]},
             "unit": {"type": "string", "maxLength": 40},
