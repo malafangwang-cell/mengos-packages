@@ -1,4 +1,16 @@
-# table 2.6.3 — 表格交付物包
+# table 2.6.4 — 表格交付物包
+
+> 2.6.4（mengosv2 工程设计-残差契约口径 2026-12-01 §T；用户 2026-12-01 批的一句话规则，新句式逐字确认）：
+> 残差 = 每条要求的未满足部分，按该要求本身的粒度如实给出：哪条要求、哪几处、还差多少；不给原因，不给改法，不复述对方现在写了什么。
+> **failed**（`table.check`，17 TL-21a report.pointer）：句式 F1–F6，常量在 `checker.py` 的 `FAIL_*`——
+> `核对项“<原文>”未满足`（cell、text 类与没有位置可说的整类）；`……未满足：<where 前 5 项>[ 等 <n> 处]`；`……未满足：缺表 <表名>`（本工具自己判定，不解析 reason）；
+> `……未满足：还差 <k> 行` / `多了 <k> 行`；作者的“# 提示”照附 `。提示：<提示>`。整类在前、按格同一行并成一句（“；”）不变。
+> 不再出现“没过：<reason>”“（现有…要求…）”“现为…应等于…把这一格改成它”与自检类“不要直接改它，重新读…”——这些照旧留在 `checks` 条目的 `reason`、`message` 里（审核记录，条目逐字不变）。
+> **unfilled**（`table.build`，17 TL-30e）：句式 U1–U7，常量在 `model.py` 的 `UNFILLED_*`——`<格> 未填`、`表 <id> 没有数据行`（不变）；`<格> 没有收`；`表 <名> 第 <n> 行没有收`；
+> `表 <id> 列 <key>（<title>）的公式没有算出值`；`<格> 没有算出值`；`表的最上一层的 <键> 没有收`。原来写在未填项里的原因原句移到回执 `warnings` 末尾
+> （code：`top_level_dropped`、`formula_dropped`、`column_dropped`、`row_dropped`、`cell_dropped`、`expr_fail`），`stats.warnings` 不计。
+> 卡上 `unfilled` 的说明改为“未填项：必填列没有值的格、没有收或没有算出值的格、没有数据行的表，每处一条，只说是哪一处；为空表示没有未填项”。函数集、`x-mengos-expr-params`、build 卡分工句不变。
+> lock 变，须重新认证与人签。验收在 `tests/test_264_contract.py`。
 
 > 2.6.3（mengosv2 工程设计-E6修法 2026-12-01 §A、§E）：
 > **A**：`table.check` 回执的 `failed`（核验接入声明的 `pointer`）收齐整表类没过的核对项——`rows`、`columns`、`order`、`unique`、`nonempty`、`range`、`total`、`sorted`、`match`、`sum_equal` 与 `(内置)` 各条，

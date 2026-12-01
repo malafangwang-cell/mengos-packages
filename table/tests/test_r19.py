@@ -81,7 +81,9 @@ def test_a1_4_bad_refs_only_cost_that_cell(tmp_path, expr, needle):
     t["sheets"][0]["rows"] += [{"$id": "e1", "项名": "空格"}, {"$id": "d1", "项名": "同名", "值": 1}, {"$id": "d2", "项名": "同名", "值": 2}]
     t["sheets"][1]["rows"].append({"$id": "b2", "产品名称": "上立柱", "$count": {"数量": {"$expr": expr}}})
     out = build(t, tmp_path)
-    assert any(u.startswith("总清单/上立柱/数量 算不出：") and needle in u for u in out["unfilled"]), out["unfilled"]
+    # 2.6.4（残差契约口径 U6）：未填项只说哪一格没有算出值；原因（r19 A4 的原句）进回执 warnings
+    assert "总清单/上立柱/数量 没有算出值" in out["unfilled"], out["unfilled"]
+    assert any(w["message"].startswith("总清单/上立柱/数量 算不出：") and needle in w["message"] for w in out["warnings"]), out["warnings"]
     assert values(t)[("总清单", "下立柱", "数量")] == 20           # 其余格照常
 
 
@@ -90,7 +92,8 @@ def test_a1_4_cycle(tmp_path):
     t["sheets"][1]["rows"] += [{"$id": "c1", "产品名称": "甲", "数量": {"$expr": "总清单/乙/数量 + 1"}},
                                {"$id": "c2", "产品名称": "乙", "数量": {"$expr": "总清单/甲/数量 + 1"}}]
     out = build(t, tmp_path)
-    assert "总清单/甲/数量 算不出：这几格互相引用成了环：总清单/甲/数量、总清单/乙/数量" in out["unfilled"]
+    assert "总清单/甲/数量 没有算出值" in out["unfilled"]                                 # 2.6.4：U6；原因进 warnings
+    assert "总清单/甲/数量 算不出：这几格互相引用成了环：总清单/甲/数量、总清单/乙/数量" in [w["message"] for w in out["warnings"]]
 
 
 def test_a1_5_old_at_form_still_works(tmp_path):
@@ -121,7 +124,8 @@ def test_a4_trace_to_deepest_empty_cell(tmp_path):
         _facts([{"$id": "a", "项名": "托盘数"}, {"$id": "b", "项名": "排数", "值": {"$expr": "排布事实/托盘数/值 / 10"}}]),
         _bom([{"$id": "x", "产品名称": "下立柱", "数量": {"$expr": "排布事实/排数/值 * 2"}}])]}
     out = build(t, tmp_path)
-    assert "总清单/下立柱/数量 算不出：它要用的 排布事实/排数/值 还是空的（一路追到：排布事实/托盘数/值）" in out["unfilled"]
+    assert "总清单/下立柱/数量 没有算出值" in out["unfilled"]                             # 2.6.4：U6；一路追到的原句进 warnings
+    assert "总清单/下立柱/数量 算不出：它要用的 排布事实/排数/值 还是空的（一路追到：排布事实/托盘数/值）" in [w["message"] for w in out["warnings"]]
     assert not any(u == "总清单/下立柱/数量 未填" for u in out["unfilled"])
 
 
@@ -134,7 +138,7 @@ def test_a6_same_label_in_check_unfilled_and_label_function(tmp_path):
     label = model.cell_label(tm, tm.sheets[0], 0, 2)
     assert label == "排布事实/列数/值"
     assert out["unfilled"] == [f"{label} 未填"]
-    assert [f for f in chk["failed"] if not f.startswith("核对项“")][0].startswith(f"{label} 还是空的")   # 2.6.3：整表类（内置“没有整列为空”）排在前面
+    assert f"核对项“cell {label} = 10”未满足" in chk["failed"]   # 2.6.4：F1，格的位置就在核对项原文里（原：<格> 还是空的…）
     for s in out["unfilled"] + chk["failed"]:
         assert "/table/sheets/" not in s and "@" not in s
 

@@ -1,7 +1,7 @@
 {
   "family": "table",
   "family_version": "2.2.0",
-  "lock_hash": "775b98d390a28ed9",
+  "lock_hash": "0fac44a63838b993",
   "note": "字段严格按 kernel-spec 17 章 TL-6；族名在顶层 family，由引擎下发到各件。cost 的 latency 与 timeout 单位为毫秒，price 为每次调用的平台计价单位。选择金样（TL-12 ⑥）是认证材料，在 selection_cases.json。类型由本包的 mengos-package.json 声明、经安装器入册（TL-25）；verdict 为平台类型。文件产出按 TL-9a：结果对象顶层的 files。本包按安装包交付，仓库现行结构如需额外字段，报工具侧补入，施工方不改包内文件。",
   "units": [
     {
@@ -2542,7 +2542,7 @@
                 "type": "string"
               },
               "x-mengos-unfilled": true,
-              "description": "未填项：必填列（required）没有值的格，以及没有数据行的表，每处一条；为空表示没有未填项"
+              "description": "未填项：必填列没有值的格、没有收或没有算出值的格、没有数据行的表，每处一条，只说是哪一处；为空表示没有未填项"
             }
           }
         }
@@ -2712,7 +2712,7 @@
           "不直接交 PDF"
         ]
       },
-      "version": "775b98d390a28ed9"
+      "version": "0fac44a63838b993"
     },
     {
       "tool_id": "table.check",
@@ -5333,7 +5333,7 @@
           "checks": "/checks"
         }
       },
-      "version": "775b98d390a28ed9"
+      "version": "0fac44a63838b993"
     },
     {
       "tool_id": "table.export",
@@ -7766,7 +7766,7 @@
           "不读入已有的 Excel 文件"
         ]
       },
-      "version": "775b98d390a28ed9"
+      "version": "0fac44a63838b993"
     }
   ]
 }

@@ -307,7 +307,7 @@ def _one(t, line, src, kind, names, params, flags):
         return _cross(t, line, src, kind, names, params, base)
     sh, err = _sheet_of(t, params, line)
     if sh is None:
-        return {**base, "verdict": "fail", "reason": err}
+        return {**base, "verdict": "fail", "reason": err, MISSING_SHEET_KEY: params["sheet"]}
     lang = t.lang
     if kind == "rows":
         if names:
@@ -452,7 +452,7 @@ def _cross(t, line, src, kind, names, params, base):
         raise ExpectError(f"{kind} 要写 sheet=目标表", line)
     tgt, err = _find_sheet(t, params["sheet"])
     if tgt is None:
-        return {**base, "verdict": "fail", "reason": err}
+        return {**base, "verdict": "fail", "reason": err, MISSING_SHEET_KEY: params["sheet"]}
     src_key = "against" if kind == "match" else "from"
     if src_key not in params:
         raise ExpectError(f"{kind} 要写 {src_key}=表[,表]", line)
@@ -460,7 +460,7 @@ def _cross(t, line, src, kind, names, params, base):
     for x in params[src_key].split(","):
         o, err = _find_sheet(t, x.strip())
         if o is None:
-            return {**base, "verdict": "fail", "reason": err}
+            return {**base, "verdict": "fail", "reason": err, MISSING_SHEET_KEY: x.strip()}
         others.append(o)
     col_name = names[0]
     tc = tgt.find(col_name)
@@ -698,6 +698,7 @@ def _eval_expr(t, expr, reads=None, nodes=None):
 # 提示是规范包的内容，表格工具不解释：核对项未过时原样接在那句话的末尾，通过时不出现。
 HINT_RE = re.compile(r"\s+#\s*提示[:：]\s*(.+?)\s*$")
 HINT_JOIN = "。提示："
+# 2.6.4：下面三句（及按格两类的“现为…应等于…改成它”）只留在 checks 条目的 message 里（审核记录），不再进 failed。
 SELF_CHECK_FAIL = "{me} 现为 {val}，核对项‘{src}’不过；这一格是算出来的，不要直接改它，重新读它用到的读出量：{inputs}"          # 进模型的话：<原话>。提示：<作者的提示>
 # r21（立法者 2026-11-24 批，逐字）：自检类核对项（算式里含被核的那一格）未过、被核的格是读出的（不是格公式）——不叫它改这一格，
 #   叫它把这一格和算式里一起被核的格重新读一遍；话尾照旧接“。提示：<作者的提示>”。一起被核的格按算式里出现的次序，不含它自己。
@@ -864,54 +865,77 @@ def _cell_check0(t, line, src):
     return {**base, "verdict": "fail", "message": f"{me} 现为“{cur}”；按规范这一格里应有“{want}”（按 {'、'.join(x.lstrip('=') for x in re.findall(r'[{]([^{}]+)[}]', tpl)) or '规范'}），把这一格改成含它的写法", "cells": cells()}
 
 
-# 2.6.3 修法 A（mengosv2 工程设计-E6修法 2026-12-01 §A）：整表类核对项没过时的一句。进模型的话，草稿，逐字待用户确认；改句只改这几个常量。
-#   核对项“<原文>”没过：<reason>[：<where 前 5 项>][（现有 <actual>，要求<expected>）]；没有 reason 时写成 核对项“<原文>”没过（现有 0，要求至少 3）。
-WHOLE_FAIL_HEAD = "核对项“{src}”没过"
-WHOLE_FAIL_REASON = "：{reason}"
-WHOLE_FAIL_WHERE = "：{where}"
-WHOLE_FAIL_WHERE_SEP = "、"
-WHOLE_FAIL_WHERE_MAX = 5
-WHOLE_FAIL_COUNT = "（现有 {actual}，要求{expected}）"
-WHOLE_FAIL_MIN = "至少 {n}"
-WHOLE_FAIL_MAX = "至多 {n}"
-WHOLE_FAIL_MINMAX_SEP = "、"
+# 2.6.4 残差契约口径（mengosv2 工程设计-残差契约口径 2026-12-01 §T.2；用户 2026-12-01 逐字确认 F1–F6）：failed 只报各条核对项的
+#   未满足部分——哪条核对项、哪几处、还差多少；不报原因、不报改法、不复述表里现在的值。原因与现值照旧在 checks 各条目里（审核记录）。
+#   F1 cell、text 类：核对项“{src}”未满足（位置就在原文里）
+#   F2 整类带 where：核对项“{src}”未满足：{where 前 5 项，用“、”连}，超过 5 项再接 等 {n} 处
+#   F3 被核的表不存在：核对项“{src}”未满足：缺表 {表名}（按本工具自己的判定 MISSING_SHEET_KEY，不解析 reason）
+#   F4 rows：核对项“{src}”未满足：还差 {k} 行 / 多了 {k} 行
+#   F5 其余整类：核对项“{src}”未满足
+#   F6 作者写的“# 提示”：句尾接 。提示：{hint}（HINT_JOIN 不变）
+#   改句只改这几个常量。
+FAIL_HEAD = "核对项“{src}”未满足"
+FAIL_DETAIL = "：{detail}"
+FAIL_WHERE_SEP = "、"
+FAIL_WHERE_MAX = 5
+FAIL_WHERE_MORE = " 等 {n} 处"
+FAIL_MISSING_SHEET = "缺表 {sheet}"
+FAIL_ROWS_SHORT = "还差 {k} 行"
+FAIL_ROWS_OVER = "多了 {k} 行"
+FAIL_CELL_JOIN = "；"
+# 被核的表不存在时，本工具在条目上暂记表名（只给 failed_items 用；回执里的 checks 不带它，见 public_checks）
+MISSING_SHEET_KEY = "_missing_sheet"
+
+
+def public_checks(checks):
+    """回执里的 checks：去掉只给 failed_items 用的内部记号，条目与 2.6.3 逐字相同。"""
+    return [{k: v for k, v in c.items() if k != MISSING_SHEET_KEY} if MISSING_SHEET_KEY in c else c for c in checks]
+
+
+def _fail_head(c):
+    return FAIL_HEAD.format(src=c["src"])
+
+
+def _with_fail_hint(s, c):
+    return s + HINT_JOIN + c["hint"] if c.get("hint") else s
 
 
 def _whole_fail_text(c):
-    s = WHOLE_FAIL_HEAD.format(src=c["src"])
-    if c.get("reason"):
-        s += WHOLE_FAIL_REASON.format(reason=c["reason"])
-    where = c.get("where")
-    if isinstance(where, list) and where:
-        s += WHOLE_FAIL_WHERE.format(where=WHOLE_FAIL_WHERE_SEP.join(str(w) for w in where[:WHOLE_FAIL_WHERE_MAX]))
-    exp, act = c.get("expected"), c.get("actual")
-    if exp is not None and act is not None and not isinstance(act, (dict, list)):
-        if isinstance(exp, dict):
-            parts = [WHOLE_FAIL_MIN.format(n=exp["min"])] if exp.get("min") is not None else []
-            parts += [WHOLE_FAIL_MAX.format(n=exp["max"])] if exp.get("max") is not None else []
-            want = WHOLE_FAIL_MINMAX_SEP.join(parts)
-        else:
-            want = f" {exp}"
-        if want:
-            s += WHOLE_FAIL_COUNT.format(actual=act, expected=want)
-    return s
+    s = _fail_head(c)
+    if c.get(MISSING_SHEET_KEY) is not None:
+        s += FAIL_DETAIL.format(detail=FAIL_MISSING_SHEET.format(sheet=c[MISSING_SHEET_KEY]))
+    elif c.get("kind") == "rows" and isinstance(c.get("actual"), int) and isinstance(c.get("expected"), dict):
+        n, exp = c["actual"], c["expected"]
+        if exp.get("min") is not None and n < exp["min"]:
+            s += FAIL_DETAIL.format(detail=FAIL_ROWS_SHORT.format(k=exp["min"] - n))
+        elif exp.get("max") is not None and n > exp["max"]:
+            s += FAIL_DETAIL.format(detail=FAIL_ROWS_OVER.format(k=n - exp["max"]))
+    elif isinstance(c.get("where"), list) and c["where"]:
+        where = c["where"]
+        act = c.get("actual")
+        n = max(len(where), act if isinstance(act, int) and not isinstance(act, bool) else 0)
+        d = FAIL_WHERE_SEP.join(str(w) for w in where[:FAIL_WHERE_MAX])
+        if n > FAIL_WHERE_MAX:
+            d += FAIL_WHERE_MORE.format(n=n)
+        s += FAIL_DETAIL.format(detail=d)
+    return _with_fail_hint(s, c)
 
 
 def failed_items(checks):
-    """逐条未过项，给下一轮照着改（verify_report.pointer）。
-    2.6.3（修法 A）：先收整表类（kind 不是 cell / text、verdict 为 fail、不带 na），每条一句，次序同 checks——
-    下一轮只看得到前几条，缺表、缺列是结构性的，排在前面。再接按格两类（不改）。
-    r17y：按格的同一行（表/行）几条并成一句，句与句之间用“；”——一行的数量、规格、图纸号分成三条会占掉三个位置。"""
+    """各条核对项的未满足部分（verify_report.pointer，17 TL-21a report）。
+    2.6.3（修法 A）：先收整表类（kind 不是 cell / text、verdict 为 fail、不带 na），每条一句，次序同 checks——缺表、缺列排在前面。
+    再接按格两类。r17y：按格的同一行（表/行）几条并成一句，句与句之间用“；”。
+    2.6.4（残差契约口径）：句式见上面 F1–F6；pass、na、unknown 不报。"""
     whole = [_whole_fail_text(c) for c in checks
              if c.get("kind") not in ("cell", "text") and c["verdict"] == "fail" and not c.get("na")]
     groups, order = {}, []
     for c in checks:
-        if c.get("kind") not in ("cell", "text") or c["verdict"] != "fail" or not c.get("message"):
+        if c.get("kind") not in ("cell", "text") or c["verdict"] != "fail":
             continue
         left = c["src"][5:].split("=", 1)[0].strip()
         key = "/".join(left.split("/")[:2])
         if key not in groups:
             groups[key] = []
             order.append(key)
-        groups[key].append(c["message"])
-    return whole + ["；".join(groups[k]) for k in order]
+        groups[key].append(_with_fail_hint(_fail_head(c), c))
+    return whole + [FAIL_CELL_JOIN.join(groups[k]) for k in order]

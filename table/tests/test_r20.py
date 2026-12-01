@@ -152,7 +152,7 @@ def test_d3_2_hint_appended_on_failure_only():
     c = [x for x in out["checks"] if x["line"] == 1][0]
     assert c["src"] == INT and c["hint"] == HINT
     assert c["message"].endswith("。提示：" + HINT)
-    assert [f for f in out["failed"] if not f.startswith("核对项“")][0].endswith("。提示：" + HINT)   # 2.6.3：整表类排在前面
+    assert f"核对项“{INT}”未满足。提示：{HINT}" in out["failed"]   # 2.6.4：F1 + F6（作者的提示照附）
     ok = [dict(r) for r in PALLET]
     ok[2] = {"$id": "p3", "项名": "层数", "值": 10}
     ok[0] = {"$id": "p1", "项名": "托盘数", "值": 90}

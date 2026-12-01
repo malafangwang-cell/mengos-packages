@@ -67,7 +67,8 @@ def test_tier_check_fails_when_inconsistent_with_read_cell_sentence():
     assert c["verdict"] == "fail" and c.get("self") is True
     assert c["message"] == ("排布事实/层段数/值 现为 10，核对项‘" + TIER + "’不过；重新读这一格和它一起被核的格："
                             "排布事实/下立柱高/值、排布事实/上立柱高/值、排布事实/层间距/值。提示：" + TIER_HINT)
-    assert "把这一格改成它" not in c["message"] and [f for f in out["failed"] if not f.startswith("核对项“")][0] == c["message"]   # 2.6.3：整表类排在前面
+    assert "把这一格改成它" not in c["message"]
+    assert f"核对项“{TIER}”未满足。提示：{TIER_HINT}" in out["failed"]   # 2.6.4：failed 改 F1 + F6；checks 的 message（上面）不变
 
 
 def test_tier_check_not_evaluable_without_upper_upright():

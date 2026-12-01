@@ -963,8 +963,8 @@ def _apply_count(r, where, sh, ri):
                     sh.formula_dropped = notes
                 rid = r.get("$id") if isinstance(r, dict) else None
                 msg = (f"行 {rid} " if isinstance(rid, str) and rid else "有一行") + f"写了这张表没有的列“{k}”，没有收；这张表的列是：" + "、".join(str(x.title) for x in sh.columns)
-                if msg not in notes:
-                    notes.append(msg)
+                if ("row", ri, msg) not in notes:
+                    notes.append(("row", ri, msg))      # 2.6.4：unfilled 只出 U4（第几行没有收），原话进 warnings
                 continue
             j = sh.columns.index(c)
             if not getattr(c, "count", False) and c.formula is None and c.numbering is None:
@@ -1029,8 +1029,8 @@ def _row_inner(r, where, sh, plain, t, from_model, ri):
                     notes = []
                     sh.formula_dropped = notes
                 msg = (f"行 {rid} " if isinstance(rid, str) and rid else "有一行") + f"写了这张表没有的列“{k}”，没有收；这张表的列是：" + "、".join(str(x.title) for x in sh.columns)
-                if msg not in notes:
-                    notes.append(msg)
+                if ("row", ri, msg) not in notes:
+                    notes.append(("row", ri, msg))      # 2.6.4：unfilled 只出 U4（第几行没有收），原话进 warnings
                 continue
             j = sh.columns.index(c)
             if _is_expr(v) and (c.formula is not None or c.numbering is not None):
@@ -1402,7 +1402,12 @@ def _exprs(t):
 
 
 def expr_fail_notes(t):
-    """算不出的格公式，每格一句（进模型的话；功能清单 A4 草案，指格的说法按 A6 统一成 表名/行名/列名）。"""
+    """算不出的格公式，每格一句。2.6.4（残差契约口径 U6）：只说哪一格没有算出值，不说依赖链与原因；原因见 expr_fail_reasons（进 warnings）。"""
+    return [f"{cell_label(t, t.book[loc[1]], loc[2], loc[3])} 没有算出值" for loc in t.expr_fail]
+
+
+def expr_fail_reasons(t):
+    """算不出的格公式的原因，每格一句 [(位置, 原话)]（r19 功能清单 A4 的原句；2.6.4 起只进回执 warnings，供人查，不进未填项）。"""
     out = []
     for loc, why in t.expr_fail.items():
         sh = t.book[loc[1]]
@@ -1434,6 +1439,7 @@ def expr_fail_notes(t):
             out.append(f"{me} 算不出：算式里除数为零")
         else:
             out.append(f"{me} 算不出：格公式“{why[1]}”写法不对：{why[2]}")
+        out[-1] = (loc, out[-1])
     return out
 
 
@@ -2351,7 +2357,8 @@ def _formulas(sh, where, t):
                     sh.formula_dropped = dropped
                 except AttributeError:
                     raise BadInput(f"公式“{c.formula}”：{e}", w) from None
-            dropped.append(f"列 {c.key}（{c.title}）的公式“{c.formula}”没有用上：{e}")
+            # 2.6.4（残差契约口径 U5）：存结构，unfilled 只说哪一列的公式没有算出值；原因（异常原文）进回执 warnings
+            dropped.append(("formula", j, c.key, c.title, f"列 {c.key}（{c.title}）的公式“{c.formula}”没有用上：{e}"))
             c.formula = None
             c.node = None
             cols[c.key] = [r[j] for r in sh.rows]
@@ -2716,30 +2723,81 @@ def _ri_of_src(sh, src_row):
     return src_row
 
 
-def unfilled(t):
-    """未填项清单：每个必填列（required: true，输入列）没有值的格一条（缺席、null、空串）；某张表没有任何数据行也报一条。
-    r19（功能清单 A4、A6、B2）：指格一律写“表名/行名/列名”（cell_label，与核对未过的话同一个函数）；算不出的格公式说出缺哪一格；
-    写法不对、没有收的格说出原因。次序：表的最上一层的说明、各表（按表的次序）没有收的格、算不出的格、未填的格。"""
+# 2.6.4 残差契约口径（mengosv2 工程设计-残差契约口径 2026-12-01 §T.2；用户 2026-12-01 逐字确认 U1–U7）：未填项每项只指明是哪一处，
+#   不写原因、不写改法；原因照旧记下，进回执 warnings（unfilled_warnings），供人查，不进引擎残差。改句只改这几个常量。
+#   U1 {格} 未填　U2 表 {id或“名”} 没有数据行　U3 {格} 没有收　U4 表 {名} 第 {n} 行没有收
+#   U5 表 {id} 列 {key}（{title}）的公式没有算出值　U6 {格} 没有算出值（expr_fail_notes）　U7 表的最上一层的 {键、键} 没有收
+UNFILLED_SINGLE = "表的最上一层的 {keys} 没有收"
+UNFILLED_FORMULA = "表 {label} 列 {key}（{title}）的公式没有算出值"
+UNFILLED_ROW = "表 {name} 第 {n} 行没有收"
+UNFILLED_CELL = "{cell} 没有收"
+
+
+def _sheet_label(sh):
+    return sh.id if sh.id else f"“{sh.name}”"
+
+
+def _row_where(sh, sri):
+    return f"{getattr(sh, '_where', None) or 'table'}.rows[{sri}]"
+
+
+def _dropped_items(t):
+    """未填项里“没有收、没有算出值”的各处，按 unfilled 的次序：[(未填项一句, 回执 warnings 一条或 None)]。"""
     out = []
     sd = getattr(t, "single_dropped", None)
     if sd:
-        out.append("表的最上一层写了 " + "、".join(sd) + "，没有收：有 sheets 时这些写进各张表里")
-    failed = {(loc[1], loc[2], loc[3]) for loc in getattr(t, "expr_fail", {})}
-    fail_notes = expr_fail_notes(t) if getattr(t, "expr_fail", None) else []
+        out.append((UNFILLED_SINGLE.format(keys="、".join(sd)),
+                    {"where": "table", "code": "top_level_dropped",
+                     "message": "表的最上一层写了 " + "、".join(sd) + "，没有收：有 sheets 时这些写进各张表里"}))
     for sh in t.sheets:
-        label = sh.id if sh.id else f"“{sh.name}”"
-        for msg in getattr(sh, "formula_dropped", None) or []:
-            out.append(f"表 {label} {msg}")
+        label = _sheet_label(sh)
+        seen = set()
+        for item in getattr(sh, "formula_dropped", None) or []:
+            if item[0] == "formula":
+                _, j, key, title, why = item
+                out.append((UNFILLED_FORMULA.format(label=label, key=key, title=title),
+                            {"where": f"{getattr(sh, '_where', None) or 'table'}.columns[{j}].formula", "code": "formula_dropped",
+                             "message": f"表 {label} {why}"}))
+            else:
+                _, sri, why = item
+                line = UNFILLED_ROW.format(name=sh.name, n=sri + 1)
+                out.append((None if line in seen else line, {"where": _row_where(sh, sri), "code": "column_dropped", "message": f"表 {label} {why}"}))
+                seen.add(line)
         src_to_ri = {sv: ri for ri, sv in enumerate(sh.src or [])}
         for (sri, j, why) in getattr(sh, "cell_notes", None) or []:
             ri = src_to_ri.get(sri)
             if ri is None or ri >= len(sh.rows) or j is None:
-                out.append(f"表 {sh.name} 第 {sri + 1} 行：{why}")
+                line = UNFILLED_ROW.format(name=sh.name, n=sri + 1)
+                w = {"where": _row_where(sh, sri), "code": "row_dropped", "message": f"表 {sh.name} 第 {sri + 1} 行：{why}"}
             else:
-                out.append(f"{cell_label(t, sh, ri, j)} 没有收：{why}")
-    out.extend(fail_notes)
+                cell = cell_label(t, sh, ri, j)
+                line = UNFILLED_CELL.format(cell=cell)
+                w = {"where": _row_where(sh, sri), "code": "cell_dropped", "message": f"{cell} 没有收：{why}"}
+            out.append((None if line in seen else line, w))
+            seen.add(line)
+    if getattr(t, "expr_fail", None):
+        reasons = dict(expr_fail_reasons(t))
+        for loc, line in zip(list(t.expr_fail), expr_fail_notes(t)):
+            sh = t.book[loc[1]]
+            sri = sh.src[loc[2]] if sh.src is not None and loc[2] < len(sh.src) else loc[2]
+            out.append((line, {"where": _row_where(sh, sri), "code": "expr_fail", "message": reasons[loc]}))
+    return out
+
+
+def unfilled_warnings(t):
+    """2.6.4：未填项里没有收、没有算出值的各处的原因（原来写在未填项里的原话），进 table.build 回执的 warnings。"""
+    return [w for _, w in _dropped_items(t) if w is not None]
+
+
+def unfilled(t):
+    """未填项清单：每个必填列（required: true，输入列）没有值的格一条（缺席、null、空串）；某张表没有任何数据行也报一条。
+    r19（功能清单 A4、A6、B2）：指格一律写“表名/行名/列名”（cell_label，与核对未过的话同一个函数）。
+    2.6.4（残差契约口径，17 TL-30e 改句）：每项只指明是哪一处（U1–U7），原因进回执 warnings（unfilled_warnings）。
+    次序：表的最上一层、各表（按表的次序）没有收的列公式与格、没有算出值的格、未填的格、没有数据行的表。"""
+    out = [line for line, _ in _dropped_items(t) if line is not None]
+    failed = {(loc[1], loc[2], loc[3]) for loc in getattr(t, "expr_fail", {})}
     for sh in t.sheets:
-        label = sh.id if sh.id else f"“{sh.name}”"
+        label = _sheet_label(sh)
         if not sh.rows:
             out.append(f"表 {label} 没有数据行")
             continue
@@ -2754,7 +2812,7 @@ def unfilled(t):
                 if (src, j) in getattr(sh, "count_blank", {}):
                     continue                     # 2.5.2：按规范留空，不计入未填
                 if (sh._index, ri, j) in failed:
-                    continue                     # 已在“算不出”里说过
+                    continue                     # 已在“没有算出值”里说过
                 if v is None or (isinstance(v, str) and v.strip() == ""):
                     out.append(f"{cell_label(t, sh, ri, j)} 未填")
     if len(out) > UNFILLED_MAX:

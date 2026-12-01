@@ -192,9 +192,10 @@ def table_build(payload, workdir=None):
     t = _table(payload, build=True)
     name = _name(payload, t)
     extra = _formats(payload, BUILD_EXTRA, ["xlsx"])
-    from model import unfilled
+    from model import unfilled, unfilled_warnings
+    # 2.6.4（残差契约口径）：未填项里没有收、没有算出值的原因不进 unfilled，接在 warnings 末尾（供人查；stats.warnings 不计）
     out = {"title": t.title, "table_sha256": t.sha, "name": name, "sheets": _sheets(t), "stats": t.stats(),
-           "warnings": _warnings(t), "files": _write(t, BUILD_ALWAYS + extra, name, workdir),
+           "warnings": _warnings(t) + unfilled_warnings(t), "files": _write(t, BUILD_ALWAYS + extra, name, workdir),
            "unfilled": unfilled(t)}          # 2.4.0：未填项清单（output_schema 标 x-mengos-unfilled，17 TL-30e）
     # r18r（立法者 2026-11-23）：未严格审计的格不进回执——这个记号只在导出的工作簿里写说明，与循环无关
     if t.assumptions:
@@ -261,8 +262,8 @@ def table_check(payload, workdir=None):
     except ExpectError as e:
         raise BadInput("期望清单：" + e.message, "expect", e.hint, line=e.line) from None
     v = overall(checks)
-    from checker import failed_items
-    out = {"verdict": v, "covered": v != "unknown", "checks": checks, "table_sha256": t.sha, "summary": summary(checks), "failed": failed_items(checks)}
+    from checker import failed_items, public_checks
+    out = {"verdict": v, "covered": v != "unknown", "checks": public_checks(checks), "table_sha256": t.sha, "summary": summary(checks), "failed": failed_items(checks)}
     if assumptions:
         out["assumptions"] = assumptions
     return out

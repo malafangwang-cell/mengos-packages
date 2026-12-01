@@ -1,7 +1,9 @@
 """2.6.3 修法 A（mengosv2 工程设计-E6修法 2026-12-01 §A；已知问题 4）：
 table.check 回执的 failed（verify_report.pointer）收齐“逐条未过项”——整表类没过的核对项也进，不只按格两类。
 句式：核对项“<原文>”没过：<reason>[：<where 前 5 项>][（现有 <actual>，要求 <expected>）]。整表类排在按格类前面。
-verdict、checks、summary 不变。数据全部虚构。落仓时放 mengos-packages/table/tests/。"""
+verdict、checks、summary 不变。数据全部虚构。落仓时放 mengos-packages/table/tests/。
+2.6.4（残差契约口径）：failed 的句式改为 F1–F6（核对项“<原文>”未满足[：<位置或计数>]），不再带 reason、现有、要求；
+本文件按新句式改断言，被核的内容不变。新句式的全套验收在 test_264_contract.py。"""
 import json
 from pathlib import Path
 
@@ -36,29 +38,27 @@ def test_pos_missing_sheet_goes_into_failed():
     out = check(book(ZONG), ["rows min=1 sheet=分表"])
     assert out["verdict"] == "fail"
     assert len(out["failed"]) == 1
-    assert "没有名为“分表”的表" in out["failed"][0]
-    assert "rows min=1 sheet=分表" in out["failed"][0]          # 带核对项原文，模型知道是哪一条
+    assert out["failed"][0] == "核对项“rows min=1 sheet=分表”未满足：缺表 分表"          # 2.6.4：F3；带核对项原文，模型知道是哪一条
 
 
 def test_pos_missing_columns_lists_where():
     out = check(book(ZONG), ["columns 名称 规格 型号 sheet=总表"])
     assert len(out["failed"]) == 1
-    assert "表里没有这些列" in out["failed"][0] and "规格" in out["failed"][0] and "型号" in out["failed"][0]
+    assert out["failed"][0] == "核对项“columns 名称 规格 型号 sheet=总表”未满足：规格、型号"     # 2.6.4：F2，不带“表里没有这些列”
 
 
 def test_pos_rows_count_without_reason_states_actual_and_expected():
-    """rows 类没过时 checks 里只有 actual/expected、没有 reason ⟹ 句子里说出现有几行、要求几行。"""
+    """rows 类没过时 checks 里只有 actual/expected、没有 reason ⟹ 2.6.4：句子里说出还差几行（F4），不复述现有几行。"""
     out = check(book(("zong", "总表", [])), ["rows min=3 sheet=总表"])
     assert len(out["failed"]) == 1
-    s = out["failed"][0]
-    assert "0" in s and "3" in s
+    assert out["failed"][0] == "核对项“rows min=3 sheet=总表”未满足：还差 3 行"
 
 
 def test_pos_whole_table_items_come_before_cell_items():
     """下一轮只看得到前几条：整表类（缺表、缺列）排在按格类前面。"""
     out = check(book(ZONG), ["cell 总表/螺栓/数量 = 5", "rows min=1 sheet=分表"])
     assert len(out["failed"]) == 2
-    assert "没有名为“分表”的表" in out["failed"][0]
+    assert out["failed"][0].endswith("缺表 分表")
     assert "总表/螺栓/数量" in out["failed"][1]
 
 
@@ -69,7 +69,7 @@ def test_pos_every_fail_in_checks_is_spoken_in_failed():
     fails = [c for c in out["checks"] if c["verdict"] == "fail"]
     spoken = "\n".join(out["failed"])
     for c in fails:
-        key = c.get("message") or c["src"]
+        key = f"核对项“{c['src']}”未满足"       # 2.6.4：每条没过的核对项都按原文说出（F1–F5），不再带 message
         assert key in spoken, (c, out["failed"])
 
 
@@ -88,11 +88,10 @@ def test_neg_na_and_unknown_not_in_failed():
 
 
 def test_neg_cell_items_unchanged():
-    """按格两类照旧：同一行几条并成一句，用“；”隔开，不带核对项原文前缀。"""
+    """按格两类：同一行几条并成一句，用“；”隔开（r17y 不变）。2.6.4：每句改为 F1（核对项“<原文>”未满足），不再是“现为…应等于…”。"""
     out = check(book(("zong", "总表", [{"名称": "螺栓", "数量": 4}])), ["cell 总表/螺栓/数量 = 5", "cell 总表/螺栓/数量 = 6"])
     assert len(out["failed"]) == 1
-    assert out["failed"][0].count("；") >= 1
-    assert not out["failed"][0].startswith("核对项“")
+    assert out["failed"][0] == "核对项“cell 总表/螺栓/数量 = 5”未满足；核对项“cell 总表/螺栓/数量 = 6”未满足"
 
 
 def test_neg_verdict_and_checks_unchanged_by_fix():
