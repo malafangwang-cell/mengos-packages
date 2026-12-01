@@ -540,11 +540,13 @@ def _cross(t, line, src, kind, names, params, base):
                 "problems": probs[:MAX_PROBLEMS], "reason": f"{len(probs)} 处对不上"} if probs else {})}
 
 
-# 2.6.5 S1（mengosv2 工程设计-table265与na闸 2026-12-01 §1.4；Fable 审定稿 2026-12-01，待用户确认，改句只改这几个常量）：summary 只计数
+# 2.6.5 S1（mengosv2 工程设计-table265与na闸 2026-12-01 §1.4、§3.3；立法者 2026-12-01「确认开工」；改句只改这几个常量）：summary 只计数。
+#   各段只在有数时写，用 SUMMARY_SEP 连；n、k 都为 0 时第一段写 SUMMARY_ALL_MET。
 SUMMARY_UNMET = "{n} 条核对项未满足，共 {m} 处"
-SUMMARY_UNKNOWN = "；{k} 条核不了"
-SUMMARY_NA = "；{j} 条这次不适用"
+SUMMARY_UNKNOWN = "{k} 条核对项核不了"
+SUMMARY_NA = "{j} 条这次不适用"
 SUMMARY_ALL_MET = "适用的核对项都已满足"
+SUMMARY_SEP = "；"
 
 
 def _unmet(c):
@@ -565,19 +567,21 @@ def _unmet_count(c):
 
 
 def summary(checks):
-    """回执的一句话（2.6.5 S1）：几条核对项未满足、共几处；有核不了的、不适用的各接一句计数；
-    没有未满足、也没有核不了的写“适用的核对项都已满足”。不说原因。"""
+    """回执的一句话（2.6.5 S1）：未满足几条、共几处；核不了几条；这次不适用几条——各段只在有数时写；
+    没有未满足、也没有核不了的，第一段写“适用的核对项都已满足”。不说原因。"""
     bad = [c for c in checks if _unmet(c)]
     k = sum(1 for c in checks if c["verdict"] == "unknown" and not c.get("na"))
     j = sum(1 for c in checks if c.get("na"))
-    if not bad and not k:
-        return SUMMARY_ALL_MET
-    s = SUMMARY_UNMET.format(n=len(bad), m=sum(_unmet_count(c) for c in bad))
+    parts = []
+    if bad:
+        parts.append(SUMMARY_UNMET.format(n=len(bad), m=sum(_unmet_count(c) for c in bad)))
     if k:
-        s += SUMMARY_UNKNOWN.format(k=k)
+        parts.append(SUMMARY_UNKNOWN.format(k=k))
+    if not bad and not k:
+        parts.append(SUMMARY_ALL_MET)
     if j:
-        s += SUMMARY_NA.format(j=j)
-    return s
+        parts.append(SUMMARY_NA.format(j=j))
+    return SUMMARY_SEP.join(parts)
 
 
 def _exact(vals, fn):

@@ -49,3 +49,17 @@ def check_full(payload):
         if not r.get("ok"):
             return r
         return {**r, "output": report(r["output"], wd)}
+
+
+def card_265_edits():
+    """2.6.5 卡上改字（工程设计 §3.1 K1–K5、§3.2 S 句进入参说明）：[(新, 旧)]，用来把卡还原成 2.6.4 的原句、比对更早的钉值。"""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+    import make_registration as MR
+    return [(MR.CARD_K1_CHECK + MR.CARD_S2_FAILED + "。" + MR.CARD_S3_CHECKS + "。" + MR.CARD_S5_UNMET,
+             "每条给出 pass / fail / unknown 与原因（附出问题的单元格位置），并给总判定。"),
+            (MR.CARD_K2_EXPECT, "每条问题写明表、行、现值、应值。"),
+            (MR.CARD_K3_BUILD + MR.CARD_S4_UNFILLED + "。", "产出台与 Excel 重算一致；个别取整或比较的边界值可能不一致时会告警，点名到格。"),
+            (MR.CARD_K4_RECALC, "个别边界值不一致时告警（excel_float）"),
+            (MR.CARD_K5_EXPR, "核对项里‘应等于’后面的算式可以原样写进来。")]

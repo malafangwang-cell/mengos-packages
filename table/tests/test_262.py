@@ -107,8 +107,22 @@ def test_compat_same_input_same_receipt_except_na():
         checker._not_applicable = orig
     for c in before["checks"]:
         c.pop("na", None)
+    # 2.6.5 S1：summary 末尾计“这次不适用”的条数，关掉标记时没有这一段；其余逐字节相同
+    import re
+    sa, sb = stripped.pop("summary"), before.pop("summary")
+    na_tail = lambda x: re.sub(r"；\d+ 条这次不适用$", "", x)
+    assert na_tail(sa) == na_tail(sb)
     assert json.dumps(stripped, ensure_ascii=False, sort_keys=True) == json.dumps(before, ensure_ascii=False, sort_keys=True)
     assert out["verdict"] == before["verdict"] and out["failed"] == before["failed"]   # 总判定与给模型的未过项清单不变
+
+
+def _undo_265(s):
+    """把 2.6.5 卡上的改字还原成 2.6.4 的原句（K1–K5），去掉接进入参说明的 S2–S5（tests/diag.py）。"""
+    import diag
+    j = lambda t: json.dumps(t, ensure_ascii=False)[1:-1]
+    for new, old in diag.card_265_edits():
+        s = s.replace(j(new), j(old))
+    return s
 
 
 def test_tool_card_text_unchanged_only_output_schema_gains_na():
@@ -123,6 +137,7 @@ def test_tool_card_text_unchanged_only_output_schema_gains_na():
             assert u["verify"]["report"].pop("na") == "/na"
         d = {"sig": sig, "desc": u.get("description"), "card": {k: v for k, v in u.items() if k not in ("signature", "version")}}
         s = json.dumps(d, ensure_ascii=False, sort_keys=True)
+        s = _undo_265(s)                           # 2.6.5（§3.1 K1–K5、§3.2 S 句进入参说明）：去掉这几处改字后与 2.6.1 逐字节相同
         if u["tool_id"] == "table.build":          # 2.6.3 修法 E：build 卡只多分工一句，去掉它与 2.6.1 逐字节相同
             from test_263_card_division import DIVISION
             div = json.dumps(DIVISION, ensure_ascii=False)[1:-1]

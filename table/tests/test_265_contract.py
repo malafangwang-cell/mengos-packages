@@ -36,7 +36,8 @@ FORBIDDEN = ["没过：没有名为", "表里没有这些列", "现为", "应等
              "没有收：", "（现有", "这些列一个值都没有", '"reason"', '"expected"', '"actual"', '"problems"', '"message"', '"warnings"']
 
 # S1–S5 定稿原文（Fable 审 2026-12-01；逐字待用户确认）
-S1_UNMET, S1_UNKNOWN, S1_NA, S1_ALL = "{n} 条核对项未满足，共 {m} 处", "；{k} 条核不了", "；{j} 条这次不适用", "适用的核对项都已满足"
+# S1 各段只在有数时写，用“；”连；n、k 都为 0 时第一段写“适用的核对项都已满足”（§3.3）
+S1_UNMET, S1_UNKNOWN, S1_NA, S1_ALL, S1_SEP = "{n} 条核对项未满足，共 {m} 处", "{k} 条核对项核不了", "{j} 条这次不适用", "适用的核对项都已满足", "；"
 S2 = "未满足项：每条未满足的核对项一句（同一行按格的几条并成一句），只说哪一条、哪几处、还差多少；为空表示没有未满足的核对项"
 S3 = ("逐条结果：每条核对项的原文 src、种类 kind、结论 verdict（pass 满足、fail 未满足、unknown 核不了）、这次不适用 na、"
       "牵涉的格 cells、未满足的位置 where、规范包作者的提示 hint")
@@ -44,6 +45,16 @@ S4 = "未填项：必填列没有值的格；没有收的格、行或表最上�
 S5 = ("未满足的核对项按种类报：按格的核对项只说这一条；整本、整列的核对项和工具内置的核对列出不合的格或列（至多 5 处，再多写“等 n 处”，n 是总处数）；"
       "指到的表不存在写“缺表 表名”；行数不够或超出写“还差 n 行”“多了 n 行”；缺列或次序不对列出列名；两处一致、合计相等列出对不上的键或格；"
       "规范包作者写在核对项后面的提示，照原文接在句末（“。提示：……”）。")
+
+
+# 卡上旧句改字 K1–K5（§3.1，逐字；立法者 2026-12-01「确认开工」）
+K1 = "每条给出结论 pass（满足）/ fail（未满足）/ unknown（核不了）与未满足的位置，并给总判定。"
+K2 = "未满足的核对项只报哪一条、哪几处、还差多少（报法见本工具说明）。"
+K3 = "产出台与 Excel 重算一致；个别取整或比较的边界值可能不一致，记在诊断文件里供人查。"
+K4 = "产出台与 Excel 重算一致；取整、比较的参数先归整到 15 位有效数字，个别边界值不一致时记入诊断文件（excel_float）"
+K5 = "核对项原文里“=”后面的算式可以原样写进来。"
+OLD_CARD = ["与原因（附出问题的单元格位置）", "每条问题写明表、行、现值、应值。", "可能不一致时会告警，点名到格。", "个别边界值不一致时告警（excel_float）",
+            "核对项里‘应等于’后面的算式可以原样写进来。"]
 
 
 def run(cid, workdir):
@@ -85,9 +96,32 @@ def test_1_pos_three_triggers_keep_original_messages(tmp_path):
     assert "不认识的函数 ceil" in text and "在表里没有这一行" in text and "$count 应当是对象" in text
 
 
-def test_1_pos_no_diagnostics_file_without_warnings(tmp_path):
-    out = run("b_simple", tmp_path)
+@pytest.mark.parametrize("cid", ["b_simple", next(k for k in ids("table.export") if not REC[k]["output"]["warnings"])])
+def test_1_pos_no_diagnostics_file_without_warnings(cid, tmp_path):
+    """没有告警 ⟹ 不写诊断文件，files 里也不登记；workdir 里只有登记了的文件。"""
+    out = run(cid, tmp_path)
+    assert REC[cid]["output"]["warnings"] == []
     assert not any(f["role"] == "table.diagnostics" for f in out["files"])
+    assert not list(tmp_path.glob("*.diagnostics.json"))
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted(f["path"] for f in out["files"])
+
+
+@pytest.mark.parametrize("cid", ["x_build_ceil_formula", "x_export_div_zero"])
+def test_1_pos_diagnostics_file_registered_and_on_disk(cid, tmp_path):
+    """有告警 ⟹ 写诊断文件且 files 里登记（sha256、bytes 与磁盘一致）；workdir 里只有登记了的文件。"""
+    import hashlib
+    out = run(cid, tmp_path)
+    f = next(f for f in out["files"] if f["role"] == "table.diagnostics")
+    data = (tmp_path / f["path"]).read_bytes()
+    assert f["bytes"] == len(data) and f["sha256"] == hashlib.sha256(data).hexdigest() and f["media_type"] == "application/json"
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted(x["path"] for x in out["files"])
+
+
+@pytest.mark.parametrize("cid", ids("table.build") + ids("table.export"))
+def test_1_pos_diagnostics_file_iff_warnings(cid, tmp_path):
+    out = run(cid, tmp_path)
+    has = any(f["role"] == "table.diagnostics" for f in out["files"])
+    assert has == bool(REC[cid]["output"]["warnings"]), cid
 
 
 @pytest.mark.parametrize("cid", ids("table.build") + ids("table.export"))
@@ -148,8 +182,8 @@ def test_5_pos_verify_report_declares_na():
 
 @pytest.mark.parametrize("cid,want", [
     ("x_zong_all_kinds", S1_UNMET.format(n=9, m=11)),
-    ("x_empty_content_checks", S1_UNMET.format(n=1, m=1) + S1_NA.format(j=5)),
-    ("x_unknown_only", S1_UNMET.format(n=0, m=0) + S1_UNKNOWN.format(k=1)),
+    ("x_empty_content_checks", S1_UNMET.format(n=1, m=1) + S1_SEP + S1_NA.format(j=5)),
+    ("x_unknown_only", S1_UNKNOWN.format(k=1)),
     ("x_facts_cells", S1_UNMET.format(n=1, m=1)),
     ("x_builtin_only", S1_ALL),
 ])
@@ -158,7 +192,49 @@ def test_6_pos_summary_counts_only(cid, want):
 
 
 def test_6_pos_summary_constants_verbatim():
-    assert (checker.SUMMARY_UNMET, checker.SUMMARY_UNKNOWN, checker.SUMMARY_NA, checker.SUMMARY_ALL_MET) == (S1_UNMET, S1_UNKNOWN, S1_NA, S1_ALL)
+    assert (checker.SUMMARY_UNMET, checker.SUMMARY_UNKNOWN, checker.SUMMARY_NA, checker.SUMMARY_ALL_MET, checker.SUMMARY_SEP) == \
+        (S1_UNMET, S1_UNKNOWN, S1_NA, S1_ALL, S1_SEP)
+
+
+def _c(verdict, na=False, kind="range", where=None, actual=None):
+    return {"line": 1, "src": "x", "kind": kind, "verdict": verdict, **({"na": True} if na else {}),
+            **({"where": where} if where else {}), **({"actual": actual} if actual is not None else {})}
+
+
+@pytest.mark.parametrize("checks,want", [
+    ([_c("unknown"), _c("unknown"), _c("pass", na=True)], "2 条核对项核不了；1 条这次不适用"),                  # §3.3 例一
+    ([_c("pass"), _c("pass", na=True)], "适用的核对项都已满足；1 条这次不适用"),                              # §3.3 例二
+    ([_c("pass")], "适用的核对项都已满足"),
+    ([_c("fail", where=["a", "b"]), _c("unknown"), _c("fail", na=True)], "1 条核对项未满足，共 2 处；1 条核对项核不了；1 条这次不适用"),
+    ([_c("fail", kind="cell")], "1 条核对项未满足，共 1 处"),
+    ([_c("fail", where=["a"] * 5, actual=8)], "1 条核对项未满足，共 8 处"),
+])
+def test_6_pos_summary_segments(checks, want):
+    s = checker.summary(checks)
+    assert s == want and "共 0 处" not in s
+
+
+def test_6_pos_card_k_sentences_verbatim():
+    import json as _j
+    b, c, e = (UNITS[t] for t in ("table.build", "table.check", "table.export"))
+    assert (MR.CARD_K1_CHECK, MR.CARD_K2_EXPECT, MR.CARD_K3_BUILD, MR.CARD_K5_EXPR) == (K1, K2, K3, K5)
+    assert c["signature"]["input_schema"]["description"].count(K1) == 1
+    assert c["signature"]["input_schema"]["properties"]["expect"]["description"].count(K2) == 1
+    assert b["signature"]["input_schema"]["description"].count(K3) == 1
+    assert b["capability"]["constraints"]["excel_recalc"] == K4
+    for u in (b, c, e):          # K5 在三张卡共用的 table 说明里
+        assert K5 in u["signature"]["input_schema"]["properties"]["table"]["description"], u["tool_id"]
+    whole = _j.dumps(REG, ensure_ascii=False)
+    assert not [o for o in OLD_CARD if o in whole]
+
+
+def test_6_pos_s_sentences_in_input_gloss():
+    """§3.2：OPS 的 gloss 取 input_schema 顶层说明——S2、S3、S5 接在 table.check 的 K1 后，S4 进 table.build；output_schema 同句保留。"""
+    cd = UNITS["table.check"]["signature"]["input_schema"]["description"]
+    assert cd.endswith(K1 + S2 + "。" + S3 + "。" + S5)
+    bd = UNITS["table.build"]["signature"]["input_schema"]["description"]
+    assert bd.endswith(K3 + S4 + "。")
+    assert S4 not in cd and S2 not in bd and S5 not in UNITS["table.export"]["signature"]["input_schema"]["description"]
 
 
 def test_6_pos_card_texts_verbatim():

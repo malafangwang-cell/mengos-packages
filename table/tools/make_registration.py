@@ -255,12 +255,31 @@ assert all(x in TABLE_DESC_BUILD for x in ADD_251)
 ADD_252 = ["count 列的格按规范要留空时，在 $count 里写 {\"$blank\": \"条文号\"}（如 {\"数量\": {\"$blank\": \"T2.3\"}}）：这一格留空、不算未填，回执的 blanks 记下所依据的条文。"]
 TABLE_DESC_BUILD = TABLE_DESC_BUILD.replace(ADD_251[0], ADD_251[0] + ADD_252[0], 1)
 assert all(x in TABLE_DESC_BUILD for x in ADD_252)
+# ═══ 2.6.5 卡上旧句改字 K1–K5（工程设计-table265与na闸 2026-12-01 §3.1，立法者 2026-12-01「确认开工」；改句只改这里）═══
+#   2.6.5 的回执不再带原因、现值、应值，告警移出 output；卡上与之不符的五句按此改。K4 在能力声明里（不进 GEN），同步改。
+CARD_K1_CHECK = "每条给出结论 pass（满足）/ fail（未满足）/ unknown（核不了）与未满足的位置，并给总判定。"
+CARD_K2_EXPECT = "未满足的核对项只报哪一条、哪几处、还差多少（报法见本工具说明）。"
+CARD_K3_BUILD = "产出台与 Excel 重算一致；个别取整或比较的边界值可能不一致，记在诊断文件里供人查。"
+CARD_K4_RECALC = "个别边界值不一致时记入诊断文件（excel_float）"
+CARD_K5_EXPR = "核对项原文里“=”后面的算式可以原样写进来。"
+# ═══ 2.6.5 卡上说明（mengosv2 工程设计-table265与na闸 2026-12-01 §1.4 S2–S5；Fable 审定稿 2026-12-01，待用户确认，改句只改这里）═══
+#   S1（table.check 的 summary 计数句）在 checker.py 的 SUMMARY_*。
+#   §3.2：S2、S3、S5 进 table.check 的 input_schema 顶层说明（接在 K1 后），S4 进 table.build 的顶层说明；output_schema 里的同句保留。
+CARD_S2_FAILED = "未满足项：每条未满足的核对项一句（同一行按格的几条并成一句），只说哪一条、哪几处、还差多少；为空表示没有未满足的核对项"
+CARD_S3_CHECKS = ("逐条结果：每条核对项的原文 src、种类 kind、结论 verdict（pass 满足、fail 未满足、unknown 核不了）、这次不适用 na、"
+                  "牵涉的格 cells、未满足的位置 where、规范包作者的提示 hint")
+CARD_S4_UNFILLED = ("未填项：必填列没有值的格；没有收的格、行或表最上一层的键；没有算出值的格或列公式；没有数据行的表。"
+                    "每处一条，只说是哪一处；为空表示没有未填项")
+CARD_S5_UNMET = ("未满足的核对项按种类报：按格的核对项只说这一条；整本、整列的核对项和工具内置的核对列出不合的格或列"
+                 "（至多 5 处，再多写“等 n 处”，n 是总处数）；指到的表不存在写“缺表 表名”；行数不够或超出写“还差 n 行”“多了 n 行”；"
+                 "缺列或次序不对列出列名；两处一致、合计相等列出对不上的键或格；规范包作者写在核对项后面的提示，照原文接在句末（“。提示：……”）。")
+
 # r19（功能清单 A1、A2、A6、B1；逐字为草稿，待立法者定）：格公式改用“表名/行名/列名”指别的格（旧的 @行id.列 照收、说明里不再出现），
 #   $calc 的举例去掉（功能保留），$ref 不再只说数量格，count 列直接写的格也收，未填项按“表名/行名/列名”指格。说明里各处一起改（核对、导出两份与 build 一份）。
 R19 = [
     ("本行的列，引用别的行写 @行id.列、别的表写 @表id/行id.列，被引用的行写 \"$id\"（如 \"r1\"）；式里每个数都要有出处。整列算法相同的一律用列公式。",
      "本行的列。一格的值由别的格算出时写成格公式：{\"$expr\": \"物料/钢板/数量 * 单价/钢板/值\"}——用 表名/行名/列名 指别的格，行名写那一行前三列里的名字；"
-     "核对项里‘应等于’后面的算式可以原样写进来。数量格也可以这样写。整列算法相同的一律用列公式。"),
+     + CARD_K5_EXPR + "数量格也可以这样写。整列算法相同的一律用列公式。"),
     (ADD_250[0],
      "数量格的值也可以写在行的保留键 $count 里：{列名: 值}，值的写法与普通格相同（数、{\"$ref\": \"回执id#路径\"} 或格公式）。$count 里的格并入这一行，同一列只写一处。"),
     (ADD_251[0], "列可写 count: true：这一列按必填对待，值写在格里或写在这一行的 $count 里都可以。"),
@@ -331,16 +350,6 @@ WHOLE_REQUIRED = {"required": ["table"], "properties": {"table": {
     "required": ["title"], "properties": {"sheets": {"items": {"required": ["columns"]}}}}}}
 SHA = {"type": "string", "pattern": "^[0-9a-f]{64}$"}
 
-# ═══ 2.6.5 卡上说明（mengosv2 工程设计-table265与na闸 2026-12-01 §1.4 S2–S5；Fable 审定稿 2026-12-01，待用户确认，改句只改这里）═══
-#   S1（table.check 的 summary 计数句）在 checker.py 的 SUMMARY_*。
-CARD_S2_FAILED = "未满足项：每条未满足的核对项一句（同一行按格的几条并成一句），只说哪一条、哪几处、还差多少；为空表示没有未满足的核对项"
-CARD_S3_CHECKS = ("逐条结果：每条核对项的原文 src、种类 kind、结论 verdict（pass 满足、fail 未满足、unknown 核不了）、这次不适用 na、"
-                  "牵涉的格 cells、未满足的位置 where、规范包作者的提示 hint")
-CARD_S4_UNFILLED = ("未填项：必填列没有值的格；没有收的格、行或表最上一层的键；没有算出值的格或列公式；没有数据行的表。"
-                    "每处一条，只说是哪一处；为空表示没有未填项")
-CARD_S5_UNMET = ("未满足的核对项按种类报：按格的核对项只说这一条；整本、整列的核对项和工具内置的核对列出不合的格或列"
-                 "（至多 5 处，再多写“等 n 处”，n 是总处数）；指到的表不存在写“缺表 表名”；行数不够或超出写“还差 n 行”“多了 n 行”；"
-                 "缺列或次序不对列出列名；两处一致、合计相等列出对不上的键或格；规范包作者写在核对项后面的提示，照原文接在句末（“。提示：……”）。")
 FILES = {"type": "array", "items": {"type": "object", "required": ["path", "format", "role", "media_type", "bytes", "sha256"],
                                     "additionalProperties": False, "properties": {
     "path": {"type": "string", "pattern": "^[^/\\\\]+$", "description": "相对 workdir 的文件名"},
@@ -376,7 +385,7 @@ BUILD = {
                 "你把数据写进 table：各列、各行的值，需要的公式列与合计；任务只给了要求时，数据由你按要求整理。"
                 "本工具统一各列的类型、单位与小数位，按公式算出公式列和合计；交付 Excel 文件（表头、冻结首行、筛选、数字格式、能重算的公式、样式与条件格式），"
                 "以及产出台上可排序查看的版本和 Markdown 原文。任务要 CSV 时，在与 table 并列的 formats 里写 [\"xlsx\", \"csv\"]。"
-                "产出台与 Excel 重算一致；个别取整或比较的边界值可能不一致时会告警，点名到格。"),
+                + CARD_K3_BUILD + CARD_S4_UNFILLED + "。"),
             "properties": {
                 "base": BASE_SLOT,
                 "table": TABLE_BUILD,
@@ -430,7 +439,7 @@ BUILD = {
                         "palette": list(COLOR_NAMES[:12]),
                         "rule_kinds": ["when", "scale"], "max_rules": MAX_RULES, "row_style_kinds": list(ROW_KINDS),
                         "date_formats": list(DATE_FORMATS),
-                        "excel_recalc": "产出台与 Excel 重算一致；取整、比较的参数先归整到 15 位有效数字，个别边界值不一致时告警（excel_float）",
+                        "excel_recalc": "产出台与 Excel 重算一致；取整、比较的参数先归整到 15 位有效数字，" + CARD_K4_RECALC,
                         "deterministic_files": True,
                         "latency_note": "几百行约 0.1 s；一万行约 1 s（含 Excel）"},
         "examples": [
@@ -453,7 +462,7 @@ BUILD = {
 CHECK_EXPECT_ADD = ("2.2.0 起：sheet=* 管整本工作簿（nonempty、range 逐表核，unique 各表合起来查重）；"
                     "match 列 sheet=目标表 key=键列 against=表,表 [where=列:值]（按键比一列，如各分部的主件与总清单一致）；"
                     "sum_equal 列 sheet=目标表 by=键列,键列 from=表,表 [where=列:值]（按键之和相等，如标准件等于各分部五金之和）；"
-                    "optional 列 …（这些列按规定可以整列为空）。每条问题写明表、行、现值、应值。要一张问题表时，把回执写成一张普通的表交 table.build。")
+                    "optional 列 …（这些列按规定可以整列为空）。" + CARD_K2_EXPECT + "要一张问题表时，把回执写成一张普通的表交 table.build。")
 
 # 核验结果里格的位置（2.6.0；条目 cells / inputs 用）
 POS = {"type": "object", "properties": {"sheet": {"type": "integer"}, "sheet_id": {"type": ["string", "null"]}, "row": {"type": "integer"},
@@ -472,7 +481,7 @@ CHECK = {
             "description": (
                 "核对表格是否达到交付要求：要的列是否都在、顺序是否对，行数是否在范围内，主键有没有重复，必填的格子有没有空，"
                 "数值是否在合理范围，合计是否等于给定值，是否按某一列排好序；内置核对公式有没有除以零、有没有整列为空、有没有“待补”之类占位。"
-                "每条给出 pass / fail / unknown 与原因（附出问题的单元格位置），并给总判定。"),
+                + CARD_K1_CHECK + CARD_S2_FAILED + "。" + CARD_S3_CHECKS + "。" + CARD_S5_UNMET),
             "properties": {
                 "table": TABLE,
                 "object": OBJECT,

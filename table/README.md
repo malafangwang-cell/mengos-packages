@@ -10,7 +10,11 @@
 > 卡上说明 S2（failed）、S3（checks）、S4（unfilled）、S5（每类要求的未满足部分怎么报，check 的 output_schema 顶层说明）集中在
 > `tools/make_registration.py` 的 `CARD_S2_FAILED`…`CARD_S5_UNMET`。S1–S5 是 Fable 审定稿，逐字待用户确认。
 > failed、unfilled、verdict、covered、cells、restates、inputs 与 2.6.4 逐条相同（`tests/fixtures/out_264.json`，由 `tools/make_out_264.py` 在 2.6.4 上录）。
-> lock 变，须重新认证与人签。验收在 `tests/test_265_contract.py`；测试取诊断文件、核对报告用 `tests/diag.py`。
+> **签名前定稿（工程设计 §三，立法者 2026-12-01「确认开工」）**：卡上与 2.6.5 行为不符的旧句改字 K1–K5（常量 `CARD_K1_CHECK`…`CARD_K5_EXPR`；
+> K1 check 顶层说明、K2 expect 说明、K3 build 顶层说明、K4 能力声明 excel_recalc、K5 三张卡共用的 table 说明）；
+> S2、S3、S5 接进 table.check 入参顶层说明（K1 之后），S4 接进 table.build 入参顶层说明（模型只看得到入参说明），output_schema 里的同句保留；
+> S1 各段只在有数时写、用“；”连：`n 条核对项未满足，共 m 处`、`k 条核对项核不了`、`j 条这次不适用`，n、k 都为 0 时第一段写 `适用的核对项都已满足`。
+> lock 变，须重新认证与人签。验收在 `tests/test_265_contract.py`；测试取诊断文件、核对报告、还原卡上改字用 `tests/diag.py`。
 
 > 2.6.4（mengosv2 工程设计-残差契约口径 2026-12-01 §T；用户 2026-12-01 批的一句话规则，新句式逐字确认）：
 > 残差 = 每条要求的未满足部分，按该要求本身的粒度如实给出：哪条要求、哪几处、还差多少；不给原因，不给改法，不复述对方现在写了什么。

@@ -365,6 +365,11 @@ def _strip_210(node):
                                                         "产出台与 Excel 重算一致；个别取整或比较的边界值可能不一致时会告警，点名到格。"]
 
     def text(t):
+        # 2.6.5：卡上改字先还原成 2.6.4 原句（K2 在 CHECK_EXPECT_ADD 里，随它整句去掉，不在这里还原）
+        import diag
+        for new, old in diag.card_265_edits():
+            if new not in (mr.CARD_K2_EXPECT, mr.CARD_K5_EXPR):
+                t = t.replace(new, old)
         # 2.3.5（F2-1）：rows 句与 formula 说明先换回 2.3.4 原文（tests/test_230.py 的 ROWS_235，同一张对照表）
         from test_230 import ROWS_235
         for new, old in ROWS_235:
@@ -372,7 +377,7 @@ def _strip_210(node):
         t = t.replace("、样式与条件格式）", "）").replace("只写列名时按 sum；", "只写列名时按 sum。")
         for a in added:
             t = t.replace(a.replace('\\"', '"'), "")
-        return t
+        return t.replace(mr.CARD_K5_EXPR, "核对项里‘应等于’后面的算式可以原样写进来。")   # 2.6.5 K5：在 added 去掉之后还原
 
     def walk(n):
         if isinstance(n, dict) and list(n) == ["anyOf"] and len(n["anyOf"]) == 2 and n["anyOf"][1].get("required") == ["$expr"]:
