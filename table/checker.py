@@ -864,9 +864,46 @@ def _cell_check0(t, line, src):
     return {**base, "verdict": "fail", "message": f"{me} 现为“{cur}”；按规范这一格里应有“{want}”（按 {'、'.join(x.lstrip('=') for x in re.findall(r'[{]([^{}]+)[}]', tpl)) or '规范'}），把这一格改成含它的写法", "cells": cells()}
 
 
+# 2.6.3 修法 A（mengosv2 工程设计-E6修法 2026-12-01 §A）：整表类核对项没过时的一句。进模型的话，草稿，逐字待用户确认；改句只改这几个常量。
+#   核对项“<原文>”没过：<reason>[：<where 前 5 项>][（现有 <actual>，要求<expected>）]；没有 reason 时写成 核对项“<原文>”没过（现有 0，要求至少 3）。
+WHOLE_FAIL_HEAD = "核对项“{src}”没过"
+WHOLE_FAIL_REASON = "：{reason}"
+WHOLE_FAIL_WHERE = "：{where}"
+WHOLE_FAIL_WHERE_SEP = "、"
+WHOLE_FAIL_WHERE_MAX = 5
+WHOLE_FAIL_COUNT = "（现有 {actual}，要求{expected}）"
+WHOLE_FAIL_MIN = "至少 {n}"
+WHOLE_FAIL_MAX = "至多 {n}"
+WHOLE_FAIL_MINMAX_SEP = "、"
+
+
+def _whole_fail_text(c):
+    s = WHOLE_FAIL_HEAD.format(src=c["src"])
+    if c.get("reason"):
+        s += WHOLE_FAIL_REASON.format(reason=c["reason"])
+    where = c.get("where")
+    if isinstance(where, list) and where:
+        s += WHOLE_FAIL_WHERE.format(where=WHOLE_FAIL_WHERE_SEP.join(str(w) for w in where[:WHOLE_FAIL_WHERE_MAX]))
+    exp, act = c.get("expected"), c.get("actual")
+    if exp is not None and act is not None and not isinstance(act, (dict, list)):
+        if isinstance(exp, dict):
+            parts = [WHOLE_FAIL_MIN.format(n=exp["min"])] if exp.get("min") is not None else []
+            parts += [WHOLE_FAIL_MAX.format(n=exp["max"])] if exp.get("max") is not None else []
+            want = WHOLE_FAIL_MINMAX_SEP.join(parts)
+        else:
+            want = f" {exp}"
+        if want:
+            s += WHOLE_FAIL_COUNT.format(actual=act, expected=want)
+    return s
+
+
 def failed_items(checks):
-    """逐条未过的按格核对项，给下一轮照着改。r17y：同一行（表/行）的几条并成一句，句与句之间用“；”——
-    下一轮一次只看得到前几条，一行的数量、规格、图纸号分成三条会占掉三个位置。"""
+    """逐条未过项，给下一轮照着改（verify_report.pointer）。
+    2.6.3（修法 A）：先收整表类（kind 不是 cell / text、verdict 为 fail、不带 na），每条一句，次序同 checks——
+    下一轮只看得到前几条，缺表、缺列是结构性的，排在前面。再接按格两类（不改）。
+    r17y：按格的同一行（表/行）几条并成一句，句与句之间用“；”——一行的数量、规格、图纸号分成三条会占掉三个位置。"""
+    whole = [_whole_fail_text(c) for c in checks
+             if c.get("kind") not in ("cell", "text") and c["verdict"] == "fail" and not c.get("na")]
     groups, order = {}, []
     for c in checks:
         if c.get("kind") not in ("cell", "text") or c["verdict"] != "fail" or not c.get("message"):
@@ -877,4 +914,4 @@ def failed_items(checks):
             groups[key] = []
             order.append(key)
         groups[key].append(c["message"])
-    return ["；".join(groups[k]) for k in order]
+    return whole + ["；".join(groups[k]) for k in order]

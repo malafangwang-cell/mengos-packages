@@ -134,7 +134,7 @@ def test_a6_same_label_in_check_unfilled_and_label_function(tmp_path):
     label = model.cell_label(tm, tm.sheets[0], 0, 2)
     assert label == "排布事实/列数/值"
     assert out["unfilled"] == [f"{label} 未填"]
-    assert chk["failed"][0].startswith(f"{label} 还是空的")
+    assert [f for f in chk["failed"] if not f.startswith("核对项“")][0].startswith(f"{label} 还是空的")   # 2.6.3：整表类（内置“没有整列为空”）排在前面
     for s in out["unfilled"] + chk["failed"]:
         assert "/table/sheets/" not in s and "@" not in s
 
@@ -217,5 +217,8 @@ def test_b3_7_8_label_not_in_build_receipt_nor_signature(tmp_path):
 
 def test_b1_registration_has_no_calc_examples_and_no_old_form():
     reg = open(model.__file__.replace("model.py", "registration.json"), encoding="utf-8").read()
-    assert "$calc" not in reg and "@行id" not in reg
+    from test_263_card_division import DIVISION            # 2.6.3 修法 E：$calc 只在 build 卡的分工句里出现
+    div = json.dumps(DIVISION, ensure_ascii=False)[1:-1]
+    assert reg.count(div) == 1
+    assert "$calc" not in reg.replace(div, "") and "@行id" not in reg
     assert reg.count("用 表名/行名/列名 指别的格") == 3

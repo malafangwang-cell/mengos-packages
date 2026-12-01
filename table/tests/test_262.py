@@ -119,6 +119,12 @@ def test_tool_card_text_unchanged_only_output_schema_gains_na():
     for u in REG["units"]:
         sig = {k: v for k, v in u["signature"].items() if k != "output_schema"}
         d = {"sig": sig, "desc": u.get("description"), "card": {k: v for k, v in u.items() if k not in ("signature", "version")}}
-        assert hashlib.sha256(json.dumps(d, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:16] == pinned[u["tool_id"]], u["tool_id"]
+        s = json.dumps(d, ensure_ascii=False, sort_keys=True)
+        if u["tool_id"] == "table.build":          # 2.6.3 修法 E：build 卡只多分工一句，去掉它与 2.6.1 逐字节相同
+            from test_263_card_division import DIVISION
+            div = json.dumps(DIVISION, ensure_ascii=False)[1:-1]
+            assert s.count(div) == 1
+            s = s.replace(div, "")
+        assert hashlib.sha256(s.encode()).hexdigest()[:16] == pinned[u["tool_id"]], u["tool_id"]
     items = UNITS["table.check"]["signature"]["output_schema"]["properties"]["checks"]["items"]["properties"]
     assert items["na"] == {"type": "boolean"}

@@ -273,6 +273,14 @@ for _old, _new in R19:
     for _lst in (STRUCT_DESC, ADD_240, ADD_250, ADD_251):
         _lst[:] = [_new if x == _old else x for x in _lst]
 assert "@行id" not in TABLE_DESC + TABLE_DESC_BUILD and "$calc" not in TABLE_DESC + TABLE_DESC_BUILD
+# 2.6.3 修法 E（mengosv2 工程设计-E6修法 2026-12-01 §E）：build 卡点明 $expr / $calc 分工，接在“一格的值由别的格算出时写成格公式……
+#   整列算法相同的一律用列公式。”之后。只进 build 一份，核对、导出两份不加。进模型的话，草稿，逐字待用户确认；改句只改 ADD_263。
+ADD_263 = ["表里要算的格写格公式 {\"$expr\": …}，由本工具算，函数用本说明里的（round、roundup、rounddown、ceiling、floor、if 等）。"
+           "不要写成 {\"$calc\": …}：$calc 交给计算器另算，计算器只认它自己的函数（没有 round、ceiling、if），算不出的格不收。"]
+assert TABLE_DESC_BUILD.count(R19[0][1]) == 1
+TABLE_DESC_BUILD = TABLE_DESC_BUILD.replace(R19[0][1], R19[0][1] + ADD_263[0], 1)
+assert "@行id" not in TABLE_DESC + TABLE_DESC_BUILD and "$calc" not in TABLE_DESC + TABLE_DESC_BUILD.replace(ADD_263[0], "")
+assert ADD_263[0] in TABLE_DESC_BUILD and ADD_263[0] not in TABLE_DESC
 
 
 def table_def(build=False):

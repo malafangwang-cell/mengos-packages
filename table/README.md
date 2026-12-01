@@ -1,4 +1,11 @@
-# table 2.6.2 — 表格交付物包
+# table 2.6.3 — 表格交付物包
+
+> 2.6.3（mengosv2 工程设计-E6修法 2026-12-01 §A、§E）：
+> **A**：`table.check` 回执的 `failed`（核验接入声明的 `pointer`）收齐整表类没过的核对项——`rows`、`columns`、`order`、`unique`、`nonempty`、`range`、`total`、`sorted`、`match`、`sum_equal` 与 `(内置)` 各条，
+> `verdict` 为 `fail` 且不带 `na` 的每一条一句：`核对项“<原文>”没过：<reason>[：<where 前 5 项>][（现有 <actual>，要求<expected>）]`，次序同 `checks`，排在按格两类之前（下一轮只看得到前几条，缺表、缺列先看到）。
+> 按格两类的句子、`verdict`、`checks`、`summary` 不变。句式常量在 `checker.py` 的 `WHOLE_FAIL_*`。
+> **E**：`table.build` 的说明在“一格的值由别的格算出时写成格公式……整列算法相同的一律用列公式。”之后加 `$expr` / `$calc` 分工一句（`tools/make_registration.py` 的 `ADD_263`），只进 build 卡，核对、导出两份不加；函数集与 `x-mengos-expr-params` 不变。
+> 两句进模型的文字是草稿，逐字待用户确认。lock 变，须重新认证与人签。验收在 `tests/test_263_failed_whole_table.py`、`tests/test_263_card_division.py`。
 
 > 2.6.2（mengosv2 工程设计-结果分级与按需适用 2026-11-30 步 5；17 TL-21a 条目契约加可选 `na`，立法者 2026-11-30 已裁第 5 项）：
 > `table.check` 回执的逐条结果里，被核的对象没有数据行时这一条加 `"na": true`（“这次不适用”）；**`verdict` 照常给，总判定、`failed`、`summary` 都不变**——
