@@ -6,6 +6,7 @@ from pathlib import Path
 import jsonschema
 
 import table_tool
+import diag  # 2.6.5：诊断与解释到产出文件里取（tests/diag.py）
 
 ROOT = Path(__file__).resolve().parent.parent
 REG = json.loads((ROOT / "registration.json").read_text(encoding="utf-8"))
@@ -29,7 +30,7 @@ def test_bad_keys_dropped_not_whole_table_rejected(tmp_path):
     sh = model(tmp_path)
     assert [(c["key"], c["title"]) for c in sh["columns"]] == [("c1", "名目"), ("c2", "数值"), ("c3", "备注")]
     assert sh["rows"][0] == ["甲", "12.5", "虚构"] and out["unfilled"] == []
-    dropped = [w for w in out["warnings"] if w["code"] == "key_dropped"]
+    dropped = [w for w in diag.warnings(out, tmp_path) if w["code"] == "key_dropped"]
     assert [w["where"] for w in dropped] == ["table.columns[0].key", "table.columns[1].key", "table.columns[2].key"]
     assert dropped[1]["message"] == "列“数值”的 key“数值”不合规（key 由字母、数字、下划线组成，字母或下划线开头，最多 32 个字符），工具另编了 key；写“数值”的地方照样认这一列"
     assert [c.get("alias") for c in sh["columns"]] == ["名目", "数值", "备注"]
@@ -82,7 +83,7 @@ def test_compliant_keys_unchanged(tmp_path):
                "rows": [["甲", 1]]}, tmp_path)
     assert r["ok"], r
     assert [c["key"] for c in model(tmp_path)["columns"]] == ["name", "v_1"]
-    assert not any(w["code"] == "key_dropped" for w in r["output"]["warnings"])
+    assert not any(w["code"] == "key_dropped" for w in diag.warnings(r["output"], tmp_path))
 
 
 def test_schema_accepts_non_compliant_key_strings_only():

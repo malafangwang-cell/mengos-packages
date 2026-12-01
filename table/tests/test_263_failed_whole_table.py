@@ -9,6 +9,7 @@ from pathlib import Path
 
 import jsonschema
 
+import diag  # 2.6.5：诊断与解释到产出文件里取（tests/diag.py）
 import table_tool
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -98,4 +99,8 @@ def test_neg_verdict_and_checks_unchanged_by_fix():
     """只改 failed，不改 verdict、checks 的条目。"""
     out = check(book(ZONG), ["rows min=1 sheet=分表"])
     c = [x for x in out["checks"] if x["line"] == 1][0]
+    # 2.6.5（17 TL-4c）：output 的条目只留契约字段；reason 在 check-report.json 里，与 2.6.4 相同
+    assert c == {"line": 1, "src": "rows min=1 sheet=分表", "kind": "rows", "verdict": "fail"}
+    full = diag.check_full({"table": book(ZONG), "expect": "rows min=1 sheet=分表"})["output"]
+    c = [x for x in full["checks"] if x["line"] == 1][0]
     assert c == {"line": 1, "src": "rows min=1 sheet=分表", "kind": "rows", "verdict": "fail", "reason": "没有名为“分表”的表"}

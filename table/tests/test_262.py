@@ -118,6 +118,9 @@ def test_tool_card_text_unchanged_only_output_schema_gains_na():
     pinned = {"table.build": "2184ea2cfd6a164d", "table.check": "b4a7e62530aea19e", "table.export": "f0eb78b60f2e28dc"}
     for u in REG["units"]:
         sig = {k: v for k, v in u["signature"].items() if k != "output_schema"}
+        if u["tool_id"] == "table.check":          # 2.6.5（17 TL-21a report.na）：核验接入声明只多 report.na = "/na"
+            u = copy.deepcopy(u)
+            assert u["verify"]["report"].pop("na") == "/na"
         d = {"sig": sig, "desc": u.get("description"), "card": {k: v for k, v in u.items() if k not in ("signature", "version")}}
         s = json.dumps(d, ensure_ascii=False, sort_keys=True)
         if u["tool_id"] == "table.build":          # 2.6.3 修法 E：build 卡只多分工一句，去掉它与 2.6.1 逐字节相同

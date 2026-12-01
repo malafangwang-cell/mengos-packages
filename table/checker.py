@@ -540,14 +540,44 @@ def _cross(t, line, src, kind, names, params, base):
                 "problems": probs[:MAX_PROBLEMS], "reason": f"{len(probs)} 处对不上"} if probs else {})}
 
 
+# 2.6.5 S1（mengosv2 工程设计-table265与na闸 2026-12-01 §1.4；Fable 审定稿 2026-12-01，待用户确认，改句只改这几个常量）：summary 只计数
+SUMMARY_UNMET = "{n} 条核对项未满足，共 {m} 处"
+SUMMARY_UNKNOWN = "；{k} 条核不了"
+SUMMARY_NA = "；{j} 条这次不适用"
+SUMMARY_ALL_MET = "适用的核对项都已满足"
+
+
+def _unmet(c):
+    """这条核对项算不算“未满足”——与 failed_items 同一口径：结论为不过，整类的不带 na。"""
+    if c["verdict"] != "fail":
+        return False
+    return c.get("kind") in ("cell", "text") or not c.get("na")
+
+
+def _unmet_count(c):
+    """这条未满足的处数，与 failed 的 F2 同一口径：带 where 的取 max(where 项数, 整数 actual)，其余 1 处。"""
+    where = c.get("where")
+    if c.get("kind") in ("cell", "text") or c.get(MISSING_SHEET_KEY) is not None or c.get("kind") == "rows" \
+            or not isinstance(where, list) or not where:
+        return 1
+    act = c.get("actual")
+    return max(len(where), act if isinstance(act, int) and not isinstance(act, bool) else 0)
+
+
 def summary(checks):
-    """回执的一句话：全部通过，或几条不通过（T9-10：没有问题时写明全部通过，不生成空的问题表）。"""
-    mine = [c for c in checks if c["line"] > 0]
-    bad = [c for c in checks if c["verdict"] == "fail"]
-    if not bad:
-        return f"全部通过（期望清单 {len(mine)} 条）" if mine else "全部通过"
-    n = sum(len(c.get("problems", [])) or 1 for c in bad)
-    return f"{len(bad)} 条核对不通过，共 {n} 处问题"
+    """回执的一句话（2.6.5 S1）：几条核对项未满足、共几处；有核不了的、不适用的各接一句计数；
+    没有未满足、也没有核不了的写“适用的核对项都已满足”。不说原因。"""
+    bad = [c for c in checks if _unmet(c)]
+    k = sum(1 for c in checks if c["verdict"] == "unknown" and not c.get("na"))
+    j = sum(1 for c in checks if c.get("na"))
+    if not bad and not k:
+        return SUMMARY_ALL_MET
+    s = SUMMARY_UNMET.format(n=len(bad), m=sum(_unmet_count(c) for c in bad))
+    if k:
+        s += SUMMARY_UNKNOWN.format(k=k)
+    if j:
+        s += SUMMARY_NA.format(j=j)
+    return s
 
 
 def _exact(vals, fn):
@@ -885,6 +915,16 @@ FAIL_ROWS_OVER = "多了 {k} 行"
 FAIL_CELL_JOIN = "；"
 # 被核的表不存在时，本工具在条目上暂记表名（只给 failed_items 用；回执里的 checks 不带它，见 public_checks）
 MISSING_SHEET_KEY = "_missing_sheet"
+
+
+# 2.6.5（mengosv2 17 TL-4c、TL-21a 条目契约，立法者 2026-12-01）：output 的 checks 条目只含要求、位置、结论与适用性。
+#   reason、expected、actual、problems、message、self、tol、note 等诊断字段只进 check-report.json（table_tool 写）。
+CONTRACT_KEYS = ("line", "src", "kind", "verdict", "na", "hint", "cells", "restates", "inputs", "where")
+
+
+def contract_checks(checks):
+    """output 里的 checks：每条只留 CONTRACT_KEYS（次序、cells 的形状不变）。"""
+    return [{k: c[k] for k in CONTRACT_KEYS if k in c} for c in checks]
 
 
 def public_checks(checks):

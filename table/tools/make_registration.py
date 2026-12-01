@@ -330,14 +330,23 @@ BASE_SLOT = {"type": "string", "x-mengos-base": True,
 WHOLE_REQUIRED = {"required": ["table"], "properties": {"table": {
     "required": ["title"], "properties": {"sheets": {"items": {"required": ["columns"]}}}}}}
 SHA = {"type": "string", "pattern": "^[0-9a-f]{64}$"}
-WARN = {"type": "array", "items": {"type": "object", "required": ["where", "code", "message"], "properties": {
-    "where": {"type": "string"}, "code": {"type": "string"}, "message": {"type": "string"},
-    "line": {"type": "integer"}, "hint": {"type": "string"}}}}
+
+# ═══ 2.6.5 卡上说明（mengosv2 工程设计-table265与na闸 2026-12-01 §1.4 S2–S5；Fable 审定稿 2026-12-01，待用户确认，改句只改这里）═══
+#   S1（table.check 的 summary 计数句）在 checker.py 的 SUMMARY_*。
+CARD_S2_FAILED = "未满足项：每条未满足的核对项一句（同一行按格的几条并成一句），只说哪一条、哪几处、还差多少；为空表示没有未满足的核对项"
+CARD_S3_CHECKS = ("逐条结果：每条核对项的原文 src、种类 kind、结论 verdict（pass 满足、fail 未满足、unknown 核不了）、这次不适用 na、"
+                  "牵涉的格 cells、未满足的位置 where、规范包作者的提示 hint")
+CARD_S4_UNFILLED = ("未填项：必填列没有值的格；没有收的格、行或表最上一层的键；没有算出值的格或列公式；没有数据行的表。"
+                    "每处一条，只说是哪一处；为空表示没有未填项")
+CARD_S5_UNMET = ("未满足的核对项按种类报：按格的核对项只说这一条；整本、整列的核对项和工具内置的核对列出不合的格或列"
+                 "（至多 5 处，再多写“等 n 处”，n 是总处数）；指到的表不存在写“缺表 表名”；行数不够或超出写“还差 n 行”“多了 n 行”；"
+                 "缺列或次序不对列出列名；两处一致、合计相等列出对不上的键或格；规范包作者写在核对项后面的提示，照原文接在句末（“。提示：……”）。")
 FILES = {"type": "array", "items": {"type": "object", "required": ["path", "format", "role", "media_type", "bytes", "sha256"],
                                     "additionalProperties": False, "properties": {
     "path": {"type": "string", "pattern": "^[^/\\\\]+$", "description": "相对 workdir 的文件名"},
     "format": {"enum": ["json", "view", "md", "xlsx", "csv"]},
-    "role": {"enum": ["table.model", "table.view", "table.text", "table.excel", "table.csv"]},
+    # 2.6.5（17 TL-4c）：诊断文件（build、export 的告警全文）与核对报告（check 的全字段逐条结果），供人查
+    "role": {"enum": ["table.model", "table.view", "table.text", "table.excel", "table.csv", "table.diagnostics", "table.check.report"]},
     "media_type": {"type": "string"},
     "bytes": {"type": "integer", "minimum": 1},
     "sha256": SHA}}}
@@ -378,7 +387,8 @@ BUILD = {
         },
         "output_schema": {
             "type": "object", "additionalProperties": False,
-            "required": ["title", "table_sha256", "name", "sheets", "stats", "warnings", "files"],
+            # 2.6.5（17 TL-4c）：去掉 warnings（全文进 <名>.diagnostics.json，files 里 role table.diagnostics）；stats 不再计告警条数
+            "required": ["title", "table_sha256", "name", "sheets", "stats", "files"],
             "properties": {
                 "title": {"type": "string"},
                 "table_sha256": SHA,
@@ -388,9 +398,9 @@ BUILD = {
                     "columns": {"type": "array", "items": {"type": "string"}},
                     "totals": {"type": "array", "items": {"type": "object", "required": ["column", "fn", "value"], "properties": {
                         "column": {"type": "string"}, "fn": {"type": "string"}, "value": {"type": ["string", "null"]}}}}}}},
-                "stats": {"type": "object", "required": ["sheets", "rows", "columns", "cells", "empty_cells", "formula_columns", "warnings"],
-                          "properties": {k: {"type": "integer"} for k in ("sheets", "rows", "columns", "cells", "empty_cells", "formula_columns", "warnings")}},
-                "warnings": WARN,
+                "stats": {"type": "object", "required": ["sheets", "rows", "columns", "cells", "empty_cells", "formula_columns"],
+                          "additionalProperties": False,
+                          "properties": {k: {"type": "integer"} for k in ("sheets", "rows", "columns", "cells", "empty_cells", "formula_columns")}},
                 "files": FILES,
                 "assumptions": {"type": "array", "items": {"type": "string"}},
                 # 2.4.0（17 TL-30e）：未填项清单——必填格没有值、表没有数据行，各一条；引擎只看空不空、原样给模型
@@ -398,7 +408,7 @@ BUILD = {
                 "blanks": {"type": "array", "items": {"type": "string"}},
                 # 2.6.4（残差契约口径 §T.3，用户 2026-12-01 逐字确认）：每处只说是哪一处；原因进 warnings
                 "unfilled": {"type": "array", "items": {"type": "string"}, "x-mengos-unfilled": True,
-                             "description": "未填项：必填列没有值的格、没有收或没有算出值的格、没有数据行的表，每处一条，只说是哪一处；为空表示没有未填项"},
+                             "description": CARD_S4_UNFILLED},
             },
         },
     },
@@ -475,28 +485,30 @@ CHECK = {
             },
         },
         "output_schema": {
-            "type": "object", "additionalProperties": False, "required": ["verdict", "covered", "checks", "table_sha256"],
+            "type": "object", "additionalProperties": False, "required": ["verdict", "covered", "checks", "table_sha256", "files"],
+            "description": CARD_S5_UNMET,      # 2.6.5 S5：每类要求的未满足部分怎么报
             "properties": {
                 "verdict": {"enum": ["pass", "fail", "unknown"]},
                 "covered": {"type": "boolean", "description": "verdict 为 unknown 时为 false（TL-22 覆盖范围外）"},
-                "checks": {"type": "array", "items": {"type": "object", "required": ["line", "src", "kind", "verdict"], "properties": {
+                # 2.6.5（17 TL-4c、TL-21a 条目契约）：条目只留要求、位置、结论与适用性；reason、expected、actual、problems、message、
+                #   self、tol、note 只进 check-report.json（files 里 role table.check.report）
+                "checks": {"type": "array", "description": CARD_S3_CHECKS,
+                           "items": {"type": "object", "required": ["line", "src", "kind", "verdict"], "additionalProperties": False, "properties": {
                     "line": {"type": "integer"}, "src": {"type": "string"}, "kind": {"type": "string"},
-                    "verdict": {"enum": ["pass", "fail", "unknown"]}, "expected": {}, "actual": {},
-                    "where": {"type": "array", "items": {"type": "string"}}, "reason": {"type": "string"},
-                    "problems": {"type": "array", "items": {"type": "object", "required": ["sheet", "rule"], "properties": {
-                        "sheet": {"type": "string"}, "row": {"type": "integer"}, "cell": {"type": "string"}, "rule": {"type": "string"},
-                        "actual": {}, "expected": {}}}},
-                    # 2.6.0：按格核对（cell、text）的条目另带（mengosv2 17 TL-21a report.checks 契约）——牵涉的格、恒真、读出量、作者提示、自检
-                    "message": {"type": "string"}, "hint": {"type": "string"}, "restates": {"type": "boolean"}, "self": {"type": "boolean"},
+                    "verdict": {"enum": ["pass", "fail", "unknown"]},
+                    "where": {"type": "array", "items": {"type": "string"}},
+                    # 2.6.0：按格核对（cell、text）的条目另带（mengosv2 17 TL-21a report.checks 契约）——牵涉的格、恒真、读出量、作者提示
+                    "hint": {"type": "string"}, "restates": {"type": "boolean"},
                     # 2.6.2（17 TL-21a 条目契约加可选 na）：被核的对象没有数据行，这条这次不适用；verdict 照常给
                     "na": {"type": "boolean"},
                     "cells": {"type": "object", "properties": {"target": POS, "reads": {"type": "array", "items": POS}}},
                     "inputs": {"type": "array", "items": POS}}}},
                 "table_sha256": SHA,
-                "summary": {"type": "string", "description": "一句话：全部通过，或几条不通过"},
+                "summary": {"type": "string", "description": "一句话：几条核对项未满足、共几处，核不了、这次不适用的各几条；或适用的核对项都已满足"},
                 "assumptions": {"type": "array", "items": {"type": "string"}},
                 # 2.5.3 起：逐条未过项（一句一条，进引擎的残差；mengosv2 17 TL-21a report.pointer）
-                "failed": {"type": "array", "items": {"type": "string"}},
+                "failed": {"type": "array", "items": {"type": "string"}, "description": CARD_S2_FAILED},
+                "files": FILES,
             },
         },
     },
@@ -519,9 +531,10 @@ CHECK = {
     "review_coverage": {"by_predicate": ["table_meets_spec"]},
     # 2.5.3 起：核验接入声明（mengosv2 17 TL-21a、15 MF-1k）——核对项占位 {"$checks": true} 由 PLAN 换成选中规范包的核对项；
     # 2.6.0：report 指明逐条未过项（/failed）与逐条核验结果（/checks）的位置，引擎只按这两个位置取
+    # 2.6.5（17 TL-21a report.na）：条目里 na 的位置（相对条目的指针）
     "verify": {"for": ["table"], "input": {"table": {"$best": "/table"}, "expect": {"$checks": True}},
                "predicate": {"pointer": "/verdict", "op": "equals", "value": "pass"},
-               "report": {"pointer": "/failed", "checks": "/checks"}},
+               "report": {"pointer": "/failed", "checks": "/checks", "na": "/na"}},
 }
 
 EXPORT = {
@@ -548,8 +561,9 @@ EXPORT = {
             },
         },
         "output_schema": {
-            "type": "object", "additionalProperties": False, "required": ["table_sha256", "name", "warnings", "files"],
-            "properties": {"table_sha256": SHA, "name": {"type": "string"}, "warnings": WARN, "files": FILES},
+            # 2.6.5（17 TL-4c）：去掉 warnings（全文进 <名>.diagnostics.json）
+            "type": "object", "additionalProperties": False, "required": ["table_sha256", "name", "files"],
+            "properties": {"table_sha256": SHA, "name": {"type": "string"}, "files": FILES},
         },
     },
     "capability": {

@@ -4,6 +4,7 @@
 import json
 from pathlib import Path
 
+import diag  # 2.6.5：诊断与解释到产出文件里取（tests/diag.py）
 import table_tool
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -27,7 +28,7 @@ def _tier_rows(n, pitch, lower=6000, upper=5000):
 
 
 def check(table, expect):
-    r = table_tool.run({"tool": "table.check", "payload": {"table": table, "expect": expect}})
+    r = diag.check_full({"table": table, "expect": expect})       # 2.6.5：带全字段的逐条结果在 check-report.json
     assert r["ok"], r
     return r["output"]
 

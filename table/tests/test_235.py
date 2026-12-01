@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+import diag  # 2.6.5：诊断与解释到产出文件里取（tests/diag.py）
+
 from test_220 import run
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,7 +40,7 @@ def test_numbering_column_type_is_normalized_silently(tmp_path, numbering, writt
     r = build(tmp_path, t(written), "w")
     ok = build(tmp_path, t(expect), "e")
     assert r["ok"] and ok["ok"], (r, ok)
-    assert r["output"]["warnings"] == [], r["output"]["warnings"]
+    assert diag.warnings(r["output"], tmp_path / "w") == []
     assert r["output"] == ok["output"]
 
 

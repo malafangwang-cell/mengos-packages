@@ -6,6 +6,7 @@ import zipfile
 import pytest
 
 import model
+import diag  # 2.6.5：诊断与解释到产出文件里取（tests/diag.py）
 import table_tool
 from checker import run_checks
 
@@ -26,11 +27,11 @@ def _bom(rows):
 def build(table, tmp_path):
     r = table_tool.run({"tool": "table.build", "payload": {"table": table}, "workdir": str(tmp_path)})
     assert r["ok"], r
-    return r["output"]
+    return diag.as_264(r["output"], tmp_path)          # 2.6.5：warnings 从诊断文件放回
 
 
 def check(table, expect):
-    r = table_tool.run({"tool": "table.check", "payload": {"table": table, "expect": expect}})
+    r = diag.check_full({"table": table, "expect": expect})       # 2.6.5：带全字段的逐条结果在 check-report.json
     assert r["ok"], r
     return r["output"]
 

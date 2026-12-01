@@ -1,4 +1,16 @@
-# table 2.6.4 — 表格交付物包
+# table 2.6.5 — 表格交付物包
+
+> 2.6.5（mengosv2 17 TL-4c 回执即模型所见、TL-21a 条目契约与 report.na，立法者 2026-12-01；工程设计-table265与na闸 2026-12-01 §1.1）：
+> output 只放结果与各要求的状态；诊断与解释写进产出文件（files），供人查，不进模型。
+> **table.build、table.export**：output 去掉 `warnings`，`stats` 去掉告警条数；告警全文（2.6.4 的 `warnings` 逐条原样）写进 `<名>.diagnostics.json`
+> （files 里 role `table.diagnostics`、format `json`；没有告警时不写）。
+> **table.check**：`checks` 条目只留 `line、src、kind、verdict、na、hint、cells、restates、inputs、where`（`cells` 的形状不变）；
+> `reason、expected、actual、problems、message、self、tol、note` 只进 workdir 的 `check-report.json`（role `table.check.report`，内容即 2.6.4 形状的整份结果）；
+> output 加 `files`（没有 workdir 时为空数组）。`summary` 只计数（S1，常量 `checker.SUMMARY_*`）。核验接入声明 `verify.report` 加 `"na": "/na"`。
+> 卡上说明 S2（failed）、S3（checks）、S4（unfilled）、S5（每类要求的未满足部分怎么报，check 的 output_schema 顶层说明）集中在
+> `tools/make_registration.py` 的 `CARD_S2_FAILED`…`CARD_S5_UNMET`。S1–S5 是 Fable 审定稿，逐字待用户确认。
+> failed、unfilled、verdict、covered、cells、restates、inputs 与 2.6.4 逐条相同（`tests/fixtures/out_264.json`，由 `tools/make_out_264.py` 在 2.6.4 上录）。
+> lock 变，须重新认证与人签。验收在 `tests/test_265_contract.py`；测试取诊断文件、核对报告用 `tests/diag.py`。
 
 > 2.6.4（mengosv2 工程设计-残差契约口径 2026-12-01 §T；用户 2026-12-01 批的一句话规则，新句式逐字确认）：
 > 残差 = 每条要求的未满足部分，按该要求本身的粒度如实给出：哪条要求、哪几处、还差多少；不给原因，不给改法，不复述对方现在写了什么。

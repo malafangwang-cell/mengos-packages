@@ -409,7 +409,7 @@
    "sheets[0].name": "零件_外购",
    "sheets[1].rows": 2,
    "stats.sheets": 2,
-   "file_count": 6,
+   "file_count": 7,
    "warnings[0].code": "sheet_name",
    "md_contains": [
     "## 零件_外购",
@@ -15462,7 +15462,7 @@
     "单重/面积",
     "总重"
    ],
-   "file_count": 4,
+   "file_count": 5,
    "xlsx_contains": {
     "xl/workbook.xml": [
      "<sheet name=\"总清单\" sheetId=\"1\"",
@@ -15990,7 +15990,7 @@
   },
   "expect": {
    "verdict": "fail",
-   "summary": "4 条核对不通过，共 5 处问题",
+   "summary": "4 条核对项未满足，共 7 处",
    "checks[8].verdict": "pass",
    "checks[9].problems[0].actual": "1,290",
    "checks[9].problems[0].expected": "1,296（02横梁 第 1 行）",
@@ -16513,7 +16513,7 @@
   },
   "expect": {
    "verdict": "pass",
-   "summary": "全部通过（期望清单 5 条）",
+   "summary": "适用的核对项都已满足",
    "checks[9].verdict": "pass",
    "checks[10].verdict": "pass",
    "checks[11].verdict": "pass",
@@ -16922,7 +16922,7 @@
    "checks[2].where": [
     "办公室装修采购清单 第 4 行"
    ],
-   "summary": "全部通过"
+   "summary": "适用的核对项都已满足"
   }
  },
  {

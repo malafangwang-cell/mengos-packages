@@ -8,6 +8,7 @@ from pathlib import Path
 import jsonschema
 import pytest
 
+import diag  # 2.6.5：诊断与解释到产出文件里取（tests/diag.py）
 import table_tool
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -89,8 +90,9 @@ def test_neg_pass_na_unknown_not_reported():
 
 
 def test_neg_checks_entries_unchanged_for_audit_trail():
-    """checks 照旧带 reason / message（引擎 verifiedOf 与人查用），只有 failed 改口径。"""
-    out = check(ZONG, ["rows min=1 sheet=分表", "cell 总表/螺栓/数量 = 5"])
+    """checks 的全字段（reason / message）照旧在审核记录里，只有 failed 改口径。
+    2.6.5（17 TL-4c）：审核记录从 output.checks 挪到 check-report.json；output.checks 只留契约字段（见 test_265_contract.py）。"""
+    out = diag.check_full({"table": ZONG, "expect": "rows min=1 sheet=分表\ncell 总表/螺栓/数量 = 5"})["output"]
     by = {c["line"]: c for c in out["checks"] if c["line"] > 0}
     assert by[1]["reason"] == "没有名为“分表”的表"
     assert "现为 4" in by[2]["message"]

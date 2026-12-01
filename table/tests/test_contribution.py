@@ -18,6 +18,7 @@ from pathlib import Path
 import jsonschema
 import pytest
 
+import diag  # 2.6.5：诊断与解释到产出文件里取（tests/diag.py）
 import table_tool
 from contribution_ref import (MergeError, base_slot_keys, canonical_json, contribution_info, empty_slots, merge,
                               skeleton, touched_keys, validate_annotations)
@@ -225,7 +226,7 @@ def test_table_merge_case_merge_then_build(case, tmp_path):
     if b["ok"]:
         assert r["ok"], r
         assert r["output"]["sheets"] == b["sheets"]
-        assert [w["code"] for w in r["output"]["warnings"]] == b["warning_codes"]
+        assert [w["code"] for w in diag.warnings(r["output"], tmp_path / "w")] == b["warning_codes"]
         if "empty_cells" in b:
             assert r["output"]["stats"]["empty_cells"] == b["empty_cells"]
         if "unfilled" in b:
@@ -257,7 +258,7 @@ def test_incremental_rows_merge_to_the_table_written_at_once(tmp_path):
     jsonschema.validate(first, BUILD)
     assert empty_slots(BUILD, first) == []          # sheets 不设 fill，没有空槽
     r0 = run("table.build", first, tmp_path, "v0")
-    assert r0["ok"] and [w["code"] for w in r0["output"]["warnings"]] == ["no_rows"], r0
+    assert r0["ok"] and [w["code"] for w in diag.warnings(r0["output"], tmp_path / "v0")] == ["no_rows"], r0
     d1 = {"table": {"sheets": [{"id": "bom", "rows": rows[:2]}]}}
     d2 = {"table": {"sheets": [{"id": "bom", "rows": rows[2:]}]}}
     # 2.4.0：行按 $id 成键，两批不相交（同批也可合并）
@@ -459,8 +460,9 @@ def test_whole_mode_output_unchanged_since_1_0_1(case, tmp_path):
     p = subprocess.run([sys.executable, str(ROOT / "table_tool.py")], input=json.dumps(env, ensure_ascii=False).encode(),
                        capture_output=True, cwd=str(ROOT), timeout=120)
     line = p.stdout.decode("utf-8")
-    out = json.loads(line)["output"]
+    out = diag.as_264(json.loads(line)["output"], w)       # 2.6.5：告警从诊断文件放回，files 去掉诊断文件
     old = json.loads(case["stdout"])["output"]
+    old["stats"].pop("warnings")                           # 2.6.5：stats 不再计告警条数
     for f in out["files"]:
         data = (w / f["path"]).read_bytes()
         if f["format"] == "view":
@@ -538,14 +540,15 @@ def test_tables_without_rows_are_ok_with_warning(label, table, where, tmp_path):
     jsonschema.validate({"table": table}, BUILD)
     r = run("table.build", {"table": table}, tmp_path)
     assert r["ok"], (label, r)
-    ws = [w for w in r["output"]["warnings"] if w["code"] == "no_rows"]
-    assert [w["where"] for w in ws] == [where], (label, r["output"]["warnings"])
+    allw = diag.warnings(r["output"], tmp_path / "w")
+    ws = [w for w in allw if w["code"] == "no_rows"]
+    assert [w["where"] for w in ws] == [where], (label, allw)
     assert all(t.get("value") is None for s in r["output"]["sheets"] if s["rows"] == 0 for t in s.get("totals", []))
 
 
 def test_unreferenced_columns_still_inferred(tmp_path):
     r = run("table.build", {"table": {"title": "T", "columns": ["名称", "数量"], "rows": [["a", 1]]}}, tmp_path)
-    assert r["ok"] and r["output"]["warnings"] == []
+    assert r["ok"] and diag.warnings(r["output"], tmp_path / "w") == []
     m = json.loads((tmp_path / "w" / "T.table.json").read_text(encoding="utf-8"))
     assert [c["type"] for c in m["sheets"][0]["columns"]] == ["text", "integer"]
 
@@ -558,7 +561,7 @@ def test_check_and_export_keep_1_x_typing_rules(tmp_path):
     re_ = run("table.export", {"table": {**t, "rows": []}, "formats": ["md"]}, tmp_path, "e")
     assert not re_["ok"] and re_["error"]["code"] == "BAD_INPUT"   # 1.x：零行时推断为文字列，不能 sum（与 1.0.1 同）
     re2 = run("table.export", {"table": {"title": "T", "columns": [{"title": "数量", "type": "integer"}]}, "formats": ["md"]}, tmp_path, "e2")
-    assert re2["ok"] and re2["output"]["warnings"] == [], re2
+    assert re2["ok"] and diag.warnings(re2["output"], tmp_path / "e2") == [], re2
 
 
 # ───────────────────────── TB-8 数组行严格 ─────────────────────────

@@ -1,6 +1,7 @@
 """r20（本地实验）：功能清单《表格引用与 COMPARE》补一 D1（黄底收窄）、D3（自检类核对项的话、核对项带提示）、D4（恒真核对项的记号）的单元验收。"""
 import io
 
+import diag  # 2.6.5：诊断与解释到产出文件里取（tests/diag.py）
 import table_tool
 from checker import split_hint
 
@@ -19,7 +20,7 @@ def _bom(rows):
 
 
 def check(table, expect):
-    r = table_tool.run({"tool": "table.check", "payload": {"table": table, "expect": expect}})
+    r = diag.check_full({"table": table, "expect": expect})       # 2.6.5：带全字段的逐条结果在 check-report.json
     assert r["ok"], r
     return r["output"]
 

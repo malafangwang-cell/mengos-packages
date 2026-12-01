@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+import diag  # 2.6.5：诊断与解释到产出文件里取（tests/diag.py）
 import table_tool
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -50,7 +51,7 @@ def test_div_zero_is_warning_not_crash(tmp_path):
     t = {"title": "x", "columns": [{"title": "a", "type": "number"}, {"title": "b", "type": "number"},
                                    {"title": "c", "formula": "a/b"}], "rows": [[1, 0], [4, 2]]}
     r = _run("table.build", {"table": t}, tmp_path)
-    assert r["ok"] and r["output"]["warnings"], r
+    assert r["ok"] and diag.warnings(r["output"], tmp_path), r   # 2.6.5：告警在诊断文件里
 
 
 def test_no_network_imports():
