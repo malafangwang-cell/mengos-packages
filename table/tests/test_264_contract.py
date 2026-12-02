@@ -9,6 +9,7 @@ import jsonschema
 import pytest
 
 import diag  # 2.6.5：诊断与解释到产出文件里取（tests/diag.py）
+import model
 import table_tool
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -110,7 +111,8 @@ def _cg(rows, formula=None):
 def test_pos_unfilled_formula_not_computed_says_only_which_column(tmp_path):
     out = build(_cg([{"$id": "r1", "零件": "螺栓", "用量": 3}], formula="ceil(a * 2.5)"), tmp_path)
     # 2.6.6：用了不在可用函数里的函数时报出是哪个（子要求①）；其他写不通的列公式仍是 U5（见 test_266_unfilled.py）
-    assert "表 cg 列 q（需求数量）的公式用了不在可用函数里的 ceil" in out["unfilled"]
+    # 2.6.7：句末接可用函数清单（test_267_fn_list.py）
+    assert "表 cg 列 q（需求数量）的公式用了不在可用函数里的 ceil" + model.UNFILLED_FN_AVAIL in out["unfilled"]
 
 
 def test_pos_unfilled_cell_expr_not_computed(tmp_path):
@@ -130,8 +132,9 @@ def test_neg_unfilled_has_no_reason_or_fix(tmp_path):
     out = build(_cg([{"$id": "r1", "零件": "螺栓", "用量": 3, "需求数量": {"$expr": "采购/垫圈/用量 * 2"}},
                      {"$id": "r2", "零件": "垫圈", "用量": "x"}], formula=None), tmp_path)
     out2 = build(_cg([{"$id": "r1", "零件": "螺栓", "用量": 3}], formula="mod(a, 2)"), tmp_path)
-    text = "\n".join(out["unfilled"] + out2["unfilled"])
-    for w in FORBIDDEN:
+    from test_265_contract import allow_fn_list   # 2.6.7：“；可用函数：…”只许在那两句句末
+    text = allow_fn_list("\n".join(out["unfilled"] + out2["unfilled"]))
+    for w in FORBIDDEN + ["可用函数："]:
         assert w not in text, (w, text)
 
 

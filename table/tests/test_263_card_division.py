@@ -8,8 +8,10 @@ ROOT = Path(__file__).resolve().parent.parent
 REG = json.loads((ROOT / "registration.json").read_text(encoding="utf-8"))
 UNITS = {u["tool_id"]: u for u in REG["units"]}
 
-DIVISION = ("表里要算的格写格公式 {\"$expr\": …}，由本工具算，函数用本说明里的（round、roundup、rounddown、ceiling、floor、if 等）。"
-            "不要写成 {\"$calc\": …}：$calc 交给计算器另算，计算器只认它自己的函数（没有 round、ceiling、if），算不出的格不收。")
+DIVISION_263 = ("表里要算的格写格公式 {\"$expr\": …}，由本工具算，函数用本说明里的（round、roundup、rounddown、ceiling、floor、if 等）。"
+                "不要写成 {\"$calc\": …}：$calc 交给计算器另算，计算器只认它自己的函数（没有 round、ceiling、if），算不出的格不收。")
+# 2.6.7（实验-残差口径对照 §17.7）：卡上可用函数合成一处，分工句里的部分清单改成指向那一处，其余逐字不变
+DIVISION = DIVISION_263.replace("函数用本说明里的（round、roundup、rounddown、ceiling、floor、if 等）。", "函数用上面的可用函数。")
 
 
 def _descs(o, acc):

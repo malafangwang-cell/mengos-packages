@@ -120,7 +120,7 @@ def _undo_265(s):
     """把 2.6.5 卡上的改字还原成 2.6.4 的原句（K1–K5），去掉接进入参说明的 S2–S5（tests/diag.py）。"""
     import diag
     j = lambda t: json.dumps(t, ensure_ascii=False)[1:-1]
-    for new, old in diag.card_265_edits():
+    for new, old in diag.card_267_edits() + diag.card_265_edits():   # 2.6.7：卡上可用函数合成一处，先还原
         s = s.replace(j(new), j(old))
     return s
 
@@ -139,8 +139,8 @@ def test_tool_card_text_unchanged_only_output_schema_gains_na():
         s = json.dumps(d, ensure_ascii=False, sort_keys=True)
         s = _undo_265(s)                           # 2.6.5（§3.1 K1–K5、§3.2 S 句进入参说明）：去掉这几处改字后与 2.6.1 逐字节相同
         if u["tool_id"] == "table.build":          # 2.6.3 修法 E：build 卡只多分工一句，去掉它与 2.6.1 逐字节相同
-            from test_263_card_division import DIVISION
-            div = json.dumps(DIVISION, ensure_ascii=False)[1:-1]
+            from test_263_card_division import DIVISION_263     # _undo_265 已先还原 2.6.7，分工句回到 2.6.3 原句
+            div = json.dumps(DIVISION_263, ensure_ascii=False)[1:-1]
             assert s.count(div) == 1
             s = s.replace(div, "")
         assert hashlib.sha256(s.encode()).hexdigest()[:16] == pinned[u["tool_id"]], u["tool_id"]

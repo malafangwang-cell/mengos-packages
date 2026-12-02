@@ -8,6 +8,7 @@
   tools/make_out_264.py 在 2.6.4 代码上录）。
 卡上新增文字 S1–S5 是 Fable 审定稿，逐字待用户确认；改句只改 checker.SUMMARY_* 与 make_registration.CARD_S*，这里跟着改。数据全部虚构。"""
 import json
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -17,6 +18,7 @@ import pytest
 
 import checker
 import diag
+import model
 import table_tool
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -33,7 +35,16 @@ REC = OUT264["cases"]
 CONTRACT = {"line", "src", "kind", "verdict", "na", "hint", "cells", "restates", "inputs", "where"}
 # §1.3 第 7 条：整份 output 序列化后不该出现的字样（原因、改法、复述现值，以及诊断字段名）
 FORBIDDEN = ["没过：没有名为", "表里没有这些列", "现为", "应等于", "改成它", "不认识的函数", "可用：", "重新读", "不要直接改", "它要用的",
-             "没有收：", "（现有", "这些列一个值都没有", '"reason"', '"expected"', '"actual"', '"problems"', '"message"', '"warnings"']
+             "没有收：", "（现有", "这些列一个值都没有", '"reason"', '"expected"', '"actual"', '"problems"', '"message"', '"warnings"',
+             "可用函数："]
+# 2.6.7（实验-残差口径对照 §17.7，立法者 2026-12-02「同意。」）：“可用函数：…”只许出现在“用了不在可用函数里的”那两句的句末——
+#   可用函数集合是“只能用可用函数”这条子要求本身的内容，不是原因、现值或改法。别处出现照旧算禁用字样。
+_ALLOWED_FN_TAIL = re.compile(r"(公式用了不在可用函数里的 [^；\"\n]+)" + re.escape(model.UNFILLED_FN_AVAIL))
+
+
+def allow_fn_list(text):
+    """去掉两句（列公式、格公式用了不在可用函数里的函数）句末许可的“；可用函数：…”，再查禁用字样。"""
+    return _ALLOWED_FN_TAIL.sub(r"\1", text)
 
 # S1–S5 定稿原文（Fable 审 2026-12-01；逐字待用户确认）
 # S1 各段只在有数时写，用“；”连；n、k 都为 0 时第一段写“适用的核对项都已满足”（§3.3）
@@ -252,14 +263,16 @@ def test_6_pos_card_texts_verbatim():
 
 @pytest.mark.parametrize("cid", sorted(REC))
 def test_7_neg_whole_output_has_no_forbidden_words(cid, tmp_path):
-    text = json.dumps(run(cid, tmp_path), ensure_ascii=False)
+    text = allow_fn_list(json.dumps(run(cid, tmp_path), ensure_ascii=False))
     hit = [w for w in FORBIDDEN if w in text]
     assert not hit, (cid, hit)
 
 
 # ── 8 反：verdict、covered、cells、restates、inputs、failed、unfilled 与 2.6.4 逐条相同 ─────────────────
 # 2.6.6：未填项里“公式没有算出值”按子要求报（test_266_unfilled.py）；录下的用例里只有这一条随之变
-UNFILLED_266 = {"x_build_ceil_formula": {"表 cg 列 q（需求数量）的公式没有算出值": "表 cg 列 q（需求数量）的公式用了不在可用函数里的 ceil"}}
+# 2.6.7：这一句句末接可用函数清单（test_267_fn_list.py）
+UNFILLED_266 = {"x_build_ceil_formula": {"表 cg 列 q（需求数量）的公式没有算出值":
+                                         "表 cg 列 q（需求数量）的公式用了不在可用函数里的 ceil" + model.UNFILLED_FN_AVAIL}}
 
 @pytest.mark.parametrize("cid", sorted(REC))
 def test_8_neg_results_and_states_same_as_264(cid, tmp_path):

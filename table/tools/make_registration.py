@@ -302,6 +302,39 @@ assert TABLE_DESC_BUILD.count(R19[0][1]) == 1
 TABLE_DESC_BUILD = TABLE_DESC_BUILD.replace(R19[0][1], R19[0][1] + ADD_263[0], 1)
 assert "@行id" not in TABLE_DESC + TABLE_DESC_BUILD and "$calc" not in TABLE_DESC + TABLE_DESC_BUILD.replace(ADD_263[0], "")
 assert ADD_263[0] in TABLE_DESC_BUILD and ADD_263[0] not in TABLE_DESC
+# ═══ 2.6.7 卡上可用函数合成一处（mengosv2 实验-残差口径对照 §17.5、§17.7，立法者 2026-12-02「同意。」；改句只改这里）═══
+#   原来分散两处（“可用 round、abs、min、max”与“公式还可用 roundup、…、ceiling(x, 倍数)、floor(x, 倍数)”），缺 sqrt、sumif、countif，
+#   ceiling、floor 写成两参数。合成一处完整清单，从求值器的函数表生成（formula.FN_NAMES、FUNCS 的元数），以后与函数表不会不一致；
+#   别处列举函数的地方改成指向这一处。公示补全，不新增规则。核对、导出两份与 build 一份一起改（$calc 分工句只在 build）。
+import formula as F  # noqa: E402
+
+
+def _fn_card():
+    """卡上唯一一处可用函数清单：名单照函数表次序；取整五个函数的元数照 FUNCS 写（都是一个或两个参数）。"""
+    grp = F.FN_DIGITS + F.FN_MULTIPLE
+    assert {F.FUNCS[n] for n in grp} == {(1, 2)}, "取整函数的元数变了，改这句"
+    d, m = "、".join(F.FN_DIGITS), "、".join(F.FN_MULTIPLE)
+    return (f"可用函数：{F.FN_LIST}。"
+            f"{'、'.join(grp)} 写一个或两个参数：只写一个时取到整数，例如 roundup(总数量 * (1 + 损耗率))、ceiling(x)；"
+            f"写两个时，第二个参数在 {d} 里是保留的小数位数，在 {m} 里是取整的倍数，例如 ceiling(x, 50)。")
+
+
+CARD_FN = _fn_card()
+CARD_267 = [   # (旧, 新)；diag.card_267_edits() 反过来用，把卡还原成 2.6.6 比对更早的钉值
+    ("与括号，可用 round、abs、min、max，", "与括号和下面的可用函数，"),
+    ("公式还可用 roundup、rounddown（向上、向下取整，例如 roundup(总数量 * (1 + 损耗率))）、ceiling(x, 倍数)、floor(x, 倍数)，"
+     "比较 > >= < <= = <> 与 and、or、not、if(条件, 甲, 乙)",
+     CARD_FN + "比较 > >= < <= = <> 与 if(条件, 甲, 乙)"),
+    ("式里可用数、函数（取整的步长、位数可省，如 ceiling(x)）、", "式里可用数、可用函数、"),
+    ("函数用本说明里的（round、roundup、rounddown、ceiling、floor、if 等）。", "函数用上面的可用函数。"),
+]
+for _old, _new in CARD_267:
+    assert TABLE_DESC_BUILD.count(_old) == 1, _old
+    TABLE_DESC_BUILD = TABLE_DESC_BUILD.replace(_old, _new)
+    assert TABLE_DESC.count(_old) == (0 if _old in ADD_263[0] else 1), _old
+    TABLE_DESC = TABLE_DESC.replace(_old, _new)
+ADD_263[0] = ADD_263[0].replace(CARD_267[3][0], CARD_267[3][1])
+assert TABLE_DESC_BUILD.count(CARD_FN) == 1 and TABLE_DESC.count(CARD_FN) == 1
 
 
 def table_def(build=False):
@@ -429,8 +462,7 @@ BUILD = {
         "out_types": ["table"],
         "constraints": {"max_sheets": 20, "max_columns": 200, "max_rows": 100000, "max_cells": 1000000,
                         "column_types": ["text", "integer", "number", "money", "percent", "date", "bool"],
-                        "formula_functions": ["round", "abs", "min", "max", "sqrt", "roundup", "rounddown", "ceiling", "floor",
-                                              "and", "or", "not", "if", "total", "cumsum", "sumif", "countif"],
+                        "formula_functions": list(F.FN_NAMES),   # 2.6.7：从函数表生成（值不变）
                         "cell_expr": "输入列的格可写 {\"$expr\": 式}：数、函数、本行的列、表名/行名/列名；公式列与编号列不收",
                         "expr_params_not_data": EXPR_PARAMS,
                         "numbering": list(NUMBERINGS), "max_outline_level": MAX_LEVEL,

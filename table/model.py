@@ -2748,8 +2748,12 @@ UNFILLED_FORMULA = "表 {label} 列 {key}（{title}）的公式没有算出值"
 # 2.6.6（mengosv2 实验-残差口径对照 §16.4–16.5；立法者 2026-12-02 批句式）：“公式算得出”拆成子要求，逐条报未满足的那一处；
 #   不给“（可用：…）”的复述、现值、改法、原因。判定取求值器的结构化结果（FormulaError.fns、t.expr_fail 的种类），不解析原因文本。
 #   列公式只有“用了不在可用函数里的函数”会进未填项（列公式不引用别的格；整列除零留空、只记告警，不进未填项）。
-UNFILLED_FORMULA_FN = "表 {label} 列 {key}（{title}）的公式用了不在可用函数里的 {fns}"
-UNFILLED_CELL_FN = "{cell} 的格公式用了不在可用函数里的 {fns}"
+# 2.6.7（mengosv2 实验-残差口径对照 §17.7，立法者 2026-12-02「同意。」）：这两句句末接完整的可用函数清单——
+#   清单是“只能用可用函数”这条子要求本身的内容，由求值器的函数表生成（formula.FN_LIST，次序同函数表），不手写；
+#   仍不给现值、应值、改法、原因。其他句子（引用缺值、除数为零、兜底）不动。
+UNFILLED_FN_AVAIL = "；可用函数：" + F.FN_LIST
+UNFILLED_FORMULA_FN = "表 {label} 列 {key}（{title}）的公式用了不在可用函数里的 {fns}" + UNFILLED_FN_AVAIL
+UNFILLED_CELL_FN = "{cell} 的格公式用了不在可用函数里的 {fns}" + UNFILLED_FN_AVAIL
 UNFILLED_CELL_EMPTY = "{cell} 的格公式引用的 {ref} 没有值"
 UNFILLED_CELL_DIVZERO = "{cell} 的格公式除数为零"
 UNFILLED_CELL_EXPR = "{cell} 没有算出值"

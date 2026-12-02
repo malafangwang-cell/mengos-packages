@@ -51,6 +51,15 @@ def check_full(payload):
         return {**r, "output": report(r["output"], wd)}
 
 
+def card_267_edits():
+    """2.6.7 卡上可用函数合成一处（实验-残差口径对照 §17.7）：[(新, 旧)]，用来把卡还原成 2.6.6 的原句、比对更早的钉值。"""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+    import make_registration as MR
+    return [(new, old) for old, new in reversed(MR.CARD_267)]
+
+
 def card_265_edits():
     """2.6.5 卡上改字（工程设计 §3.1 K1–K5、§3.2 S 句进入参说明）：[(新, 旧)]，用来把卡还原成 2.6.4 的原句、比对更早的钉值。"""
     import sys

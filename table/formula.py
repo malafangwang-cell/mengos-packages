@@ -37,7 +37,12 @@ TOKEN = re.compile(r"\s*(?:(?P<num>\d+(?:\.\d+)?%?)|(?P<str>\"[^\"]*\"|“[^”]
                    r"|(?P<qid>[^\W\d]\w*\.\w+)|(?P<id>[^\W\d][\w]*)"
                    r"|(?P<cmp>>=|<=|<>|!=|==|>|<|=)|(?P<op>[-+*/(),]))", re.UNICODE)
 DATE_LIT = re.compile(r"^(\d{4})-(\d{1,2})-(\d{1,2})$")
-FN_LIST = "round、abs、min、max、sqrt、roundup、rounddown、ceiling、floor、and、or、not、if、total、cumsum、sumif、countif"
+# 2.6.7（mengosv2 实验-残差口径对照 §17.7，立法者 2026-12-02「同意。」）：可用函数清单由上面的函数表生成，不再手写；
+#   次序同函数表（FUNCS、AGG、XFUNCS）。报错原文“不认识的函数 …（可用：…）”、未填项句末“；可用函数：…”、表格卡上的清单都取这里。
+FN_NAMES = (*FUNCS, *AGG, *XFUNCS)
+FN_LIST = "、".join(FN_NAMES)
+FN_DIGITS = ("round", "roundup", "rounddown")    # 第二个参数是保留的小数位数（缺省取到整数）
+FN_MULTIPLE = ("ceiling", "floor")              # 第二个参数是取整的倍数（缺省 1）
 # r19（功能清单 A1）：格公式与核对项同一种指法——“表名/行名/列名”指表里的一格（与核对器 _locate 同一认法，model.locate）。
 #   三段之间各一个斜杠、段内不含空白与运算符；三段都是数时按除法读（6/2/3）。除法两边要写空格才不会被读成指法（与核对项的写法相同）。
 PATH_RE = re.compile(r"[^\s=+\-*/(),{}\"“”<>@%]+/[^\s=+\-*/(),{}\"“”<>]+/[^\s=+\-*/(),{}\"“”<>]+")
@@ -223,9 +228,9 @@ class _Parser:
                 lo, hi = FUNCS[name]
                 if not lo <= len(args) <= hi:
                     raise FormulaError(f"{name} 要 {lo}–{hi} 个参数，给了 {len(args)} 个" if lo != hi else f"{name} 要 {lo} 个参数，给了 {len(args)} 个")
-                if name in ("round", "roundup", "rounddown") and len(args) == 2 and args[1][0] != "num":
+                if name in FN_DIGITS and len(args) == 2 and args[1][0] != "num":
                     raise FormulaError(f"{name} 的第二个参数是保留的小数位数，要写数字")
-                if name in ("ceiling", "floor") and len(args) == 2 and (args[1][0] != "num" or args[1][1] <= 0):
+                if name in FN_MULTIPLE and len(args) == 2 and (args[1][0] != "num" or args[1][1] <= 0):
                     raise FormulaError(f"{name} 的第二个参数是取整的倍数，要写大于 0 的数字（缺省 1）")
                 return ("fn", name, args)
             return ("col", self.resolve(v))
