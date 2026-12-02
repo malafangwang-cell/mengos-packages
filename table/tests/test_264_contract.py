@@ -109,7 +109,8 @@ def _cg(rows, formula=None):
 
 def test_pos_unfilled_formula_not_computed_says_only_which_column(tmp_path):
     out = build(_cg([{"$id": "r1", "零件": "螺栓", "用量": 3}], formula="ceil(a * 2.5)"), tmp_path)
-    assert "表 cg 列 q（需求数量）的公式没有算出值" in out["unfilled"]
+    # 2.6.6：用了不在可用函数里的函数时报出是哪个（子要求①）；其他写不通的列公式仍是 U5（见 test_266_unfilled.py）
+    assert "表 cg 列 q（需求数量）的公式用了不在可用函数里的 ceil" in out["unfilled"]
 
 
 def test_pos_unfilled_cell_expr_not_computed(tmp_path):

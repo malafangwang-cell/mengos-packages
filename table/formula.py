@@ -57,7 +57,12 @@ SIG = 15
 
 
 class FormulaError(Exception):
-    pass
+    """写法错误。2.6.6（未填项按子要求报）：fns 是式里用到、却不在可用函数里的函数名（照原样拼写、按出现先后、去重）；
+    没有这种函数时为空元组。由 parse 从词法结果里取，供调用方判“用了不在可用函数里的函数”这一条，不从报错原文里解析。"""
+
+    def __init__(self, *args, fns=()):
+        super().__init__(*args)
+        self.fns = tuple(fns)
 
 
 class DivZero(Exception):
@@ -250,7 +255,25 @@ def parse(src: str, resolve, resolve_ref=None, resolve_q=None, resolve_path=None
     """resolve(名字) → 列 key；找不到时抛 FormulaError。
     resolve_ref(表id 或 None, 行id, 列) → 一格的定位（只在格公式里给）；resolve_q(表id, 列) → (表id, 列 key)（跨表汇总用）。
     resolve_path(“表名/行名/列名”) → 一格的定位（r19：格公式与核对项共用）；解析不到抛 RefError。"""
-    return _Parser(tokenize(src), resolve, resolve_ref, resolve_q, resolve_path).parse()
+    toks = tokenize(src)
+    try:
+        return _Parser(toks, resolve, resolve_ref, resolve_q, resolve_path).parse()
+    except FormulaError as e:
+        if not e.fns:
+            e.fns = unknown_fns(toks)       # 2.6.6：写法错误时附上式里不在可用函数里的函数（结构化，原文不变）
+        raise
+
+
+def unknown_fns(toks):
+    """词法结果里“名字(”形式、却不在可用函数里的函数名：照原样拼写，按出现先后，同名（不分大小写）只留第一个。"""
+    out, seen = [], set()
+    for i, (k, v) in enumerate(toks):
+        if k == "id" and i + 1 < len(toks) and toks[i + 1] == ("op", "("):
+            name = v.lower()
+            if name not in FUNCS and name not in AGG and name not in XFUNCS and name not in seen:
+                seen.add(name)
+                out.append(v)
+    return tuple(out)
 
 
 def cell_refs(node, acc=None):

@@ -83,7 +83,9 @@ def test_a1_4_bad_refs_only_cost_that_cell(tmp_path, expr, needle):
     t["sheets"][1]["rows"].append({"$id": "b2", "产品名称": "上立柱", "$count": {"数量": {"$expr": expr}}})
     out = build(t, tmp_path)
     # 2.6.4（残差契约口径 U6）：未填项只说哪一格没有算出值；原因（r19 A4 的原句）进回执 warnings
-    assert "总清单/上立柱/数量 没有算出值" in out["unfilled"], out["unfilled"]
+    # 2.6.6：引用的格没有值时报出是哪一格（子要求②）；指不到、同名仍是 U6
+    want = ("总清单/上立柱/数量 的格公式引用的 排布事实/空格/值 没有值" if "还是空的" in needle else "总清单/上立柱/数量 没有算出值")
+    assert want in out["unfilled"], out["unfilled"]
     assert any(w["message"].startswith("总清单/上立柱/数量 算不出：") and needle in w["message"] for w in out["warnings"]), out["warnings"]
     assert values(t)[("总清单", "下立柱", "数量")] == 20           # 其余格照常
 
@@ -125,7 +127,8 @@ def test_a4_trace_to_deepest_empty_cell(tmp_path):
         _facts([{"$id": "a", "项名": "托盘数"}, {"$id": "b", "项名": "排数", "值": {"$expr": "排布事实/托盘数/值 / 10"}}]),
         _bom([{"$id": "x", "产品名称": "下立柱", "数量": {"$expr": "排布事实/排数/值 * 2"}}])]}
     out = build(t, tmp_path)
-    assert "总清单/下立柱/数量 没有算出值" in out["unfilled"]                             # 2.6.4：U6；一路追到的原句进 warnings
+    # 2.6.4：U6；一路追到的原句进 warnings。2.6.6：报格公式直接引用的那一格（子要求②），不追到底
+    assert "总清单/下立柱/数量 的格公式引用的 排布事实/排数/值 没有值" in out["unfilled"]
     assert "总清单/下立柱/数量 算不出：它要用的 排布事实/排数/值 还是空的（一路追到：排布事实/托盘数/值）" in [w["message"] for w in out["warnings"]]
     assert not any(u == "总清单/下立柱/数量 未填" for u in out["unfilled"])
 

@@ -1271,7 +1271,7 @@ def _exprs(t):
             fail[loc] = ("ref", err.kind, err.addr, err.detail.n if err.detail is not None else 0)
             continue
         except F.FormulaError as err:
-            fail[loc] = ("syntax", e.src, str(err))
+            fail[loc] = ("syntax", e.src, str(err), err.fns)   # 2.6.6：fns 不在可用函数里的函数（结构化）
             continue
         if k != "num":
             fail[loc] = ("syntax", e.src, f"结果要是数（{'条件' if k == 'bool' else '文字'}不行）")
@@ -1352,7 +1352,7 @@ def _exprs(t):
                 fail.setdefault(loc, ("empty", err.addr, err.loc) if err.kind == "empty" else ("notnum", err.addr, err.detail))
             except F.FormulaError as err:
                 v = None
-                fail.setdefault(loc, ("syntax", e.src, str(err)))
+                fail.setdefault(loc, ("syntax", e.src, str(err), err.fns))
             col = sh.columns[loc[3]]
             if v is not None:
                 v = quantize(v, None)
@@ -1402,8 +1402,24 @@ def _exprs(t):
 
 
 def expr_fail_notes(t):
-    """算不出的格公式，每格一句。2.6.4（残差契约口径 U6）：只说哪一格没有算出值，不说依赖链与原因；原因见 expr_fail_reasons（进 warnings）。"""
-    return [f"{cell_label(t, t.book[loc[1]], loc[2], loc[3])} 没有算出值" for loc in t.expr_fail]
+    """算不出的格公式，每格一句。2.6.4（残差契约口径 U6）：只说哪一格没有算出值，不说依赖链与原因；原因见 expr_fail_reasons（进 warnings）。
+    2.6.6（未填项按子要求报）：“格公式算得出”拆成子要求，按求值器记下的结构（t.expr_fail 的种类与字段）逐条报未满足的那一处——
+    用了不在可用函数里的函数（UNFILLED_CELL_FN）、引用的格没有值（UNFILLED_CELL_EMPTY）、除数为零（UNFILLED_CELL_DIVZERO）；
+    其他算不出的情形仍是 U6（UNFILLED_CELL_EXPR）。"""
+    out = []
+    for loc, why in t.expr_fail.items():
+        cell = cell_label(t, t.book[loc[1]], loc[2], loc[3])
+        k = why[0]
+        if k == "syntax" and len(why) > 3 and why[3]:
+            out.append(UNFILLED_CELL_FN.format(cell=cell, fns="、".join(why[3])))
+        elif k == "empty" and why[2] is not None:
+            ref = why[2]
+            out.append(UNFILLED_CELL_EMPTY.format(cell=cell, ref=cell_label(t, t.book[ref[1]], ref[2], ref[3])))
+        elif k == "divzero":
+            out.append(UNFILLED_CELL_DIVZERO.format(cell=cell))
+        else:
+            out.append(UNFILLED_CELL_EXPR.format(cell=cell))
+    return out
 
 
 def expr_fail_reasons(t):
@@ -2358,7 +2374,7 @@ def _formulas(sh, where, t):
                 except AttributeError:
                     raise BadInput(f"公式“{c.formula}”：{e}", w) from None
             # 2.6.4（残差契约口径 U5）：存结构，unfilled 只说哪一列的公式没有算出值；原因（异常原文）进回执 warnings
-            dropped.append(("formula", j, c.key, c.title, f"列 {c.key}（{c.title}）的公式“{c.formula}”没有用上：{e}"))
+            dropped.append(("formula", j, c.key, c.title, f"列 {c.key}（{c.title}）的公式“{c.formula}”没有用上：{e}", e.fns))   # 2.6.6：+ fns
             c.formula = None
             c.node = None
             cols[c.key] = [r[j] for r in sh.rows]
@@ -2729,6 +2745,14 @@ def _ri_of_src(sh, src_row):
 #   U5 表 {id} 列 {key}（{title}）的公式没有算出值　U6 {格} 没有算出值（expr_fail_notes）　U7 表的最上一层的 {键、键} 没有收
 UNFILLED_SINGLE = "表的最上一层的 {keys} 没有收"
 UNFILLED_FORMULA = "表 {label} 列 {key}（{title}）的公式没有算出值"
+# 2.6.6（mengosv2 实验-残差口径对照 §16.4–16.5；立法者 2026-12-02 批句式）：“公式算得出”拆成子要求，逐条报未满足的那一处；
+#   不给“（可用：…）”的复述、现值、改法、原因。判定取求值器的结构化结果（FormulaError.fns、t.expr_fail 的种类），不解析原因文本。
+#   列公式只有“用了不在可用函数里的函数”会进未填项（列公式不引用别的格；整列除零留空、只记告警，不进未填项）。
+UNFILLED_FORMULA_FN = "表 {label} 列 {key}（{title}）的公式用了不在可用函数里的 {fns}"
+UNFILLED_CELL_FN = "{cell} 的格公式用了不在可用函数里的 {fns}"
+UNFILLED_CELL_EMPTY = "{cell} 的格公式引用的 {ref} 没有值"
+UNFILLED_CELL_DIVZERO = "{cell} 的格公式除数为零"
+UNFILLED_CELL_EXPR = "{cell} 没有算出值"
 UNFILLED_ROW = "表 {name} 第 {n} 行没有收"
 UNFILLED_CELL = "{cell} 没有收"
 
@@ -2754,8 +2778,10 @@ def _dropped_items(t):
         seen = set()
         for item in getattr(sh, "formula_dropped", None) or []:
             if item[0] == "formula":
-                _, j, key, title, why = item
-                out.append((UNFILLED_FORMULA.format(label=label, key=key, title=title),
+                _, j, key, title, why, fns = item
+                line = (UNFILLED_FORMULA_FN.format(label=label, key=key, title=title, fns="、".join(fns)) if fns
+                        else UNFILLED_FORMULA.format(label=label, key=key, title=title))
+                out.append((line,
                             {"where": f"{getattr(sh, '_where', None) or 'table'}.columns[{j}].formula", "code": "formula_dropped",
                              "message": f"表 {label} {why}"}))
             else:
