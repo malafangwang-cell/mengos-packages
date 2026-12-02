@@ -271,9 +271,12 @@ def run_checks(t: Table, expect):
 
 # 2.6.2（结果分级 步 5，17 TL-21a 条目契约加可选 na）：被核的对象没有数据行 ⟹ 这条核对项这次不适用，条目标 na: true；
 #   verdict 照常给（老引擎读到新回执行为不变），总判定不变。哪些写法标：按表核内容的五类（nonempty、unique、range、total、sorted）
-#   指明的表没有数据行；跨表两类（match、sum_equal）目标表没有数据行，或来源表全都没有数据行；sheet=* 的：全部表都没有数据行；
+#   指明的表没有数据行；跨表两类（match、sum_equal）目标表没有数据行，或来源表全都没有数据行；sheet=* 的：全部表都没有数据行，或核对范围里的表全都没有数据行（2.6.8 起按表判，见下）；
 #   内置“没有整列为空”“没有占位”：那张表没有数据行。不标：columns、order、optional、rows（核表头、列序、可空列、行数），
 #   按格的 cell / text，以及表不存在（那是不过）。
+# 2.6.8（09 LP-16a、17 TL-21a 补句，立法者 2026-12-02「同意」）：整本类核对项（sheet=*）以每张表为对象逐张判适用——没有数据行的表，
+#   这条对它不适用，不计入该条的结论（见 _whole_book）；核对范围里的表（有这几列的表）全都没有数据行时，整条标 na。
+#   不因一张按要求只留表头的空表，使整条成为 unknown。
 _NA_CONTENT = ("nonempty", "unique", "range", "total", "sorted")
 
 
@@ -292,7 +295,10 @@ def _not_applicable(t, kind, names, params, flags):
     if not t.sheets:
         return False
     if params.get("sheet") == "*":
-        return all(not sh.rows for sh in t.sheets)
+        if all(not sh.rows for sh in t.sheets):
+            return True
+        scope = _whole_book_scope(t, names)
+        return bool(scope) and all(not sh.rows for sh, _ in scope)
     sh, _ = _sheet_of(t, params, 0)
     return sh is not None and not sh.rows
 
@@ -415,16 +421,24 @@ def _unique(base, rows, idx_of, lang, skip_empty=False):
             "reason": f"{len(dups)} 组重复，共 {sum(len(g) for g in dups)} 行", "problems": probs[:MAX_PROBLEMS]}
 
 
+def _whole_book_scope(t, names):
+    """sheet=* 的核对范围：有这几列的表（[(表, 列)]）。"""
+    targets = [(sh, [sh.find(n) for n in names]) for sh in t.sheets]
+    return [(sh, cs) for sh, cs in targets if all(c is not None for c in cs)]
+
+
 def _whole_book(t, line, src, kind, names, params, flags, base):
     """sheet=* ：nonempty、range 逐表核（有这几列的表）；unique 把各表合起来查重。"""
     if kind not in ("nonempty", "range", "unique"):
         raise ExpectError(f"sheet=* 只用于 nonempty、range、unique", line)
     if not names:
         raise ExpectError(f"{kind} 后面要写列名", line)
-    targets = [(sh, [sh.find(n) for n in names]) for sh in t.sheets]
-    targets = [(sh, cs) for sh, cs in targets if all(c is not None for c in cs)]
+    targets = _whole_book_scope(t, names)
     if not targets:
         return {**base, "verdict": "fail", "where": names, "reason": "没有哪张表有这些列"}
+    # 2.6.8（LP-16a 按表判）：没有数据行的表对这条不适用，不计入结论；全都没有数据行时照旧逐表核，由 _not_applicable 标 na
+    if any(sh.rows for sh, _ in targets):
+        targets = [(sh, cs) for sh, cs in targets if sh.rows]
     if kind == "unique":
         rows = [(sh, ri, r) for sh, _ in targets for ri, r in enumerate(sh.rows)]
         return _unique(base, rows, [(sh, [sh.columns.index(c) for c in cs]) for sh, cs in targets], t.lang, skip_empty=True)
