@@ -51,6 +51,10 @@ const res = []; const ok = (n, c, x) => res.push(`${c ? "过" : "败"} ${n}${c ?
   ok("回显「前 12 字…」", m && /第 2 段「统一接入和链接」$/.test(m.label), m && m.label);
   ok("只画划出的字，不描整段", await f.evaluate(() => CSS.highlights.has("doc-pick") && !document.querySelector("#doc .pk")));
   ok("松手后那一下点击没把它改成整段", (await p.evaluate(() => window.msgs.filter((m) => m.type === "mengos.select").length)) === 1);
+  // 划出的字超过 12 个：回显截断成「前 12 字…」，区间照旧按全部划出的字
+  await clear(); await dragText('#doc .sec[data-sec="s1"] > :nth-child(3)', "第二段", "两处记号");
+  m = await last("mengos.select");
+  ok("划出超过 12 字：回显「前 12 字…」", m && /第 2 段「第二段有统一接入和链接两…」$/.test(m.label) && m.range && m.range[0] === 0, m);
   // 跨段拖选 = 整段吸附
   await clear(); await dragText('#doc .sec[data-sec="s1"]', "背景。", "第三");
   m = await last("mengos.select");
