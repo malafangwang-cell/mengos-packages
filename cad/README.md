@@ -40,7 +40,7 @@
 > - **K7、K13 面一级**：特征表每项加 `uncertain_faces`（键里含面积的面，即非平面、非圆柱面）；GLB 每个特征节点的 `extras.faces` 列出名下各面 `{tris: [起, 数], face_key, uncertain?, instance?}`，渲染器据此带出点中的面。
 > - **K8 局部补丁形状**：registration.json 顶层加 `local_patch {tool_id: cad.build, field: plan, schema, description}`，schema 为 `{lines: string[]}`，每行必须是“名字: 操作 …”；随登记进 lock，换包版本即换形状。
 > - **K9 按行合并的金样**：`tests/fixtures/local/merge_goldens.json`，底稿 + 补丁行经 `contribution_ref.merge` 合并后与手写完整计划逐字节相同，建模输出也逐字节相同；覆盖原位替换、末尾追加、全角冒号、中文名、带点的名字。合并本身未改。
-> - **K10 渲染器**（锁外）：两步选中、计划面板 Shift 加选至多 3 行、不可选行灰显与 `mengos.select_denied`、处理中颜色呼吸（`mengos.busy`）、修改记录按步分色（`mengos.marks`）、三维少文字，见 §7。
+> - **K10 渲染器**（锁外）：两步选中、计划面板 Shift 加选至多 3 行、不可选行灰显与 `mengos.select_denied`、处理中颜色呼吸（`mengos.busy`）、改动标注（`mengos.marks`，渲染器契约 v0.2；只标正显示的这一步，到时闪一下）、三维少文字，见 §7。
 > - 金样追加 16 条（K1、K2、K3、K6、K7、K12 的建模金样与 cad.compare 的 7 条：调研 §3.1 法兰五例、旧表缺摘要、改材料），共 51 条。cad_dsl.py、checker.py、pyproject.toml、uv.lock 未改；不引新依赖。lock 与 content_hash 见 PR。
 
 > 2.5.2（mengosv2 立法者 2026-11-09 批准；依据 `实验-工具描述规范-2026-11-09` TD-23）：只改 cad.check 的 `expect` 参数说明——原说明只举了 6 类期望的写法，模型会自造 `centroid` 之类执行器不认的写法；现在 12 类（bbox、fits、volume、area、mass、com、solids、valid、watertight、holes、hole、feature）各给一个可照抄的样例，样例逐条用 `checker.run_checks` 离线解析过（见 PR 描述）。执行逻辑与其它工具的说明未改。说明文字在 registration.json（由 `tools/make_registration.py` 生成），registration 在 `tools_lock.covers` 内，所以 lock 从 `2a4efb009363fc73` 变为 `7ac22328b400cf72`（cad.build、cad.check、cad.export 三件同一个值，随族走），须重新认证；content_hash 随之变化。
@@ -315,7 +315,7 @@ feature boss                         # 这个特征还在零件上
 | 宿主 → 渲染器 | `mengos.open` | `{handles?}`：用户点了“改这里”，开始聚光（其余元件淡到 0.16）。没收到之前只标出选中，按钮阶段点别处即换选 |
 | 宿主 → 渲染器 | `mengos.close` | 关浮层：退出聚光并清空选中 |
 | 宿主 → 渲染器 | `mengos.busy` | `{handles}`：选中元件颜色呼吸（原色与朱之间缓慢往复，周期 1.6 s），计划行同一节拍；减少动效时静止为淡朱；`handles: []` 停 |
-| 宿主 → 渲染器 | `mengos.marks` | `{steps: [{step, color?, changed, followed, param_diffs}], upto?}`：每一步一个颜色（不给 color 时用 #728 的六色序列），改过的元件染该步颜色，随动淡染并描同色点线；`upto` 之后的步不着色；比 `upto` 早 6 步及以上的统一变灰；悬停一句如“boss · 第 1 次：boss d 60→70” |
+| 宿主 → 渲染器 | `mengos.marks` | 渲染器契约 v0.2 可选消息。`{steps: [{step, changed, followed, param_diffs}], upto}`：`step` 是第几次修改；只标 `upto` 那一步，一种颜色（朱）：改过的元件染朱，随动淡染并描同色点线，同一步到时闪一下、重发不再闪，减少动效时不闪（Richard 2026-12-03：只显示当前一步，闪烁而已）；消息可能先于渲染器主脚本就绪、先于零件载完到：早到的那段脚本先存下最后一条，主脚本就绪补交，零件载完再画（走查 `tools/check_renderer_marks.cjs`）；悬停一句如“boss · 第 1 次：boss d 60→70” |
 
 计划面板里不可选的行灰显并标“未命名”或“声明”；三维上不挂“改”“随动”字标，说明只在悬停时出现；宿主接管外框（`chrome: "host"`）时角上的选中说明也不显示，由宿主的浮层回显。
 

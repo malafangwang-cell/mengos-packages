@@ -3,3 +3,8 @@
 **/prompts/
 # 归档含提示词原文，不得放进本仓库工作区
 *.zip
+
+# Python 缓存（跑 pytest 会改写，不进仓库）
+__pycache__/
+*.pyc
+.pytest_cache/
