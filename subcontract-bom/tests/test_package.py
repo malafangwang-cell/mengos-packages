@@ -18,6 +18,7 @@ M = json.loads((ROOT / "mengos-package.json").read_text(encoding="utf-8"))
 CODES = [re.search(r"（([A-Z]\d+(?:\.\d+)?)）", n).group(1) for n in M["norms"]]
 NORM = dict(zip(CODES, M["norms"]))
 CHECKS = M["checks"][0]["expect"]
+T_READING_CHECKS = json.loads((ROOT / "design" / "tables.json").read_text(encoding="utf-8"))["reading_sheets"]["checks"]
 GOLDEN = json.loads((ROOT / "tests" / "fixtures" / "rack_layout_golden.json").read_text(encoding="utf-8"))
 
 _TABLE = next((p for p in ([Path(os.environ["MENGOS_TABLE_SRC"])] if os.environ.get("MENGOS_TABLE_SRC") else []) + [ROOT.parent / "table"] if (p / "model.py").is_file()), None)
@@ -28,7 +29,7 @@ if _TABLE is not None:
 
 def test_norms_r19():
     """r19：D13、G2、G3、G5、G6 改写（推算量写成格公式），R7.0 的数量格改写成格公式；共 94 条，条文里不再有排布计算工具与 $calc。"""
-    assert len(M["norms"]) == 93 and M["for"] == ["table"]            # r22：去掉 R9.2、T0，加生成的 F1
+    assert len(M["norms"]) == 103 and M["for"] == ["table"]           # r22：去掉 R9.2、T0，加生成的 F1；0.7.0（LD-D1）：加 Q1–Q10
     assert CODES.index("R7.0") + 1 == CODES.index("R7.1")
     for n in M["norms"]:
         assert "排布计算" not in n and "rack.layout" not in n and "$calc" not in n
@@ -54,7 +55,7 @@ def test_content_hash_is_current():
 
 
 def test_checks_r19():
-    assert len(CHECKS) == 79                       # r22：83 − 10（口径待客户定的数量行不生成）+ 2（G8 读数自检）+ 4（T0 的算式进算式表）
+    assert len(CHECKS) == 82                       # r22：83 − 10（口径待客户定的数量行不生成）+ 2（G8 读数自检）+ 4（T0 的算式进算式表）；0.7.0 E-2：+ 3（读数表至少 1 行、人补表 who/when 可整列为空、人补表注释行）
     for row in ("列数", "横梁层数", "托盘区一每格每层托盘数", "托盘区二排数", "托盘区一双深位组数", "托盘区二巷道数", "合计排数", "合计双深位组数", "合计巷道数"):
         assert any(c.startswith(f"cell 排布事实/{row}/值 = ") for c in CHECKS), row
     assert any(c.startswith("cell 排布事实/托盘区一排数/值 = floor(排布事实/托盘区一排数/值)") for c in CHECKS)
@@ -264,3 +265,141 @@ def test_r21_tier_check_one_piece_upright_not_evaluable():
     from checker import run_checks
     c = [x for x in run_checks(_tier_table(9, 1200, upper=None), TIER_R21)[0] if x["line"] > 0][0]
     assert c["verdict"] == "fail" and "排布事实/立柱总高/值 还是空的" in c["message"]      # r22：立柱总高是算式格，缺上立柱高时它算不出
+
+
+# ───────────── 0.7.0（LD-D1）：读数表、人补表模板与读图器规范句 Q1–Q10 ─────────────
+# 依据：K-3 取数回执约定（1.0.0-草 4）四章、五章；送审稿《读图器落地》A1–A8、A16。
+# Q3–Q10 逐字取 K-4 定稿句（K4-01..K4-05、K4-06..K4-08 的 2.1 线句，2026-12-03 用户回“照建议”）；Q5 为 K4-03 建议句（换掉送审稿 A3 原句）。Q1、Q2 为 12-03 用户逐字定稿句（加表 id，人补表带 who、when）。
+K3_READINGS_ROW_KEYS = ["$id", "name", "how", "state", "where", "value"]     # K-3 4.1
+K3_HUMAN_ROW_KEYS = ["$id", "name", "action", "reason", "value", "who", "when"]  # K-3 5.2；1.1.0 加 who、when（导出格式 1.1.0 增补，时间字段 12-03 用户定名 when）
+A_2_1 = {
+    "Q1": "[形态] （Q1）读数表：表 id 写 readings，表名“读数表”，列依次为 name（量名）、how（读法）、state（来历）、where（出处）、value（读数），列的 key 照这五个英文名写；value 列必填。行是取数回执里 readings.rows 那一整块",
+    "Q2": "[形态] （Q2）人补表：表 id 写 human，表名“人补表”，列依次为 name（量名）、action（怎么补的）、reason（原因）、value（数）、who（谁补的）、when（补的时间），列的 key 照这六个英文名写；各列都不必填。行是取数回执里 human.rows 那一整块",                                                                    # 送审稿 A 部分，2.1 线建议句（码号 Qn = A(n-2)）
+    "Q3": "[约束] （Q3）读数表、人补表的数只许整块引用取数工具的回执，不得逐格填写，不得改写。",
+    "Q4": "[约束] （Q4）出表的数量只许用式子引用读数表的格。",
+    "Q5": "[定义] （Q5）取数回执人补块（human）里的行，是人在读图器里补的或判的，不是从图上读出的；只有人填了数的行带数。",
+    "Q6": "[定义] （Q6）读数表有待办：取数回执的未填项清单不为空。",
+    "Q7": "[约束] （Q7）读数表有待办时，缺的量不得自行估算或从别处抄；问发起人，或留空并写进问题表。",
+    "Q8": "[定义] （Q8）读数表过期：导出的读数表所对的图纸与本任务的图纸不是同一份。过期的读数表不用，告知发起人重新导出。",
+    "Q9": "[约束] （Q9）量清单里的量，只用取数回执的读数表与人补表；不得再用别的工具单独取同一个量。",
+    "Q10": "[约束] （Q10）量清单里没有的量，才用取数、计数工具单独取。",
+}
+SHEETS = {s["id"]: s for s in json.loads((ROOT / "design" / "tables.json").read_text(encoding="utf-8"))["reading_sheets"]["sheets"]}
+
+
+def test_ld_d1_q_norms_placed_after_r93_in_order():
+    i = CODES.index("R9.3")
+    assert CODES[i + 1:i + 11] == [f"Q{k}" for k in range(1, 11)] and CODES[i + 11] == "D13"
+    for code, text in A_2_1.items():
+        assert NORM[code] == text, code
+
+
+def test_ld_d1_template_columns_equal_receipt_block_keys():
+    """K-3 4.1 规定 2、5.2：模板的列 key 与回执块的行键逐字相同（$id 是行 id，不作列）；读数表 value 必填，人补表 value 不必填。"""
+    r, h = SHEETS["readings"], SHEETS["human"]
+    assert (r["block"], h["block"]) == ("readings.rows", "human.rows")
+    assert ["$id"] + [c["key"] for c in r["columns"]] == K3_READINGS_ROW_KEYS
+    assert ["$id"] + [c["key"] for c in h["columns"]] == K3_HUMAN_ROW_KEYS
+    assert [c["key"] for c in r["columns"] if c.get("required")] == ["value"]
+    assert [c["key"] for c in h["columns"] if c.get("required")] == []
+
+
+def test_ld_d1_template_norms_say_the_same_as_tables_json():
+    """条文 Q1、Q2 与 tables.json 的模板是同一份内容：表名、列的次序、key、中文标题、必填。"""
+    for code, sid, req in (("Q1", "readings", "value 列必填"), ("Q2", "human", "各列都不必填")):
+        sh, n = SHEETS[sid], NORM[code]
+        assert n.startswith(f"[形态] （{code}）{sh['name']}：表 id 写 {sh['id']}，表名“{sh['name']}”，列依次为 ")
+        assert "、".join(f"{c['key']}（{c['title']}）" for c in sh["columns"]) in n
+        assert req in n and n.endswith(f"行是取数回执里 {sh['block']} 那一整块")
+
+
+V2_READINGS = [{"$id": "q1", "name": "甲长", "how": "pick", "state": "read", "where": "区块1/尺寸标注/3", "value": 2400},
+               {"$id": "q2", "name": "丙高", "how": "pick", "state": "todo", "where": "", "value": None}]     # K-3 V2（量名虚构）
+V4_HUMAN = [{"$id": "q3", "name": "庚长", "action": "human_value", "reason": "图上漏标", "value": 1200},
+            {"$id": "q4", "name": "戊深", "action": "absent", "reason": "", "value": None}]                  # K-3 V4（量名虚构）
+
+
+def _template_sheet(sid, rows):
+    sh = SHEETS[sid]
+    return {"id": sh["id"], "name": sh["name"], "columns": [dict(c) for c in sh["columns"]], "rows": [dict(r) for r in rows]}
+
+
+@needs_table
+def test_ld_d1_template_takes_receipt_rows_as_is():
+    """K-3 10.4 第 1–4、7 条的表格一侧（引擎整块代入之后表格收到的就是这些行）：
+    回执两块原样作模板两张表的行，成表、不多出列；未填项只有读数表 todo 那一格；出表的式子引读数表、人补表的格算得出。"""
+    import model
+    out = {"id": "out", "name": "出表", "columns": [{"title": "名", "type": "text"}, {"title": "数", "type": "number"}],
+           "rows": [{"名": "甲", "数": {"$expr": "读数表/q1/value * 2"}}, {"名": "乙", "数": {"$expr": "读数表/甲长/读数 + 人补表/庚长/数"}}]}
+    t = model.normalize({"title": "D1", "sheets": [_template_sheet("readings", V2_READINGS), _template_sheet("human", V4_HUMAN), out]})
+    assert not t.warnings and not t.expr_fail
+    by = {s.name: s.rows for s in t.sheets}
+    assert [r[0] for r in by["读数表"]] == ["甲长", "丙高"] and by["读数表"][0][4] == Decimal(2400)
+    assert [r[0] for r in by["人补表"]] == ["庚长", "戊深"] and by["人补表"][0][3] == Decimal(1200)
+    assert [r[1] for r in by["出表"]] == [Decimal(4800), Decimal(3600)]
+    assert model.unfilled(t) == ["读数表/丙高/读数 未填"]
+
+
+V4_HUMAN_110 = [{**r, "who": "u1", "when": "2026-12-03T10:00:00Z"} for r in V4_HUMAN]           # 1.1.0：人补行带 who、when（值虚构）
+
+
+@needs_table
+@pytest.mark.parametrize("rows", [V4_HUMAN, V4_HUMAN_110], ids=["1.0.0", "1.1.0"])
+def test_ld_d1_human_template_takes_1_0_and_1_1_rows(rows):
+    """人补表加 who、when 两列后：1.1.0 的人补行原样成表、不多出列；1.0.0 的行没有这两个键，两格留空，也不进未填项。"""
+    import model
+    t = model.normalize({"title": "D1", "sheets": [_template_sheet("human", rows)]})
+    assert not t.warnings and model.unfilled(t) == []
+    assert [r[0] for r in t.sheets[0].rows] == ["庚长", "戊深"] and t.sheets[0].rows[0][3] == Decimal(1200)
+    if "who" in rows[0]:
+        assert t.sheets[0].rows[0][4:6] == ["u1", "2026-12-03T10:00:00Z"]
+
+
+def test_e2_ref_only_declared_on_template_sheet_ids():
+    """E-2（E2-7，12-03 立法者签）：读数表、人补表两张表的 rows 只收引用；at 的表 id 段与 tables.json 模板、Q1、Q2 的表 id 一致。"""
+    assert M["ref_only"] == [{"tool": "table.build", "at": f"/table/sheets/{sid}/rows"} for sid in ("readings", "human")]
+    for code, sid in (("Q1", "readings"), ("Q2", "human")):
+        assert SHEETS[sid]["id"] == sid and f"表 id 写 {sid}，" in NORM[code]
+
+
+def test_e2_checks_lines():
+    """E-2 E2-6（12-03 用户定写法；12-03 负责人同意两处修正）：核对项末尾三行——读数表至少 1 行用 table.check 的 rows 写法；
+    人补表 who、when 两列按规定可以整列为空（没有人补决定署名时是空串）；人补表那条要看回执，作注释行（table.check 跳过，留人工审批）。"""
+    assert CHECKS[-3:] == ["rows sheet=readings min=1", "optional who when sheet=human", "# 取数回执的 human.rows 不为空时，工作簿里有 id 为 human 的表。"]
+    assert CHECKS[-3:] == T_READING_CHECKS
+
+
+@needs_table
+def test_e2_readings_check_runs_in_table_check():
+    """读数表那条在 table.check 里核得出：有 id 为 readings 的表且至少 1 行 ⟹ 过；没有这张表或 0 行（例如违反只收引用被置空）⟹ 不过；注释行不报错。"""
+    import model, checker
+    expect = "\n".join(CHECKS[-3:])
+    has = model.normalize({"title": "D1", "sheets": [_template_sheet("readings", V2_READINGS)]})
+    other = model.normalize({"title": "D1", "sheets": [{**_template_sheet("readings", V2_READINGS), "id": "r2", "name": "读数"}]})
+    empty = model.normalize({"title": "D1", "sheets": [_template_sheet("readings", [])]})
+    assert [c["verdict"] for c in checker.run_checks(has, expect)[0] if c.get("kind") == "rows"] == ["pass"]
+    assert [c["verdict"] for c in checker.run_checks(other, expect)[0] if c.get("kind") == "rows"] == ["fail"]
+    assert [c["verdict"] for c in checker.run_checks(empty, expect)[0] if c.get("kind") == "rows"] == ["fail"]
+
+
+@needs_table
+def test_e2_human_who_when_may_be_all_empty():
+    """没有人补决定署名时人补行 who、when 是空串：内置“没有整列为空”不报这两列；其余列整列为空照报。"""
+    import model, checker
+    expect = "\n".join(CHECKS[-3:])
+    blank = [{**r, "who": "", "when": ""} for r in V4_HUMAN]
+    t = model.normalize({"title": "D1", "sheets": [_template_sheet("human", blank)]})
+    ec = [c for c in checker.run_checks(t, expect)[0] if c.get("kind") == "empty_column"]
+    assert [c["verdict"] for c in ec] == ["pass"]
+    assert [c["verdict"] for c in checker.run_checks(t, "rows sheet=readings min=1")[0] if c.get("kind") == "empty_column"] == ["fail"]   # 不声明就报
+    t2 = model.normalize({"title": "D1", "sheets": [_template_sheet("human", [{**r, "reason": ""} for r in blank])]})
+    ec2 = [c for c in checker.run_checks(t2, expect)[0] if c.get("kind") == "empty_column"]
+    assert [c["verdict"] for c in ec2] == ["fail"] and ec2[0]["where"] == ["原因"]
+
+
+def test_r1_4_console_declared_for_the_reading_tool():
+    """一期 R1-4（格式三件 17 二之二，条文 T-3）：包清单声明读图器 2.1 线的控制台；本包不带工具，tools 写本包所用的预读工具。
+    控制台登记号须已登记且是“工具的控制台”（装包时由引擎核，不过整包拒装）。不进模型。"""
+    assert M["console"] == {"id": "drawing-console", "tools": ["cadmonster.preread"]}
+    assert list(M).index("console") == list(M).index("ref_only") + 1
+

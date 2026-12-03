@@ -32,6 +32,7 @@ for q in T["quantity_formulas"]:
         checks.append(line("cell", q["cell"], q["formula"]))
 for t in T["text_templates"]:
     checks.append(line("text", t["cell"], t["template"]))
+checks += T["reading_sheets"]["checks"]             # E-2 E2-6：读数表在不在（人补表那条是注释行，留人工审批）
 
 f1 = "[约束] （F1）立库货架排布事实表里的推算量，各按下面的算式得出（算式里的名字指排布事实表里同名那一行的值）：" + "；".join(
     f"{f['cell'].split('/')[1]} = {short(f['formula'])}" for f in T["facts_formulas"])
