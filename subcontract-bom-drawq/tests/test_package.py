@@ -110,6 +110,8 @@ READINGS_ROW_KEYS = ["$id", "name", "how", "state", "where", "value"]
 PENDING = "【逐字待定（K-4）】"
 NORM_FORM = re.compile(r"^\[(定义|约束|形态)\] (\S[\s\S]*)$")   # mengosv2 engine/tools/installer/norms.ts 的条目体例
 # K-4 定稿句（2026-12-03 用户回“照建议”），超级线句：K4-01、02、04、05、06、07、08（K4-03 人补只放 2.1 线）
+RD1 = ("[形态] （RD1）读数表：表 id 写 readings，表名“读数表”，列依次为 name（量名）、how（读法）、state（来历）、where（出处）、value（读数），"
+       "列的 key 照这五个英文名写；value 列必填。行是取数回执里 readings.rows 那一整块")   # 12-03 用户定稿，与 subcontract-bom 0.7.0 Q1 同句
 K4 = [
     "[约束] （RD2）读数表的数只许整块引用取数工具的回执，不得逐格填写，不得改写。",
     "[约束] （RD3）出表的数量只许用式子引用读数表的格。",
@@ -131,19 +133,17 @@ def test_reading_template_columns_verbatim_receipt_block():
     r = _tpl("readings")
     assert [c["key"] for c in r["columns"]] == READINGS_ROW_KEYS[1:] and r["block"] == "readings.rows"
     assert [c["key"] for c in r["columns"] if c.get("required")] == ["value"]
-    n = M["norms"][NB]
-    assert n.startswith(f"[形态] （{r['clause']}）{PENDING}{r['table']}：表 id 写 {r['id']}，行为取数回执的 {r['block']}；")
-    assert "key 依次为 " + "、".join(c["key"] for c in r["columns"]) + "，" in n
+    assert M["norms"][NB] == RD1
     assert "人补" not in "".join(M["norms"][NB:])
 
 
 def test_own_norms():
-    """D-2 ③④：专有条文共 8 条，条文号 RD1–RD8 不与共用条文撞号；每条合条目体例；RD1 模板句仍带“逐字待定（K-4）”，RD2–RD8 为 K-4 定稿句、不带占位。"""
+    """D-2 ③④：专有条文共 8 条，条文号 RD1–RD8 不与共用条文撞号；每条合条目体例；RD1 模板句（12-03 定稿）与 RD2–RD8（K-4 定稿句）都不带占位。"""
     own = M["norms"][NB:]
     assert len(own) == 8
     shared_ids = set(re.findall(r"^\[[^\]]+\] （([^）]+)）", "\n".join(B["norms"]), re.M))
     for i, n in enumerate(own, 1):
-        assert NORM_FORM.fullmatch(n) and (f"（RD{i}）{PENDING}" in n) == (i == 1), n
+        assert NORM_FORM.fullmatch(n) and PENDING not in n, n
         assert f"RD{i}" not in shared_ids
     assert own[1:] == K4
 

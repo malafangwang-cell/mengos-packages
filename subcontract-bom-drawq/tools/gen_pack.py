@@ -46,17 +46,16 @@ def build_model(tables: dict, extra: dict) -> dict:
 
 # impl: D-2, 承《送审稿-读图器落地-2026-12-03》D-2 行与 A1、A7、A8、A16；K-3 第 4 稿 4.1、5.2（模板列与回执块逐字相同）
 def template_norm(t: dict, pending: str) -> str:
+    """模板句与 subcontract-bom 0.7.0 的 Q1 同一写法（12-03 用户逐字定稿，编号换成本包的）。"""
     cols = t["columns"]
-    num = [c["key"] for c in cols if c["type"] == "number"]
+    num = {1: "一", 2: "两", 3: "三", 4: "四", 5: "五", 6: "六"}[len(cols)]
     req = [c["key"] for c in cols if c.get("required") is True]
-    assert req in ([], num), t["clause"]          # 本版只有“数列全必填”或“都不必填”两种，句子按此写
-    text = [c["key"] for c in cols if c["type"] == "text"]
-    body = (f"{t['table']}：表 id 写 {t['id']}，行为取数回执的 {t['block']}；"
-            f"列固定为 {len(cols)} 列，从左到右的 key 依次为 {'、'.join(c['key'] for c in cols)}，"
-            f"标题依次为 {'、'.join(c['title'] for c in cols)}；"
-            f"{'、'.join(num)} 列 type 为 number，" + ("必填（required: true）" if req == num else "不设必填")
-            + f"；{'、'.join(text)} 列 type 为 text{t['tail']}")
-    return f"[形态] （{t['clause']}）{pending}{body}"
+    assert len(req) <= 1, t["clause"]
+    body = (f"{t['table']}：表 id 写 {t['id']}，表名“{t['table']}”，列依次为 "
+            + "、".join(f"{c['key']}（{c['title']}）" for c in cols)
+            + f"，列的 key 照这{num}个英文名写；" + (f"{req[0]} 列必填。" if req else "各列都不必填。")
+            + f"行是取数回执里 {t['block']} 那一整块")
+    return f"[形态] （{t['clause']}）{'' if t.get('final') else pending}{body}"
 
 
 # impl: D-2, 12-03 用户裁定：共用条文 D13 与 subcontract-bom 0.7.0 同改一处（old 逐字替换，找不到或不止一处就报错）
