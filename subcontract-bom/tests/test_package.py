@@ -18,6 +18,7 @@ M = json.loads((ROOT / "mengos-package.json").read_text(encoding="utf-8"))
 CODES = [re.search(r"（([A-Z]\d+(?:\.\d+)?)）", n).group(1) for n in M["norms"]]
 NORM = dict(zip(CODES, M["norms"]))
 CHECKS = M["checks"][0]["expect"]
+T_READING_CHECKS = json.loads((ROOT / "design" / "tables.json").read_text(encoding="utf-8"))["reading_sheets"]["checks"]
 GOLDEN = json.loads((ROOT / "tests" / "fixtures" / "rack_layout_golden.json").read_text(encoding="utf-8"))
 
 _TABLE = next((p for p in ([Path(os.environ["MENGOS_TABLE_SRC"])] if os.environ.get("MENGOS_TABLE_SRC") else []) + [ROOT.parent / "table"] if (p / "model.py").is_file()), None)
@@ -54,7 +55,7 @@ def test_content_hash_is_current():
 
 
 def test_checks_r19():
-    assert len(CHECKS) == 81                       # r22：83 − 10（口径待客户定的数量行不生成）+ 2（G8 读数自检）+ 4（T0 的算式进算式表）；0.7.0 E-2：+ 2（读数表在不在、人补表注释行）
+    assert len(CHECKS) == 82                       # r22：83 − 10（口径待客户定的数量行不生成）+ 2（G8 读数自检）+ 4（T0 的算式进算式表）；0.7.0 E-2：+ 3（读数表至少 1 行、人补表 who/when 可整列为空、人补表注释行）
     for row in ("列数", "横梁层数", "托盘区一每格每层托盘数", "托盘区二排数", "托盘区一双深位组数", "托盘区二巷道数", "合计排数", "合计双深位组数", "合计巷道数"):
         assert any(c.startswith(f"cell 排布事实/{row}/值 = ") for c in CHECKS), row
     assert any(c.startswith("cell 排布事实/托盘区一排数/值 = floor(排布事实/托盘区一排数/值)") for c in CHECKS)
@@ -362,16 +363,35 @@ def test_e2_ref_only_declared_on_template_sheet_ids():
 
 
 def test_e2_checks_lines():
-    """E-2 E2-6（12-03 用户定写法）：核对项末尾两行——读数表在不在用 table.check 的 rows 写法；人补表那条要看回执，作注释行（table.check 跳过，留人工审批）。"""
-    assert CHECKS[-2:] == ["rows sheet=readings min=0", "# 取数回执的 human.rows 不为空时，工作簿里有 id 为 human 的表。"]
+    """E-2 E2-6（12-03 用户定写法；12-03 负责人同意两处修正）：核对项末尾三行——读数表至少 1 行用 table.check 的 rows 写法；
+    人补表 who、when 两列按规定可以整列为空（没有人补决定署名时是空串）；人补表那条要看回执，作注释行（table.check 跳过，留人工审批）。"""
+    assert CHECKS[-3:] == ["rows sheet=readings min=1", "optional who when sheet=human", "# 取数回执的 human.rows 不为空时，工作簿里有 id 为 human 的表。"]
+    assert CHECKS[-3:] == T_READING_CHECKS
 
 
 @needs_table
 def test_e2_readings_check_runs_in_table_check():
-    """读数表那条在 table.check 里核得出：有 id 为 readings 的表 ⟹ 过；没有 ⟹ 不过；注释行不报错。"""
+    """读数表那条在 table.check 里核得出：有 id 为 readings 的表且至少 1 行 ⟹ 过；没有这张表或 0 行（例如违反只收引用被置空）⟹ 不过；注释行不报错。"""
     import model, checker
-    expect = "\n".join(CHECKS[-2:])
+    expect = "\n".join(CHECKS[-3:])
     has = model.normalize({"title": "D1", "sheets": [_template_sheet("readings", V2_READINGS)]})
     other = model.normalize({"title": "D1", "sheets": [{**_template_sheet("readings", V2_READINGS), "id": "r2", "name": "读数"}]})
+    empty = model.normalize({"title": "D1", "sheets": [_template_sheet("readings", [])]})
     assert [c["verdict"] for c in checker.run_checks(has, expect)[0] if c.get("kind") == "rows"] == ["pass"]
     assert [c["verdict"] for c in checker.run_checks(other, expect)[0] if c.get("kind") == "rows"] == ["fail"]
+    assert [c["verdict"] for c in checker.run_checks(empty, expect)[0] if c.get("kind") == "rows"] == ["fail"]
+
+
+@needs_table
+def test_e2_human_who_when_may_be_all_empty():
+    """没有人补决定署名时人补行 who、when 是空串：内置“没有整列为空”不报这两列；其余列整列为空照报。"""
+    import model, checker
+    expect = "\n".join(CHECKS[-3:])
+    blank = [{**r, "who": "", "when": ""} for r in V4_HUMAN]
+    t = model.normalize({"title": "D1", "sheets": [_template_sheet("human", blank)]})
+    ec = [c for c in checker.run_checks(t, expect)[0] if c.get("kind") == "empty_column"]
+    assert [c["verdict"] for c in ec] == ["pass"]
+    assert [c["verdict"] for c in checker.run_checks(t, "rows sheet=readings min=1")[0] if c.get("kind") == "empty_column"] == ["fail"]   # 不声明就报
+    t2 = model.normalize({"title": "D1", "sheets": [_template_sheet("human", [{**r, "reason": ""} for r in blank])]})
+    ec2 = [c for c in checker.run_checks(t2, expect)[0] if c.get("kind") == "empty_column"]
+    assert [c["verdict"] for c in ec2] == ["fail"] and ec2[0]["where"] == ["原因"]
