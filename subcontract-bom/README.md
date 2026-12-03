@@ -1,6 +1,6 @@
 # subcontract-bom（分包分解单规范）
 
-规范平台包：带包内规范（`norms`，17 TL-31）与核对项（`checks`，17 TL-31 ⑪，由 mengosv2 PLAN 并入 table.check 的核验判据，不进模型上下文）。0.6.0 起不带工具；0.7.0 加读数表、人补表模板与读图器规范句 Q1–Q10（逐字待定，K-4），模板的结构化写法在 `design/tables.json` 的 `reading_sheets`；排布推算写成事实表里的格公式，算式只在 `design/tables.json` 写一次，条文 F1 与核对项都由 `tools/gen_pack.py` 从它生成。须与 table 2.6.0 及以上一起用。`stage` 为 `beta`。
+规范平台包：带包内规范（`norms`，17 TL-31）与核对项（`checks`，17 TL-31 ⑪，由 mengosv2 PLAN 并入 table.check 的核验判据，不进模型上下文）。0.6.0 起不带工具；0.7.0 加读数表、人补表模板与读图器规范句 Q1–Q10（Q3–Q10 按 K-4 定稿，Q1、Q2 与 D13 改句待逐字确认），模板的结构化写法在 `design/tables.json` 的 `reading_sheets`；排布推算写成事实表里的格公式，算式只在 `design/tables.json` 写一次，条文 F1 与核对项都由 `tools/gen_pack.py` 从它生成。须与 table 2.6.0 及以上一起用。`stage` 为 `beta`。
 
 ## 适用范围
 
@@ -14,7 +14,7 @@
   ```
   python3 -c "import json,sys,hashlib; m=json.load(open('subcontract-bom/mengos-package.json',encoding='utf-8')); print(hashlib.sha256(('\n'.join(m['norms'])+'\n').encode()).hexdigest())"
   ```
-  0.7.0 为 `7997d4cb3bb7b2b54e8340aaed58be1f53987dcdd5635c768e660c571b2979bc`，0.6.0 为 `a9f0faaa65f928c8539f5e55b0f6a02e744ecb8ef5fb1c63f9f6c021f05302ee`；0.5.0 为 `36c9ea088cc140257fc449a781fcf56422c7ccfe7434a32bf0b48516b65aa8f5`（改 10 条、增 R7.0、四条 G 加归属工具句，见 `变更说明.md`）；0.4.3 与 0.4.2 同为 `0c88f5768fba916960127e9cfe96a30bade3ee811f3f2410c1756dc30cd752d0`（0.4.3 只加 `for`，条文未改）；0.4.2 应得 `0c88f5768fba916960127e9cfe96a30bade3ee811f3f2410c1756dc30cd752d0`（0.4.1、0.4.0 为 `34f95dd869dab0eddcc689a7381702aefe751621c0f0019103e474c079c7ac04`，0.3.0 为 `fdb36418436c25bb5abe44b5ce853cad880ebc30c8695aff931e6088e599cb82`，0.2.0 为 `ea5d1747daa40c18f88d9c7fc1202c4ed61629c9c949c2fe4a2f63bf11500ad5`，0.1.0 为 `04633d56a1ecee296217d781e68e747894577f38525eb56abffff2da320bbfce`）。
+  0.7.0 为 `236837ce616cb5c5a54272677f67933f1ea71f68c1323083c07630a2e76c5f84`，0.6.0 为 `a9f0faaa65f928c8539f5e55b0f6a02e744ecb8ef5fb1c63f9f6c021f05302ee`；0.5.0 为 `36c9ea088cc140257fc449a781fcf56422c7ccfe7434a32bf0b48516b65aa8f5`（改 10 条、增 R7.0、四条 G 加归属工具句，见 `变更说明.md`）；0.4.3 与 0.4.2 同为 `0c88f5768fba916960127e9cfe96a30bade3ee811f3f2410c1756dc30cd752d0`（0.4.3 只加 `for`，条文未改）；0.4.2 应得 `0c88f5768fba916960127e9cfe96a30bade3ee811f3f2410c1756dc30cd752d0`（0.4.1、0.4.0 为 `34f95dd869dab0eddcc689a7381702aefe751621c0f0019103e474c079c7ac04`，0.3.0 为 `fdb36418436c25bb5abe44b5ce853cad880ebc30c8695aff931e6088e599cb82`，0.2.0 为 `ea5d1747daa40c18f88d9c7fc1202c4ed61629c9c949c2fe4a2f63bf11500ad5`，0.1.0 为 `04633d56a1ecee296217d781e68e747894577f38525eb56abffff2da320bbfce`）。
 - **核对项的适用范围**：r21 起有一条读数核对项“层段数 × 层间距不超过立柱总高（下立柱高 + 上立柱高）”。一体立柱的货架（没有“上立柱高”这一行）这条核对项核不了，见 `变更说明.md` 0.5.5 r21。
 - **for**：自 0.4.3 起清单写 `"for": ["table"]`，声明本包规范管哪类产物（立法者 2026-11-21 批）。
 - **content_hash**：口径同安装器（WP-W6 §2，mengosv2 `engine/tools/package-hash.ts`）与其他包的 `tools/make_package.py`；清单计入，所以改任何一条都会换 content_hash，须发新版本。
