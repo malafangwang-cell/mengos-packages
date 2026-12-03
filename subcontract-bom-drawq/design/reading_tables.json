@@ -1,5 +1,5 @@
 {
-  "说明": "超级线专有的规范条目（读图器落地 D-2）：读数表模板与七句规范句，由 tools/gen_pack.py 接在 subcontract-bom 共用条文之后。模板的列 key 与取数回执 drawq.readings 的读数块逐字相同（K-3 取数回执约定 第 4 稿 4.1；LD-T2 分支 claude/sr-ld-t2-drawq-batch 的登记草稿）。RD2–RD8 按 K-4 定稿（2026-12-03 用户回“照建议”，K4-01、02、04、05、06、07、08 的超级线句），带 \"final\": true，不加占位标记；RD1 读数表模板句 12-03 用户逐字定稿，与 subcontract-bom 0.7.0 的 Q1 同句（编号写 RD1），也带 \"final\": true。超级线没有人补表（LD-T2 人补块恒空），人补表模板 12-03 用户裁定删去。shared_edits 是对共用条文的改动（12-03 用户裁定 D13 与 subcontract-bom 0.7.0 同改一处），生成器按 old 逐字替换，找不到就报错。条文号 RD1–RD8 为施工暂排。 ref_only 是 E-2 只收引用声明（E2-7，12-03 立法者签），生成器原样写进清单（接在 model 之后），不进模型、计入 lock。",
+  "说明": "超级线专有的规范条目（读图器落地 D-2）：读数表模板与七句规范句，由 tools/gen_pack.py 接在 subcontract-bom 共用条文之后。模板的列 key 与取数回执 drawq.readings 的读数块逐字相同（K-3 取数回执约定 第 4 稿 4.1；LD-T2 分支 claude/sr-ld-t2-drawq-batch 的登记草稿）。RD2–RD8 按 K-4 定稿（2026-12-03 用户回“照建议”，K4-01、02、04、05、06、07、08 的超级线句），带 \"final\": true，不加占位标记；RD1 读数表模板句 12-03 用户逐字定稿，与 subcontract-bom 0.7.0 的 Q1 同句（编号写 RD1），也带 \"final\": true。超级线没有人补表（LD-T2 人补块恒空），人补表模板 12-03 用户裁定删去。shared_edits 是对共用条文的改动（12-03 用户裁定 D13 与 subcontract-bom 0.7.0 同改一处），生成器按 old 逐字替换，找不到就报错。条文号 RD1–RD8 为施工暂排。 ref_only 是 E-2 只收引用声明（E2-7，12-03 立法者签），生成器原样写进清单（接在 model 之后），不进模型、计入 lock。 checks：E-2 E2-6 的核对项（12-03 用户定写法，table.check 认的 rows 写法），生成器接在共用核对项末尾。",
   "pending": "【逐字待定（K-4）】",
   "templates": [
     {
@@ -102,5 +102,8 @@
       "tool": "table.build",
       "at": "/table/sheets/readings/rows"
     }
+  ],
+  "checks": [
+    "rows sheet=readings min=0"
   ]
 }

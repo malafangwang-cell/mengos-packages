@@ -31,7 +31,8 @@ def test_identity():
 def test_shared_norms_and_checks_identical_to_base():
     """S5-3：共用条文、核对项与 0.6.x 逐字相同；title、summary 也照原文（模型可见，不改写）。D-2 的专有条文只接在共用条文之后。
     12-03 用户裁定：共用条文只 D13 改一处，与 subcontract-bom 0.7.0 同一句（读出量的值格用出表式子引用读数表的格）。"""
-    for k in ("checks", "for", "title", "summary", "publisher", "scope", "uses_platform_types"):
+    assert M["checks"] == [{**B["checks"][0], "expect": B["checks"][0]["expect"] + ["rows sheet=readings min=0"]}]   # E-2 E2-6：末尾加读数表那条
+    for k in ("for", "title", "summary", "publisher", "scope", "uses_platform_types"):
         assert M[k] == B[k], k
     diff = [i for i, (a, b) in enumerate(zip(M["norms"][:NB], B["norms"])) if a != b]
     assert len(diff) == 1 and "（D13）" in B["norms"][diff[0]]
@@ -42,7 +43,7 @@ def test_shared_norms_and_checks_identical_to_base():
 
 def test_manifest_is_generated():
     """清单就是生成器的产物（改 tables.json、model.json 或 0.6.x 条文后没重跑生成器 ⟹ 红）。"""
-    want = gen_pack.build_manifest(gen_pack.apply_shared_edits(B, RT), gen_pack.build_model(T, X), M["content_hash"], gen_pack.build_norms(RT), RT.get("ref_only"))
+    want = gen_pack.build_manifest(gen_pack.apply_shared_edits(B, RT), gen_pack.build_model(T, X), M["content_hash"], gen_pack.build_norms(RT), RT.get("ref_only"), RT.get("checks"))
     assert json.dumps(want, ensure_ascii=False, indent=2) == json.dumps(M, ensure_ascii=False, indent=2)
 
 
