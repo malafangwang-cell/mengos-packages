@@ -698,6 +698,7 @@ function rowLock(si, r) { if (!st.view) return null; const s = st.view.sheets[si
 // mengos.marks（渲染器契约可选消息，与长文同一外壳）：{steps:[{step, …}], upto}。表格每步 {changed, followed, human:[{at:"表id/行id/栏键", kind:"human", value, who, when}]}。
 //   本渲染器只画 upto 那一步的 human（引擎已把前几步还在的人填带进这一步，值被改掉的已去掉）；changed、followed 一期不画。单张表写法表 id 记作 _sa。
 const HUMAN_TEXT = "人填";   // C2 定稿字（一期/10）
+const MARK_SINGLE_SHEET = "_sa";   // 只用于对上 marks 里引擎的单张表写法；选区句柄照旧不补 id（#序号）
 function onMarks(m) {
   const steps = Array.isArray(m.steps) ? m.steps : [];
   const one = steps.find((x) => x && x.step === m.upto);
@@ -708,7 +709,7 @@ function isHuman(si, r, j) {
   if (!st.human.length || !st.view) return false;
   const s = st.view.sheets[si], sid = sheetId(s, si), single = st.view.sheets.length === 1;
   const tail = "/" + rowId(s, r) + "/" + s.columns[j].key;
-  return st.human.some((at) => at === sid + tail || (single && at === "_sa" + tail));
+  return st.human.some((at) => at === sid + tail || (single && at === MARK_SINGLE_SHEET + tail));
 }
 function denyLocked(message, el) { hidePick(); hideTip(); post({ type: "mengos.select_denied", why_not: "locked", message, anchor: anchorOf(el) }); }
 function cellEl(p) { return document.querySelector(`#grid td[data-r="${p.r}"][data-c="${p.j}"]`); }
