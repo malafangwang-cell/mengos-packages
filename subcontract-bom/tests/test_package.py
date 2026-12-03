@@ -268,10 +268,12 @@ def test_r21_tier_check_one_piece_upright_not_evaluable():
 
 # ───────────── 0.7.0（LD-D1）：读数表、人补表模板与读图器规范句 Q1–Q10 ─────────────
 # 依据：K-3 取数回执约定（1.0.0-草 4）四章、五章；送审稿《读图器落地》A1–A8、A16。
-# Q3–Q10 逐字取 K-4 定稿句（K4-01..K4-05、K4-06..K4-08 的 2.1 线句，2026-12-03 用户回“照建议”）；Q5 为 K4-03 建议句（换掉送审稿 A3 原句）。Q1、Q2 为本卡起草，不在 K-4 批里，仍待逐字确认。
+# Q3–Q10 逐字取 K-4 定稿句（K4-01..K4-05、K4-06..K4-08 的 2.1 线句，2026-12-03 用户回“照建议”）；Q5 为 K4-03 建议句（换掉送审稿 A3 原句）。Q1、Q2 为 12-03 用户逐字定稿句（加表 id，人补表带 who、when）。
 K3_READINGS_ROW_KEYS = ["$id", "name", "how", "state", "where", "value"]     # K-3 4.1
 K3_HUMAN_ROW_KEYS = ["$id", "name", "action", "reason", "value", "who", "when"]  # K-3 5.2；1.1.0 加 who、when（导出格式 1.1.0 增补，时间字段 12-03 用户定名 when）
-A_2_1 = {                                                                    # 送审稿 A 部分，2.1 线建议句（码号 Qn = A(n-2)）
+A_2_1 = {
+    "Q1": "[形态] （Q1）读数表：表 id 写 readings，表名“读数表”，列依次为 name（量名）、how（读法）、state（来历）、where（出处）、value（读数），列的 key 照这五个英文名写；value 列必填。行是取数回执里 readings.rows 那一整块",
+    "Q2": "[形态] （Q2）人补表：表 id 写 human，表名“人补表”，列依次为 name（量名）、action（怎么补的）、reason（原因）、value（数）、who（谁补的）、when（补的时间），列的 key 照这六个英文名写；各列都不必填。行是取数回执里 human.rows 那一整块",                                                                    # 送审稿 A 部分，2.1 线建议句（码号 Qn = A(n-2)）
     "Q3": "[约束] （Q3）读数表、人补表的数只许整块引用取数工具的回执，不得逐格填写，不得改写。",
     "Q4": "[约束] （Q4）出表的数量只许用式子引用读数表的格。",
     "Q5": "[定义] （Q5）取数回执人补块（human）里的行，是人在读图器里补的或判的，不是从图上读出的；只有人填了数的行带数。",
@@ -305,7 +307,7 @@ def test_ld_d1_template_norms_say_the_same_as_tables_json():
     """条文 Q1、Q2 与 tables.json 的模板是同一份内容：表名、列的次序、key、中文标题、必填。"""
     for code, sid, req in (("Q1", "readings", "value 列必填"), ("Q2", "human", "各列都不必填")):
         sh, n = SHEETS[sid], NORM[code]
-        assert n.startswith(f"[形态] （{code}）{sh['name']}：表名“{sh['name']}”，列依次为 ")
+        assert n.startswith(f"[形态] （{code}）{sh['name']}：表 id 写 {sh['id']}，表名“{sh['name']}”，列依次为 ")
         assert "、".join(f"{c['key']}（{c['title']}）" for c in sh["columns"]) in n
         assert req in n and n.endswith(f"行是取数回执里 {sh['block']} 那一整块")
 
