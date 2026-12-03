@@ -59,6 +59,16 @@ def template_norm(t: dict, pending: str) -> str:
     return f"[形态] （{t['clause']}）{pending}{body}"
 
 
+# impl: D-2, 12-03 用户裁定：共用条文 D13 与 subcontract-bom 0.7.0 同改一处（old 逐字替换，找不到或不止一处就报错）
+def apply_shared_edits(base: dict, extra: dict) -> dict:
+    norms = list(base["norms"])
+    for e in extra.get("shared_edits", []):
+        hit = [i for i, n in enumerate(norms) if f"（{e['clause']}）" in n]
+        assert len(hit) == 1 and norms[hit[0]].count(e["old"]) == 1, e["clause"]
+        norms[hit[0]] = norms[hit[0]].replace(e["old"], e["new"])
+    return {**base, "norms": norms}
+
+
 def build_norms(extra: dict) -> list:
     out = [template_norm(t, extra["pending"]) for t in extra["templates"]]
     out += [f"[{n['kind']}] （{n['clause']}）{'' if n.get('final') else extra['pending']}{n['text']}" for n in extra["norms"]]   # K-4 定稿的不加占位标记
@@ -84,7 +94,7 @@ if __name__ == "__main__":
     tables = json.loads((BASE / "design" / "tables.json").read_text(encoding="utf-8"))
     extra = json.loads((ROOT / "design" / "model.json").read_text(encoding="utf-8"))
     own = json.loads((ROOT / "design" / "reading_tables.json").read_text(encoding="utf-8"))
-    m = build_manifest(base, build_model(tables, extra), old.get("content_hash", ""), build_norms(own))
+    m = build_manifest(apply_shared_edits(base, own), build_model(tables, extra), old.get("content_hash", ""), build_norms(own))
     mp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print("norms", len(m["norms"]), "checks", len(m["checks"][0]["expect"]), "params", len(m["model"]["params"]),
           "relations", len(m["model"]["relations"]), "branches", len(m["model"]["branches"]))

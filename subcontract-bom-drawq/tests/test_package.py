@@ -29,16 +29,20 @@ def test_identity():
 
 
 def test_shared_norms_and_checks_identical_to_base():
-    """S5-3：共用条文、核对项与 0.6.x 逐字相同；title、summary 也照原文（模型可见，不改写）。D-2 的专有条文只接在共用条文之后。"""
+    """S5-3：共用条文、核对项与 0.6.x 逐字相同；title、summary 也照原文（模型可见，不改写）。D-2 的专有条文只接在共用条文之后。
+    12-03 用户裁定：共用条文只 D13 改一处，与 subcontract-bom 0.7.0 同一句（读出量的值格用出表式子引用读数表的格）。"""
     for k in ("checks", "for", "title", "summary", "publisher", "scope", "uses_platform_types"):
         assert M[k] == B[k], k
-    assert ("\n".join(M["norms"][:NB]) + "\n").encode() == ("\n".join(B["norms"]) + "\n").encode()
+    diff = [i for i, (a, b) in enumerate(zip(M["norms"][:NB], B["norms"])) if a != b]
+    assert len(diff) == 1 and "（D13）" in B["norms"][diff[0]]
+    assert M["norms"][diff[0]] == B["norms"][diff[0]].replace("值取自取值、计数的回执", "值格用出表式子引用读数表的格")
+    assert "读出量（按 G 开头的读图规则读，值格用出表式子引用读数表的格；" in M["norms"][diff[0]]
     assert M["norms"][NB:] == gen_pack.build_norms(RT)
 
 
 def test_manifest_is_generated():
     """清单就是生成器的产物（改 tables.json、model.json 或 0.6.x 条文后没重跑生成器 ⟹ 红）。"""
-    want = gen_pack.build_manifest(B, gen_pack.build_model(T, X), M["content_hash"], gen_pack.build_norms(RT))
+    want = gen_pack.build_manifest(gen_pack.apply_shared_edits(B, RT), gen_pack.build_model(T, X), M["content_hash"], gen_pack.build_norms(RT))
     assert json.dumps(want, ensure_ascii=False, indent=2) == json.dumps(M, ensure_ascii=False, indent=2)
 
 
@@ -103,40 +107,45 @@ def test_branches_param_distribution():
 # ---------------------------------------------------------------- 读图器落地 D-2
 # K-3 取数回执约定 第 4 稿 S3、S10：读数块、人补块每行的键（含 $id）。drawq.readings（LD-T2）照此出块。
 READINGS_ROW_KEYS = ["$id", "name", "how", "state", "where", "value"]
-HUMAN_ROW_KEYS = ["$id", "name", "action", "reason", "value"]
 PENDING = "【逐字待定（K-4）】"
 NORM_FORM = re.compile(r"^\[(定义|约束|形态)\] (\S[\s\S]*)$")   # mengosv2 engine/tools/installer/norms.ts 的条目体例
-# K-4 定稿句（2026-12-03 用户回“照建议”），超级线句：K4-01、K4-07、K4-08
-K4_01 = "读数表的数只许整块引用取数工具的回执，不得逐格填写，不得改写。"
-K4_07 = "量清单里的量，只用取数回执的读数表；不得再用别的工具单独取同一个量。"
-K4_08 = "量清单里没有的量，才用查询工具单独取。"
+# K-4 定稿句（2026-12-03 用户回“照建议”），超级线句：K4-01、02、04、05、06、07、08（K4-03 人补只放 2.1 线）
+K4 = [
+    "[约束] （RD2）读数表的数只许整块引用取数工具的回执，不得逐格填写，不得改写。",
+    "[约束] （RD3）出表的数量只许用式子引用读数表的格。",
+    "[定义] （RD4）读数表有待办：取数回执的未填项清单不为空。",
+    "[约束] （RD5）读数表有待办时，缺的量不得自行估算或从别处抄；问发起人，或留空并写进问题表。",
+    "[定义] （RD6）读数表过期：导出的读数表所对的图纸与本任务的图纸不是同一份。过期的读数表不用，告知发起人重新导出。",
+    "[约束] （RD7）量清单里的量，只用取数回执的读数表；不得再用别的工具单独取同一个量。",
+    "[约束] （RD8）量清单里没有的量，才用查询工具单独取。",
+]
 
 
 def _tpl(tid):
     return next(t for t in RT["templates"] if t["id"] == tid)
 
 
-def test_reading_templates_columns_verbatim_receipt_blocks():
-    """D-2 ①②：读数表的列 key 与 readings.rows 的键（去 $id）逐字相同、次序相同；人补表同 human.rows。value 读数表必填，人补表不必填。"""
-    r, h = _tpl("readings"), _tpl("human")
+def test_reading_template_columns_verbatim_receipt_block():
+    """D-2 ①：读数表的列 key 与 readings.rows 的键（去 $id）逐字相同、次序相同；value 必填。超级线没有人补表模板（12-03 裁定）。"""
+    assert [t["id"] for t in RT["templates"]] == ["readings"]
+    r = _tpl("readings")
     assert [c["key"] for c in r["columns"]] == READINGS_ROW_KEYS[1:] and r["block"] == "readings.rows"
-    assert [c["key"] for c in h["columns"]] == HUMAN_ROW_KEYS[1:] and h["block"] == "human.rows"
     assert [c["key"] for c in r["columns"] if c.get("required")] == ["value"]
-    assert [c["key"] for c in h["columns"] if c.get("required")] == []
-    for t, n in ((r, M["norms"][NB]), (h, M["norms"][NB + 1])):
-        assert n.startswith(f"[形态] （{t['clause']}）{PENDING}{t['table']}：表 id 写 {t['id']}，行为取数回执的 {t['block']}；")
-        assert "key 依次为 " + "、".join(c["key"] for c in t["columns"]) + "，" in n
+    n = M["norms"][NB]
+    assert n.startswith(f"[形态] （{r['clause']}）{PENDING}{r['table']}：表 id 写 {r['id']}，行为取数回执的 {r['block']}；")
+    assert "key 依次为 " + "、".join(c["key"] for c in r["columns"]) + "，" in n
+    assert "人补" not in "".join(M["norms"][NB:])
 
 
-def test_own_norms_placeholders():
-    """D-2 ③④：专有条文共 5 条，条文号 RD1–RD5 不与共用条文撞号；每条合条目体例；RD1、RD2 仍带“逐字待定（K-4）”，RD3–RD5 为 K-4 定稿句、不带占位。"""
+def test_own_norms():
+    """D-2 ③④：专有条文共 8 条，条文号 RD1–RD8 不与共用条文撞号；每条合条目体例；RD1 模板句仍带“逐字待定（K-4）”，RD2–RD8 为 K-4 定稿句、不带占位。"""
     own = M["norms"][NB:]
-    assert len(own) == 5
+    assert len(own) == 8
     shared_ids = set(re.findall(r"^\[[^\]]+\] （([^）]+)）", "\n".join(B["norms"]), re.M))
     for i, n in enumerate(own, 1):
-        assert NORM_FORM.fullmatch(n) and (f"（RD{i}）{PENDING}" in n) == (i <= 2), n
+        assert NORM_FORM.fullmatch(n) and (f"（RD{i}）{PENDING}" in n) == (i == 1), n
         assert f"RD{i}" not in shared_ids
-    assert own[2:] == [f"[约束] （RD3）{K4_01}", f"[约束] （RD4）{K4_07}", f"[约束] （RD5）{K4_08}"]
+    assert own[1:] == K4
 
 
 _TABLE = next((p for p in ([Path(os.environ["MENGOS_TABLE_SRC"])] if os.environ.get("MENGOS_TABLE_SRC") else [])
@@ -149,21 +158,13 @@ def _cols(t):
 
 @pytest.mark.skipif(_TABLE is None, reason="没有表格包源码（MENGOS_TABLE_SRC 或 ../table）")
 def test_templates_take_receipt_rows_as_is():
-    """K-3 10.4 第 1、2、7 条的模板一侧：回执块原样作 rows（K-3 V2、V4 的形状，名字虚构），成表、无多余列告警；
-    读数表未填项恰为 todo 那一格；人补表不报未填；空的人补表会报“没有数据行”（故 RD2 写“为空时不建这张表”）。"""
+    """K-3 10.4 第 1、7 条的模板一侧：读数块原样作 rows（K-3 V2 的形状，名字虚构），成表、无多余列告警；读数表未填项恰为 todo 那一格。"""
     sys.path.insert(0, str(_TABLE))
     import model
     v2 = [{"$id": "q1", "name": "甲长", "how": "甲长.a", "state": "read", "where": "h1>h2", "value": 2400},
           {"$id": "q2", "name": "丙高", "how": "丙高.a", "state": "todo", "where": "", "value": None}]
-    v4 = [{"$id": "q3", "name": "庚长", "action": "human_value", "reason": "图上漏标", "value": 1200},
-          {"$id": "q4", "name": "戊深", "action": "absent", "reason": "", "value": None}]
-    assert all(list(x) == READINGS_ROW_KEYS for x in v2) and all(list(x) == HUMAN_ROW_KEYS for x in v4)
-    r, h = _tpl("readings"), _tpl("human")
-    t = model.normalize({"title": "读数", "sheets": [
-        {"id": r["id"], "name": r["table"], "columns": _cols(r), "rows": v2},
-        {"id": h["id"], "name": h["table"], "columns": _cols(h), "rows": v4}]}, build=True)
-    assert len(t.sheets[0].rows) == 2 and len(t.sheets[1].rows) == 2
+    assert all(list(x) == READINGS_ROW_KEYS for x in v2)
+    r = _tpl("readings")
+    t = model.normalize({"title": "读数", "sheets": [{"id": r["id"], "name": r["table"], "columns": _cols(r), "rows": v2}]}, build=True)
+    assert len(t.sheets[0].rows) == 2 and not t.warnings
     assert model.unfilled(t) == ["读数表/丙高/读数 未填"]
-    assert not [w for w in t.warnings if w.get("code") != "no_rows"]
-    empty = model.normalize({"title": "读数", "sheets": [{"id": h["id"], "name": h["table"], "columns": _cols(h), "rows": []}]}, build=True)
-    assert model.unfilled(empty) == ["表 human 没有数据行"]
