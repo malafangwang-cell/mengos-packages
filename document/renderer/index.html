@@ -109,6 +109,17 @@ main { overflow: auto; scroll-behavior: smooth; }
 html.embed-view, html.embed-view body { height: auto; }
 .empty { padding: 32px 16px; color: var(--mute); text-align: center; }
 @media (prefers-reduced-motion: reduce) { main { scroll-behavior: auto; } nav.toc { transition: none; } }
+/* 2.4.2 选区（局部修改）：焦点色与表格渲染器同值；可选的块悬停时浅底，选中描边，处理中呼吸 */
+:root { --zhu: #B8261A; --zhu-soft: rgba(184,38,26,.10); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --zhu: #F26B5E; --zhu-soft: rgba(242,107,94,.18); } }
+:root[data-theme="dark"] { --zhu: #F26B5E; --zhu-soft: rgba(242,107,94,.18); }
+:root.pickable .doc .sec[data-sec]:not([data-sec="_trace"]) > * { cursor: pointer; border-radius: 3px; }
+@media (hover: hover) { :root.pickable .doc .sec[data-sec]:not([data-sec="_trace"]) > :not(.pk, .bz):hover { background: var(--hover); } }
+.doc .sec > .pk { box-shadow: 0 0 0 1.5px var(--zhu); background: var(--zhu-soft); }
+.doc .sec > .bz { animation: doc-breath 2.4s ease-in-out infinite; }
+@keyframes doc-breath { 50% { box-shadow: 0 0 0 1.5px var(--zhu-soft); background: var(--zhu-soft); } }
+@media (prefers-reduced-motion: reduce) { .doc .sec > .bz { animation: none; box-shadow: 0 0 0 1.5px var(--zhu-soft); } }
+@media print { .doc .sec > .pk, .doc .sec > .bz { box-shadow: none; background: none; animation: none; } }
 </style>
 
 <div class="embed" id="embed" hidden></div>
@@ -137,7 +148,8 @@ html.embed-view, html.embed-view body { height: auto; }
 /* document 渲染器（渲染器契约 v0.1）：宿主经 postMessage 送来 mengos.render，
    object 是 doc.build 的产出记录（含 output.files 的 path 与 role），files 是文件字节。
    完整视图：目录导航 + 正文 + 下载菜单；嵌入视图：标题、统计与前几节标题。
-   下载交给宿主：发 mengos.download {format}，由宿主走派生下载。 */
+   下载交给宿主：发 mengos.download {format}，由宿主走派生下载。
+   2.4.2 起完整视图可选中段落、整节或图，发 mengos.select / mengos.select_denied（局部修改；见下文“选区”）。 */
 const C = "0.1";
 const post = (m) => parent.postMessage(Object.assign({ contract: C }, m), "*");
 const $ = (s) => document.querySelector(s);
@@ -207,6 +219,7 @@ function append(items) {     // items: [{anchor, src, ap}]，按序拼好接到�
   const before = doc.lastElementChild;
   doc.insertAdjacentHTML("beforeend", items.map((x) => x.ap ? apOf(x.src) : secOf(x.src)).join(""));
   for (let el = before ? before.nextElementSibling : doc.firstElementChild; el; el = el.nextElementSibling) if (el.classList.contains("sec")) job.io?.observe(el);
+  if (pick.blocks && (pick.cur || pick.pins.size || pick.busy.size)) paint();   // 选中、聚光、呼吸的块可能在这一批里
 }
 function flush(anchor) {     // 把队列补齐：给了 anchor 就补到该节为止，否则全部
   if (!job.queue.length) return;
@@ -316,6 +329,137 @@ $("#menu").addEventListener("click", (e) => {
   $("#toast").textContent = `已请求下载 ${FORMATS[b.dataset.dl].t}`;
 });
 
+// ---------------------------------------------------------------- 选区（2.4.2；局部修改，照 table 2.3.1 的做法）
+// 产出记录的 output.blocks（2.3.0 起）是块清单：块 id、种类、所在节。节里标题之后的顶层元素与该节的块按次序一一对应；
+// 个数或种类对不上的节，段落不可选（只能整节选）。
+// 点段落、列表、引用、代码 = 这一块；点节标题 = 整节；按住 Ctrl（Mac 上 ⌘）或 Shift 再点同一节里的另一块 = 连着的几块（消息带 additive）。
+// 点图（手写矢量图、位图）= 这张图；数据图、表格、分隔线、原样 HTML 不可选，只发 mengos.select_denied（句子与引擎局部修改入口的回显同字）。
+// 再点选中的那一块（或那一节的标题）= 取消，发 handles: []。
+// 消息：mengos.select {handle_id, handles, kind: "text" | "figure", section, first?, last?, label, anchor, additive?}；
+//   section、first、last 就是引擎局部修改入口收的长文选区（不带 first 为整节）。句柄：block:<块 id>、section:<节 id>。
+// 宿主回 mengos.open（聚光）/ close / busy（呼吸），句柄同上。嵌入视图不选。
+const TEXT_KINDS = new Set(["paragraph", "heading", "list", "quote", "code"]);
+const DENY = {
+  not_editable: "这一处不能单独改。",
+  has_figure: "这一节里有图或表，选具体的段落再问。",
+  cross_section: "一次改一节以内。",
+  mixed: "选中的有文字也有图，一次只能改一种。",
+  one_figure: "一次只能重新生成一张图。",
+};
+const pick = { blocks: null, at: new Map(), cur: null, pins: new Set(), busy: new Set() };
+function adoptBlocks(m) {
+  const bl = m.object && m.object.output && m.object.output.blocks;
+  pick.cur = null; pick.blocks = null; pick.at = new Map();
+  if (Array.isArray(bl) && m.view !== "embed") {
+    pick.blocks = new Map();
+    for (const b of bl) {
+      if (!b || typeof b.id !== "string" || typeof b.section !== "string") continue;
+      if (!pick.blocks.has(b.section)) pick.blocks.set(b.section, []);
+      const list = pick.blocks.get(b.section);
+      pick.at.set(b.id, { section: b.section, i: list.length });
+      list.push(b);
+    }
+  }
+  document.documentElement.classList.toggle("pickable", !!pick.blocks);
+}
+// 块的种类与元素对得上（图还要对上图号）
+function fits(b, el) {
+  const t = el.tagName;
+  switch (b.kind) {
+    case "paragraph": return t === "P";
+    case "heading": return /^H[1-6]$/.test(t);
+    case "list": return t === "UL" || t === "OL";
+    case "quote": return t === "BLOCKQUOTE";
+    case "code": return t === "PRE";
+    case "hr": return t === "HR";
+    case "figure": return t === "FIGURE" && el.id === "fig-" + b.figure;
+    case "table": return t === "DIV" && el.classList.contains("tbl");
+    case "md_table": return t === "TABLE" || (t === "DIV" && el.classList.contains("tbl"));
+    default: return true;
+  }
+}
+const secEl = (id) => [...document.querySelectorAll("#doc .sec[data-sec]")].find((s) => s.dataset.sec === id) || null;
+// 节里标题之后的顶层元素；与块清单对不上 ⟹ null
+function partsOf(sec) {
+  const list = pick.blocks && pick.blocks.get(sec.dataset.sec);
+  const ps = [...sec.children].slice(1);
+  return list && ps.length === list.length && ps.every((el, i) => fits(list[i], el)) ? ps : null;
+}
+function elsOf(h) {
+  if (typeof h !== "string" || !pick.blocks) return [];
+  if (h.startsWith("section:")) { const s = secEl(h.slice(8)); return s ? [...s.children] : []; }
+  const at = h.startsWith("block:") && pick.at.get(h.slice(6));
+  const s = at && secEl(at.section), ps = s && partsOf(s);
+  return ps && ps[at.i] ? [ps[at.i]] : [];
+}
+function paint() {
+  for (const el of document.querySelectorAll("#doc .pk, #doc .bz")) el.classList.remove("pk", "bz");
+  for (const h of [...(pick.cur ? pick.cur.handles : []), ...pick.pins]) for (const el of elsOf(h)) el.classList.add("pk");
+  for (const h of pick.busy) for (const el of elsOf(h)) el.classList.add("bz");
+}
+function anchorOf(el) { if (!el) return undefined; const r = el.getBoundingClientRect(); return { x: Math.round(r.right), y: Math.round(r.top + Math.min(r.height, 56) / 2) }; }
+function deny(why, el) { post({ type: "mengos.select_denied", why_not: why, message: DENY[why] || "", anchor: anchorOf(el) }); }
+function secName(id) {
+  const v = state.view, s = v && (v.sections.find((x) => x.id === id) || (v.appendix || []).find((x) => x.id === id));
+  return s ? s.display || s.heading : id;
+}
+function figName(fid) {
+  const f = ((state.view && state.view.figures) || []).find((x) => x.id === fid);
+  return f ? [f.label, f.caption].filter(Boolean).join(" ") : "这张图";
+}
+function span(sid, list, i0, i1) {
+  return { kind: "text", section: sid, first: list[i0].id, last: list[i1].id, i0, i1,
+    handles: list.slice(i0, i1 + 1).map((b) => "block:" + b.id),
+    label: `${secName(sid)} · ${i0 === i1 ? `第 ${i0 + 1} 段` : `第 ${i0 + 1}–${i1 + 1} 段`}` };
+}
+function emit(next, el, additive) {
+  pick.cur = next; paint();
+  const extra = !next ? {} : { kind: next.kind, section: next.section, label: next.label,
+    ...(next.first ? { first: next.first } : {}), ...(next.last && next.last !== next.first ? { last: next.last } : {}) };
+  post({ type: "mengos.select", handle_id: next ? next.handles[0] : null, handles: next ? next.handles : [], ...extra, anchor: anchorOf(el), ...(additive ? { additive: true } : {}) });
+}
+function choose(e) {
+  if (!pick.blocks || e.button) return;
+  if (e.target.closest("a")) return;                                    // 链接照旧跳转
+  const additive = e.ctrlKey || e.metaKey || e.shiftKey;
+  const ts = getSelection();
+  if (additive) ts?.removeAllRanges();                                  // Shift 点击会顺带选上文字，清掉
+  else if (ts && !ts.isCollapsed && String(ts).trim()) return;          // 在拖选文字，不算选中
+  const sec = e.target.closest("#doc .sec[data-sec]"); if (!sec) return;
+  const part = [...sec.children].find((c) => c.contains(e.target)); if (!part) return;
+  const sid = sec.dataset.sec, list = pick.blocks.get(sid), cur = pick.cur;
+  if (!list) return deny("not_editable", part);                          // 要求追溯表等工具生成的附录
+  if (part === sec.firstElementChild) {                                  // 节标题 = 整节
+    if (cur && cur.handles[0] === "section:" + sid) return emit(null, part, false);
+    if (list.some((b) => b.kind === "figure" || b.kind === "table")) return deny("has_figure", part);
+    if (list.some((b) => !TEXT_KINDS.has(b.kind))) return deny("not_editable", part);
+    return emit({ kind: "text", section: sid, handles: ["section:" + sid], label: `${secName(sid)}（整节）` }, part, false);
+  }
+  const ps = partsOf(sec); if (!ps) return deny("not_editable", part);
+  const i = ps.indexOf(part), b = list[i];
+  if (b.kind === "figure" && b.source === "chart") return deny("not_editable", part);   // 数据图与长文里的表同口径，不单独改
+  if (b.kind !== "figure" && !TEXT_KINDS.has(b.kind)) return deny("not_editable", part);
+  if (additive && cur && cur.first) {                                    // 连着加：同一节、都是文字、中间不隔图表
+    if (cur.section !== sid) return deny("cross_section", part);
+    if (b.kind === "figure" || cur.kind === "figure") return deny(b.kind === "figure" && cur.kind === "figure" ? "one_figure" : "mixed", part);
+    const i0 = Math.min(cur.i0, i), i1 = Math.max(cur.i1, i), mid = list.slice(i0, i1 + 1);
+    if (mid.some((x) => x.kind === "figure")) return deny("mixed", part);
+    if (mid.some((x) => !TEXT_KINDS.has(x.kind))) return deny("not_editable", part);
+    return emit(span(sid, list, i0, i1), part, true);
+  }
+  if (cur && cur.first && cur.section === sid && cur.i0 === i && cur.i1 === i) return emit(null, part, false);   // 再点同一块 = 取消
+  if (b.kind === "figure") return emit({ kind: "figure", section: sid, first: b.id, i0: i, i1: i, handles: ["block:" + b.id], label: figName(b.figure) }, part, false);
+  return emit(span(sid, list, i, i), part, false);
+}
+$("#doc").addEventListener("click", choose);
+function onHost(m) {
+  const hs = Array.isArray(m.handles) ? m.handles.filter((h) => typeof h === "string") : [];
+  if (m.type === "mengos.open") pick.pins = new Set(hs);
+  if (m.type === "mengos.close") { pick.pins = new Set(); pick.cur = null; }
+  if (m.type === "mengos.busy") pick.busy = new Set(hs);
+  if (pick.blocks) paint();
+}
+
 let lastH = 0;
 function sendHeight() { const h = Math.ceil($("#embed").getBoundingClientRect().height); if (h && h !== lastH) { lastH = h; post({ type: "mengos.resize", height: h }); } }
 
@@ -327,6 +471,7 @@ async function render(m) {
   const v = await viewOf(m);
   if (token !== job.token) return;   // 解析期间又来了新的 render，以新的为准
   const embed = m.view === "embed";
+  adoptBlocks(m);
   document.documentElement.classList.toggle("embed-view", embed);
   $("#embed").hidden = !embed;
   $("#shell").hidden = embed;
@@ -342,6 +487,7 @@ addEventListener("message", (e) => {
   const m = e.data || {};
   if (m.type === "mengos.render") render(m).catch((err) => post({ type: "mengos.error", message: "document 渲染器：" + (err && err.message || err) }));
   if (m.type === "mengos.theme" && (m.theme === "light" || m.theme === "dark")) document.documentElement.dataset.theme = m.theme;
+  if (m.type === "mengos.open" || m.type === "mengos.close" || m.type === "mengos.busy") onHost(m);
 });
 post({ type: "mengos.ready", views: ["full", "embed"] });
 </script>

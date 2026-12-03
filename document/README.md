@@ -1,4 +1,6 @@
-# document · 通用长文包 2.4.0
+# document · 通用长文包 2.4.2
+
+> 2.4.2（长文局部修改接上主站；只改渲染器与测试，认证继承 TL-25）：完整视图可选中段落、整节或图，照 table 2.3.1 的做法发 `mengos.select` / `mengos.select_denied`（§5“选区”）。消息带引擎局部修改入口收的长文选区 `{section, first?, last?}`，块 id 取产出记录的块清单（§2.1），选不了时的句子与入口的回显同字。宿主回 `mengos.open` / `close` / `busy`，渲染器描边、呼吸。工具代码、registration.json、schema、金样与给模型看的文字均未改，lock 仍为 `addb4cae3d1502a3`，只有 content_hash 变。新测试 `tests/test_renderer.py`；浏览器走查 `tools/check_renderer_select.cjs`（夹具由 `tools/make_select_fixtures.py` 跑样例得到）。
 
 > 2.4.0（设计-长文内置图表-2026-11-18，立法者 2026-11-18 裁定；工单 C1）：**长文内置数据图**。`doc.figures` 的 `source` 加第三种 `{chart}`：模型只写类型和数据，柱状、折线、饼、柱线组合由本包按固定规则画（§3.1）。
 > - 新文件 `chart.py`（出图、校验、Word 后备位图），进 `tools_lock.covers`。画法以页面稿为准（裁定 1）：页面稿 8 组数据出的 SVG 与页面稿 `charts/*.svg` 逐字节相同（金样 `tests/fixtures/charts/`）。组合图两种单位取左右双轴（裁定 3）。
@@ -304,6 +306,10 @@ stdout {"ok": true, "output": {..., "files": [{path, format, role, media_type, b
 - **左侧**：目录导航。点击跳到该节，滚动时高亮当前节；窄屏收进抽屉。
 - **正文**：标题、副标题、单位与日期，然后按节排版。首屏先出，其余各节分批追加，屏外的节不排版（2.3.1）。
 - **字体**：只用本机字体，不取外部字体与样式表（2.3.1）。
+- **选区**（2.4.2，局部修改）：产出记录带块清单时，点段落、列表、引用、代码 = 这一块；点节标题 = 整节；按住 Ctrl（Mac 上 ⌘）或 Shift 再点同一节里的另一块 = 连着的几块；点手写矢量图或位图 = 这张图；再点一次取消。
+  发 `mengos.select {handle_id, handles, kind: "text" | "figure", section, first?, last?, label, anchor, additive?}`，句柄 `block:<块 id>`、`section:<节 id>`；`section`、`first`、`last` 原样就是引擎局部修改入口的长文选区（不带 `first` 为整节）。
+  数据图、表格、分隔线、原样 HTML、工具生成的附录，以及有图表的节的整节，不可选，只发 `mengos.select_denied {why_not, message, anchor}`，句子与入口的回显同字。
+  节里标题之后的顶层元素与该节的块按次序、种类一一对应；对不上的节段落不可选，整节照旧。嵌入视图与没有块清单的旧产出不选。
 
 要求追溯如需给人看，写进文档：`meta.trace_table` 会在文末附“要求响应对照表”。核对结论由引擎在交付标注里给出，不放在产出台。
 
@@ -400,6 +406,7 @@ uv sync --frozen && .venv/bin/python -m pytest -q -p no:cacheprovider      # 项
 | `test_blocks.py` | 2.3.0 块清单：两次成型逐字节相同；段内改字只改一块的哈希；起止切回 body 与哈希相符；放置行成图块、表块；只被引用的表补在节末 |
 | `test_pdf.py` | 2.2.0 PDF：每份样例都能出 PDF 且双跑逐字节相同；跨进程、跨哈希种子一致；元数据无当前时间；中英文结构金样（页数区间、书签树与标题一致、目录页码与书签单调一致、页脚页码、图表题文字与位置、内部链接数、字体全是嵌入子集）；位图用嵌入副本；提纲、封面与目录开关；SVG 转不了时的占位框与提醒；缺字提醒；SVG 字体不查系统；超长表、代码、列表分页；单个超大单元格；`object` 入参；`doc.build` 不出 PDF；20 张 2K 图的体积与耗时 |
 | `test_chart.py` | 2.4.0 数据图：页面稿 8 组数据与金样逐字节相同（同进程、跨进程、不同哈希种子）；出图过静态 SVG 白名单；`.doc.json` 存数据，再交一次逐字节相同；§六 退回原话逐条（doc.build、doc.export 各一遍，不写任何文件）；schema 拒收样式字段与带单位的数、不标 `x-mengos-data`；提醒；上限；四种图进一份样例，Word/PDF/网页/Markdown/`.doc.json` 都出、PDF 无 `pdf_figure_unsupported` 且图中文字是矢量文字；Word 有 SVG 部件与真实后备位图；编号、交叉引用、Word 书签、块清单 `source`；旧文档对 2.3.1 逐字节不变 |
+| `test_renderer.py` | 2.4.2 渲染器选区：消息带长文选区、拒绝句与引擎同字、文字与图的规则、宿主消息；四份样例的块清单与产出台数据逐节按次序、种类对上 |
 | `test_safety.py` | 源码不执行代码；十种不合格 SVG 拒收且不写文件；正文里的原始 HTML 被转义、`javascript:` 链接失效；文件名不能越出 workdir；控制字符拒收；超时结构化 |
 
 **开销**：同一台机器，进程冷启动，含 Word。
