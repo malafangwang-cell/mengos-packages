@@ -92,3 +92,21 @@ def test_branches_param_distribution():
         got[b["param"]] = got.get(b["param"], 0) + 1
     assert got == {"列数": 3, "层段数": 2, "下立柱高": 2, "上立柱高": 2, "合计排数": 1}
     assert "立柱根数" not in got
+
+
+def test_branches_parse_with_drawq():
+    """S5-2 验收 2a（【12-03 裁定】①：读法可解析在出包认证时核，安装器只核形状）：每条读法都能被 drawq 解析、不含写死的数。
+    核对用主仓 drawq 自带的 tools/drawq/tools/check_branches.py（只调 query.parse，不另写文法）；
+    层的方向：P 层包测试 → T 层工具，不反向。主仓经环境变量 MENGOS_REPO 指出（同主仓 drawq 测试夹具的约定）。"""
+    import os
+    import subprocess
+    import pytest
+    repo = os.environ.get("MENGOS_REPO")
+    if not repo:
+        pytest.skip("没有设 MENGOS_REPO（主仓根目录），找不到 drawq 的读法核对脚本，跳过")
+    tool = Path(repo) / "tools" / "drawq" / "tools" / "check_branches.py"
+    if not tool.is_file():
+        pytest.skip(f"MENGOS_REPO 下没有 {tool.relative_to(repo)}（主仓版本早于 SR-2a），跳过")
+    r = subprocess.run([sys.executable, "-I", str(tool), str(ROOT / "mengos-package.json")], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert f'"branches": {len(M["model"]["branches"])}, "problems": 0' in r.stdout
