@@ -28,7 +28,7 @@ if _TABLE is not None:
 
 def test_norms_r19():
     """r19：D13、G2、G3、G5、G6 改写（推算量写成格公式），R7.0 的数量格改写成格公式；共 94 条，条文里不再有排布计算工具与 $calc。"""
-    assert len(M["norms"]) == 93 and M["for"] == ["table"]            # r22：去掉 R9.2、T0，加生成的 F1
+    assert len(M["norms"]) == 103 and M["for"] == ["table"]           # r22：去掉 R9.2、T0，加生成的 F1；0.7.0（LD-D1）：加 Q1–Q10
     assert CODES.index("R7.0") + 1 == CODES.index("R7.1")
     for n in M["norms"]:
         assert "排布计算" not in n and "rack.layout" not in n and "$calc" not in n
@@ -264,3 +264,74 @@ def test_r21_tier_check_one_piece_upright_not_evaluable():
     from checker import run_checks
     c = [x for x in run_checks(_tier_table(9, 1200, upper=None), TIER_R21)[0] if x["line"] > 0][0]
     assert c["verdict"] == "fail" and "排布事实/立柱总高/值 还是空的" in c["message"]      # r22：立柱总高是算式格，缺上立柱高时它算不出
+
+
+# ───────────── 0.7.0（LD-D1）：读数表、人补表模板与读图器规范句 Q1–Q10 ─────────────
+# 依据：K-3 取数回执约定（1.0.0-草 4）四章、五章；送审稿《读图器落地》A1–A8、A16。
+# Q3–Q10 逐字取送审稿 A1–A8 的 2.1 线建议句，Q1、Q2 为本卡起草；全部【逐字待定（K-4）】，定稿后连同本测试一起换。
+K3_READINGS_ROW_KEYS = ["$id", "name", "how", "state", "where", "value"]     # K-3 4.1
+K3_HUMAN_ROW_KEYS = ["$id", "name", "action", "reason", "value"]              # K-3 5.2
+A_2_1 = {                                                                    # 送审稿 A 部分，2.1 线建议句（码号 Qn = A(n-2)）
+    "Q3": "[约束] （Q3）读数表、人补表的数只许整块引用取数工具的回执，不得逐格填写，不得改写。",
+    "Q4": "[约束] （Q4）出表的数量只许用式子引用读数表的格。",
+    "Q5": "[定义] （Q5）取数回执里标为人补的量，是人在读图器里填的，不是从图上读出的。",
+    "Q6": "[定义] （Q6）读数表有待办：取数回执的未填项清单不为空。",
+    "Q7": "[约束] （Q7）读数表有待办时，缺的量不得自行估算或从别处抄；问发起人，或留空并写进问题表。",
+    "Q8": "[定义] （Q8）读数表过期：导出的读数表所对的图纸与本任务的图纸不是同一份。过期的读数表不用，告知发起人重新导出。",
+    "Q9": "[约束] （Q9）量清单里的量，只用取数回执的读数表与人补表；不得再用别的工具单独取同一个量。",
+    "Q10": "[约束] （Q10）量清单里没有的量，才用取数、计数工具单独取。",
+}
+SHEETS = {s["id"]: s for s in json.loads((ROOT / "design" / "tables.json").read_text(encoding="utf-8"))["reading_sheets"]["sheets"]}
+
+
+def test_ld_d1_q_norms_placed_after_r93_in_order():
+    i = CODES.index("R9.3")
+    assert CODES[i + 1:i + 11] == [f"Q{k}" for k in range(1, 11)] and CODES[i + 11] == "D13"
+    for code, text in A_2_1.items():
+        assert NORM[code] == text, code
+
+
+def test_ld_d1_template_columns_equal_receipt_block_keys():
+    """K-3 4.1 规定 2、5.2：模板的列 key 与回执块的行键逐字相同（$id 是行 id，不作列）；读数表 value 必填，人补表 value 不必填。"""
+    r, h = SHEETS["readings"], SHEETS["human"]
+    assert (r["block"], h["block"]) == ("readings.rows", "human.rows")
+    assert ["$id"] + [c["key"] for c in r["columns"]] == K3_READINGS_ROW_KEYS
+    assert ["$id"] + [c["key"] for c in h["columns"]] == K3_HUMAN_ROW_KEYS
+    assert [c["key"] for c in r["columns"] if c.get("required")] == ["value"]
+    assert [c["key"] for c in h["columns"] if c.get("required")] == []
+
+
+def test_ld_d1_template_norms_say_the_same_as_tables_json():
+    """条文 Q1、Q2 与 tables.json 的模板是同一份内容：表名、列的次序、key、中文标题、必填。"""
+    for code, sid, req in (("Q1", "readings", "value 列必填"), ("Q2", "human", "value 列不必填")):
+        sh, n = SHEETS[sid], NORM[code]
+        assert n.startswith(f"[形态] （{code}）{sh['name']}：表名“{sh['name']}”，列依次为 ")
+        assert "、".join(f"{c['key']}（{c['title']}）" for c in sh["columns"]) in n
+        assert req in n and n.endswith(f"行是取数回执里 {sh['block']} 那一整块")
+
+
+V2_READINGS = [{"$id": "q1", "name": "甲长", "how": "pick", "state": "read", "where": "区块1/尺寸标注/3", "value": 2400},
+               {"$id": "q2", "name": "丙高", "how": "pick", "state": "todo", "where": "", "value": None}]     # K-3 V2（量名虚构）
+V4_HUMAN = [{"$id": "q3", "name": "庚长", "action": "human_value", "reason": "图上漏标", "value": 1200},
+            {"$id": "q4", "name": "戊深", "action": "absent", "reason": "", "value": None}]                  # K-3 V4（量名虚构）
+
+
+def _template_sheet(sid, rows):
+    sh = SHEETS[sid]
+    return {"id": sh["id"], "name": sh["name"], "columns": [dict(c) for c in sh["columns"]], "rows": [dict(r) for r in rows]}
+
+
+@needs_table
+def test_ld_d1_template_takes_receipt_rows_as_is():
+    """K-3 10.4 第 1–4、7 条的表格一侧（引擎整块代入之后表格收到的就是这些行）：
+    回执两块原样作模板两张表的行，成表、不多出列；未填项只有读数表 todo 那一格；出表的式子引读数表、人补表的格算得出。"""
+    import model
+    out = {"id": "out", "name": "出表", "columns": [{"title": "名", "type": "text"}, {"title": "数", "type": "number"}],
+           "rows": [{"名": "甲", "数": {"$expr": "读数表/q1/value * 2"}}, {"名": "乙", "数": {"$expr": "读数表/甲长/读数 + 人补表/庚长/数"}}]}
+    t = model.normalize({"title": "D1", "sheets": [_template_sheet("readings", V2_READINGS), _template_sheet("human", V4_HUMAN), out]})
+    assert not t.warnings and not t.expr_fail
+    by = {s.name: s.rows for s in t.sheets}
+    assert [r[0] for r in by["读数表"]] == ["甲长", "丙高"] and by["读数表"][0][4] == Decimal(2400)
+    assert [r[0] for r in by["人补表"]] == ["庚长", "戊深"] and by["人补表"][0][3] == Decimal(1200)
+    assert [r[1] for r in by["出表"]] == [Decimal(4800), Decimal(3600)]
+    assert model.unfilled(t) == ["读数表/丙高/读数 未填"]

@@ -553,5 +553,70 @@
    "template": "\"-002\"",
    "source": "K5/K7"
   }
- ]
+ ],
+ "reading_sheets": {
+  "说明": "LD-D1（0.7.0）读数表、人补表模板：列的 key 与取数回执（K-3 取数回执约定 1.0.0）readings.rows、human.rows 每行的键逐字相同（行键另有 $id，作行 id，不是列）。两张表的行只收那一整块的引用。中文列标题与条文 Q1–Q10 逐字待定（K-4），定稿后与条文一起换。不进模型；条文 Q1、Q2 写的是同一份内容，测试核两边一致。",
+  "sheets": [
+   {
+    "id": "readings",
+    "name": "读数表",
+    "block": "readings.rows",
+    "columns": [
+     {
+      "key": "name",
+      "title": "量名",
+      "type": "text"
+     },
+     {
+      "key": "how",
+      "title": "读法",
+      "type": "text"
+     },
+     {
+      "key": "state",
+      "title": "来历",
+      "type": "text"
+     },
+     {
+      "key": "where",
+      "title": "出处",
+      "type": "text"
+     },
+     {
+      "key": "value",
+      "title": "读数",
+      "type": "number",
+      "required": true
+     }
+    ]
+   },
+   {
+    "id": "human",
+    "name": "人补表",
+    "block": "human.rows",
+    "columns": [
+     {
+      "key": "name",
+      "title": "量名",
+      "type": "text"
+     },
+     {
+      "key": "action",
+      "title": "怎么补的",
+      "type": "text"
+     },
+     {
+      "key": "reason",
+      "title": "原因",
+      "type": "text"
+     },
+     {
+      "key": "value",
+      "title": "数",
+      "type": "number"
+     }
+    ]
+   }
+  ]
+ }
 }
