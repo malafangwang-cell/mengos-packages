@@ -1,0 +1,41 @@
+{
+  "说明": "超级线专有的规范条目（读图器落地 D-2）：读数表、人补表两张模板与三句规范句。由 tools/gen_pack.py 接在 subcontract-bom 共用条文之后，共用条文一字不动。模板的列 key 与取数回执 drawq.readings 的读数块、人补块逐字相同（K-3 取数回执约定 第 4 稿 4.1、5.2；LD-T2 分支 claude/sr-ld-t2-drawq-batch 的登记草稿）。全部条目是占位：逐字待 K-4 定稿，文字取自《送审稿-读图器落地-2026-12-03》A 部分建议句；条文号 RD1–RD5 为施工暂排。",
+  "pending": "【逐字待定（K-4）】",
+  "templates": [
+    {
+      "clause": "RD1",
+      "table": "读数表",
+      "id": "readings",
+      "block": "readings.rows",
+      "columns": [
+        {"key": "name", "title": "量名", "type": "text"},
+        {"key": "how", "title": "读法", "type": "text"},
+        {"key": "state", "title": "来历", "type": "text"},
+        {"key": "where", "title": "出处", "type": "text"},
+        {"key": "value", "title": "读数", "type": "number", "required": true}
+      ],
+      "tail": ""
+    },
+    {
+      "clause": "RD2",
+      "table": "人补表",
+      "id": "human",
+      "block": "human.rows",
+      "columns": [
+        {"key": "name", "title": "量名", "type": "text"},
+        {"key": "action", "title": "怎么补的", "type": "text"},
+        {"key": "reason", "title": "原因", "type": "text"},
+        {"key": "value", "title": "数", "type": "number"}
+      ],
+      "tail": "；回执的 human.rows 为空时不建这张表"
+    }
+  ],
+  "norms": [
+    {"clause": "RD3", "kind": "约束", "source": "送审稿 A1（2.1 线句：本包带人补表模板，取含“、人补表”的一句）",
+     "text": "读数表、人补表的数只许整块引用取数工具的回执，不得逐格填写，不得改写。"},
+    {"clause": "RD4", "kind": "约束", "source": "送审稿 A7",
+     "text": "量清单里的量，只用取数回执的读数表与人补表；不得再用别的工具单独取同一个量。"},
+    {"clause": "RD5", "kind": "约束", "source": "送审稿 A8（超级线句）",
+     "text": "量清单里没有的量，才用查询工具单独取。"}
+  ]
+}
