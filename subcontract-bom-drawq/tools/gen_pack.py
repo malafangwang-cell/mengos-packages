@@ -61,7 +61,7 @@ def template_norm(t: dict, pending: str) -> str:
 
 def build_norms(extra: dict) -> list:
     out = [template_norm(t, extra["pending"]) for t in extra["templates"]]
-    out += [f"[{n['kind']}] （{n['clause']}）{extra['pending']}{n['text']}" for n in extra["norms"]]
+    out += [f"[{n['kind']}] （{n['clause']}）{'' if n.get('final') else extra['pending']}{n['text']}" for n in extra["norms"]]   # K-4 定稿的不加占位标记
     return out
 
 

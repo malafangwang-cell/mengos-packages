@@ -106,10 +106,10 @@ READINGS_ROW_KEYS = ["$id", "name", "how", "state", "where", "value"]
 HUMAN_ROW_KEYS = ["$id", "name", "action", "reason", "value"]
 PENDING = "【逐字待定（K-4）】"
 NORM_FORM = re.compile(r"^\[(定义|约束|形态)\] (\S[\s\S]*)$")   # mengosv2 engine/tools/installer/norms.ts 的条目体例
-# 《送审稿-读图器落地-2026-12-03》A 部分建议句（占位，逐字待 K-4）
-A1 = "读数表、人补表的数只许整块引用取数工具的回执，不得逐格填写，不得改写。"
-A7 = "量清单里的量，只用取数回执的读数表与人补表；不得再用别的工具单独取同一个量。"
-A8_DRAWQ = "量清单里没有的量，才用查询工具单独取。"
+# K-4 定稿句（2026-12-03 用户回“照建议”），超级线句：K4-01、K4-07、K4-08
+K4_01 = "读数表的数只许整块引用取数工具的回执，不得逐格填写，不得改写。"
+K4_07 = "量清单里的量，只用取数回执的读数表；不得再用别的工具单独取同一个量。"
+K4_08 = "量清单里没有的量，才用查询工具单独取。"
 
 
 def _tpl(tid):
@@ -129,14 +129,14 @@ def test_reading_templates_columns_verbatim_receipt_blocks():
 
 
 def test_own_norms_placeholders():
-    """D-2 ③④：专有条文共 5 条，条文号 RD1–RD5 不与共用条文撞号；每条合条目体例、带“逐字待定（K-4）”；三句规范句照送审稿 A1、A7、A8 建议句。"""
+    """D-2 ③④：专有条文共 5 条，条文号 RD1–RD5 不与共用条文撞号；每条合条目体例；RD1、RD2 仍带“逐字待定（K-4）”，RD3–RD5 为 K-4 定稿句、不带占位。"""
     own = M["norms"][NB:]
     assert len(own) == 5
     shared_ids = set(re.findall(r"^\[[^\]]+\] （([^）]+)）", "\n".join(B["norms"]), re.M))
     for i, n in enumerate(own, 1):
-        assert NORM_FORM.fullmatch(n) and f"（RD{i}）{PENDING}" in n, n
+        assert NORM_FORM.fullmatch(n) and (f"（RD{i}）{PENDING}" in n) == (i <= 2), n
         assert f"RD{i}" not in shared_ids
-    assert own[2:] == [f"[约束] （RD3）{PENDING}{A1}", f"[约束] （RD4）{PENDING}{A7}", f"[约束] （RD5）{PENDING}{A8_DRAWQ}"]
+    assert own[2:] == [f"[约束] （RD3）{K4_01}", f"[约束] （RD4）{K4_07}", f"[约束] （RD5）{K4_08}"]
 
 
 _TABLE = next((p for p in ([Path(os.environ["MENGOS_TABLE_SRC"])] if os.environ.get("MENGOS_TABLE_SRC") else [])
