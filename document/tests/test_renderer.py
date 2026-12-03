@@ -96,3 +96,30 @@ def test_samples_blocks_line_up_with_the_view_html():
                     assert tag in want[b["kind"]], (sample, b["id"], tag)
                 if b["kind"] == "figure":
                     assert attrs.get("id") == f"fig-{b['figure']}", (sample, b["id"])
+
+
+def test_drag_inside_one_block_sends_a_range_not_the_words():
+    """2.4.3：一段里拖选 = 这一段 + 区间（码点，起含止不含）；消息只带区间，划出的字由引擎按区间从原文切。"""
+    assert '$("#doc").addEventListener("mouseup", drag);' in PAGE
+    assert "...(next.range ? { range: next.range } : {})" in PAGE
+    assert "range: got.range, dom: r.cloneRange()" in PAGE
+    assert "words:" not in PAGE.split("function emit(")[1].split("function choose(")[0]   # emit 不发划出的字
+    assert 'pick.src.set(s.id, Array.from(s.body.replace(' in PAGE                      # 原文按码点，与引擎 sliceCodePoints 同口径
+
+
+def test_drag_snapping_rules():
+    assert 'if (a.sec !== z.sec) { ts.removeAllRanges(); return deny("cross_section", z.part); }' in PAGE
+    assert "return emit(span(sid, list, i0, i1), z.part, false);" in PAGE                # 跨段 = 那几段
+    assert "划满整段 = 整段" in PAGE
+
+
+def test_words_are_drawn_and_flicker_while_busy():
+    assert "::highlight(doc-pick)" in PAGE and "::highlight(doc-flick)" in PAGE
+    assert 'matchMedia("(prefers-reduced-motion: reduce)")' in PAGE
+
+
+def test_in_place_rerender_is_declared_and_keeps_unchanged_sections():
+    assert 'post({ type: "mengos.ready", views: ["full", "embed"], rerender: "in_place" });' in PAGE
+    assert "headOf(old) !== headOf(v) || secIds(old) !== secIds(v)) return false;" in PAGE
+    assert "if (was) { state.view = v; markChanged(was); return; }" in PAGE
+    assert ".doc .sec > .tr::before" in PAGE and '.doc .sec > .chg' in PAGE

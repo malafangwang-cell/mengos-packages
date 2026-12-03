@@ -120,6 +120,16 @@ html.embed-view, html.embed-view body { height: auto; }
 @keyframes doc-breath { 50% { box-shadow: 0 0 0 1.5px var(--zhu-soft); background: var(--zhu-soft); } }
 @media (prefers-reduced-motion: reduce) { .doc .sec > .bz { animation: none; box-shadow: 0 0 0 1.5px var(--zhu-soft); } }
 @media print { .doc .sec > .pk, .doc .sec > .bz { box-shadow: none; background: none; animation: none; } }
+/* 2.4.3 段内划选：只给划出的字画朱色下划线与淡朱底（交互标准 S3“文字是下划线”），不描整段 */
+::highlight(doc-flick) { color: var(--zhu); background-color: var(--zhu-soft); }
+::highlight(doc-pick) { background-color: var(--zhu-soft); text-decoration: underline 2px var(--zhu); text-underline-offset: 3px; }
+/* 2.4.3 原地更新（交互标准 R1）：改了的块先朱色描边闪约 1.5 秒，再退成痕迹（灰底与段前墨色“改”字） */
+.doc .sec > .tr { background: var(--on); position: relative; }
+.doc .sec > .tr::before { content: "改"; position: absolute; left: -1.6em; top: .1em; font: 600 12px/1.6 var(--sans); color: var(--ink); }
+.doc .sec > .chg { animation: doc-chg 1.5s ease-out; }
+@keyframes doc-chg { 0%, 60% { box-shadow: 0 0 0 2px var(--zhu); } 100% { box-shadow: 0 0 0 2px transparent; } }
+@media (prefers-reduced-motion: reduce) { .doc .sec > .chg { animation: none; } }
+@media print { .doc .sec > .tr { background: none; } .doc .sec > .tr::before { content: none; } }
 </style>
 
 <div class="embed" id="embed" hidden></div>
@@ -335,8 +345,11 @@ $("#menu").addEventListener("click", (e) => {
 // 点段落、列表、引用、代码 = 这一块；点节标题 = 整节；按住 Ctrl（Mac 上 ⌘）或 Shift 再点同一节里的另一块 = 连着的几块（消息带 additive）。
 // 点图（手写矢量图、位图）= 这张图；数据图、表格、分隔线、原样 HTML 不可选，只发 mengos.select_denied（句子与引擎局部修改入口的回显同字）。
 // 再点选中的那一块（或那一节的标题）= 取消，发 handles: []。
-// 消息：mengos.select {handle_id, handles, kind: "text" | "figure", section, first?, last?, label, anchor, additive?}；
-//   section、first、last 就是引擎局部修改入口收的长文选区（不带 first 为整节）。句柄：block:<块 id>、section:<节 id>。
+// 2.4.3 拖选文字（交互标准 S1、§三 吸附）：在一段里拖选 = 这一段 + 区间（range，按这一块原文的码点计，起含止不含）；
+//   跨段拖选 = 吸附成这几段（同点选连着加）；跨节 = 不进局部修改。区间由渲染器把页面上的字对回产出记录里的原文算出，
+//   对不回（行内图表记号等）或划满整段 ⟹ 不带区间，按整段。消息只带区间，不带字：划出的字由引擎按区间从原文切。
+// 消息：mengos.select {handle_id, handles, kind: "text" | "figure", section, first?, last?, range?, label, anchor, additive?}；
+//   section、first、last、range 就是引擎局部修改入口收的长文选区（不带 first 为整节）。句柄：block:<块 id>、section:<节 id>。
 // 宿主回 mengos.open（聚光）/ close / busy（呼吸），句柄同上。嵌入视图不选。
 const TEXT_KINDS = new Set(["paragraph", "heading", "list", "quote", "code"]);
 const DENY = {
@@ -346,10 +359,13 @@ const DENY = {
   mixed: "选中的有文字也有图，一次只能改一种。",
   one_figure: "一次只能重新生成一张图。",
 };
-const pick = { blocks: null, at: new Map(), cur: null, pins: new Set(), busy: new Set() };
+const pick = { blocks: null, at: new Map(), src: new Map(), cur: null, pins: new Set(), busy: new Set(), trace: new Set(), dragged: false, words: new Map(), flick: 0 };
 function adoptBlocks(m) {
   const bl = m.object && m.object.output && m.object.output.blocks;
-  pick.cur = null; pick.blocks = null; pick.at = new Map();
+  const secs = m.object && m.object.args && m.object.args.doc && m.object.args.doc.sections;
+  pick.cur = null; pick.blocks = null; pick.at = new Map(); pick.src = new Map();
+  // 各节原文（产出记录 args.doc，换行规整成 \n，按码点存）：拖选的区间据此对回
+  if (Array.isArray(secs)) for (const s of secs) if (s && typeof s.id === "string" && typeof s.body === "string") pick.src.set(s.id, Array.from(s.body.replace(/\r\n?/g, "\n")));
   if (Array.isArray(bl) && m.view !== "embed") {
     pick.blocks = new Map();
     for (const b of bl) {
@@ -392,10 +408,25 @@ function elsOf(h) {
   const s = at && secEl(at.section), ps = s && partsOf(s);
   return ps && ps[at.i] ? [ps[at.i]] : [];
 }
+const HL = typeof CSS !== "undefined" && CSS.highlights && typeof Highlight === "function";
 function paint() {
-  for (const el of document.querySelectorAll("#doc .pk, #doc .bz")) el.classList.remove("pk", "bz");
-  for (const h of [...(pick.cur ? pick.cur.handles : []), ...pick.pins]) for (const el of elsOf(h)) el.classList.add("pk");
-  for (const h of pick.busy) for (const el of elsOf(h)) el.classList.add("bz");
+  for (const el of document.querySelectorAll("#doc .pk, #doc .bz, #doc .tr")) el.classList.remove("pk", "bz", "tr");
+  // 段内划选：只画划出的字（CSS 高亮），不描整段；宿主聚光同一处时也照此
+  // 处理中的那一处若是划选过的，划出的字保持淡朱底（M2“选区淡朱底保持”），不让整段呼吸
+  const live = (r) => r && HL && r.startContainer.isConnected;
+  const words = live(pick.cur && pick.cur.dom) ? pick.cur.dom : null;
+  const busyWords = [...pick.busy].filter((h) => live(pick.words.get(h)));
+  if (HL) {
+    const rs = [...(words ? [words] : []), ...busyWords.map((h) => pick.words.get(h))];
+    if (rs.length) CSS.highlights.set("doc-pick", new Highlight(...rs)); else CSS.highlights.delete("doc-pick");
+  }
+  for (const h of [...(pick.cur ? pick.cur.handles : []), ...pick.pins]) {
+    if ((words && pick.cur.handles.includes(h)) || busyWords.includes(h)) continue;
+    for (const el of elsOf(h)) el.classList.add("pk");
+  }
+  for (const h of pick.busy) if (!busyWords.includes(h)) for (const el of elsOf(h)) el.classList.add("bz");
+  flicker();
+  for (const id of pick.trace) for (const el of elsOf("block:" + id)) el.classList.add("tr");
 }
 function anchorOf(el) { if (!el) return undefined; const r = el.getBoundingClientRect(); return { x: Math.round(r.right), y: Math.round(r.top + Math.min(r.height, 56) / 2) }; }
 function deny(why, el) { post({ type: "mengos.select_denied", why_not: why, message: DENY[why] || "", anchor: anchorOf(el) }); }
@@ -413,13 +444,17 @@ function span(sid, list, i0, i1) {
     label: `${secName(sid)} · ${i0 === i1 ? `第 ${i0 + 1} 段` : `第 ${i0 + 1}–${i1 + 1} 段`}` };
 }
 function emit(next, el, additive) {
-  pick.cur = next; paint();
+  pick.cur = next;
+  if (next && next.dom) pick.words.set(next.handles[0], next.dom);
+  paint();
   const extra = !next ? {} : { kind: next.kind, section: next.section, label: next.label,
-    ...(next.first ? { first: next.first } : {}), ...(next.last && next.last !== next.first ? { last: next.last } : {}) };
+    ...(next.first ? { first: next.first } : {}), ...(next.last && next.last !== next.first ? { last: next.last } : {}),
+    ...(next.range ? { range: next.range } : {}) };
   post({ type: "mengos.select", handle_id: next ? next.handles[0] : null, handles: next ? next.handles : [], ...extra, anchor: anchorOf(el), ...(additive ? { additive: true } : {}) });
 }
 function choose(e) {
   if (!pick.blocks || e.button) return;
+  if (pick.dragged) { pick.dragged = false; return; }                   // 刚拖选过，松手后的这一下点击不算
   if (e.target.closest("a")) return;                                    // 链接照旧跳转
   const additive = e.ctrlKey || e.metaKey || e.shiftKey;
   const ts = getSelection();
@@ -447,11 +482,113 @@ function choose(e) {
     if (mid.some((x) => !TEXT_KINDS.has(x.kind))) return deny("not_editable", part);
     return emit(span(sid, list, i0, i1), part, true);
   }
-  if (cur && cur.first && cur.section === sid && cur.i0 === i && cur.i1 === i) return emit(null, part, false);   // 再点同一块 = 取消
+  if (cur && cur.first && !cur.range && cur.section === sid && cur.i0 === i && cur.i1 === i) return emit(null, part, false);   // 再点同一块 = 取消（划选过的再点 = 选整段）
   if (b.kind === "figure") return emit({ kind: "figure", section: sid, first: b.id, i0: i, i1: i, handles: ["block:" + b.id], label: figName(b.figure) }, part, false);
   return emit(span(sid, list, i, i), part, false);
 }
 $("#doc").addEventListener("click", choose);
+
+// 页面上的字对回原文：块原文 src（码点数组）里依次找页面文字 txt 的每个字，跳过 Markdown 记号；空白与空白相配。
+// 返回每个页面字在 src 里的下标；有字对不上 ⟹ null（按整段）
+function alignText(txt, src) {
+  const at = [], ws = (c) => /\s/.test(c);
+  let j = 0;
+  for (const c of txt) {
+    while (j < src.length && !(src[j] === c || (ws(c) && ws(src[j])))) j++;
+    if (j >= src.length) return null;
+    at.push(j++);
+  }
+  return at;
+}
+// DOM 选区（在一个块元素 el 里）⟹ 这一块原文里的区间 [起, 止)（码点）；对不回或划满整段 ⟹ null
+function rangeIn(b, el, r) {
+  const body = pick.src.get(b.section); if (!body) return null;
+  const src = body.slice(b.start, b.end);
+  const pre = document.createRange(); pre.setStart(el, 0); pre.setEnd(r.startContainer, r.startOffset);
+  const all = Array.from(el.textContent || ""), sel = Array.from(r.toString());
+  let s = Array.from(pre.toString()).length, e = s + sel.length;
+  while (s < e && /\s/.test(all[s])) s++;
+  while (e > s && /\s/.test(all[e - 1])) e--;
+  if (s >= e) return null;
+  const at = alignText(all, src); if (!at) return null;
+  const range = [at[s], at[e - 1] + 1];
+  if (all.slice(0, s).every((c) => /\s/.test(c)) && all.slice(e).every((c) => /\s/.test(c))) return null;   // 划满整段 = 整段
+  return { range, words: all.slice(s, e).join("") };
+}
+// 回显取划出的前 12 字（交互标准 §三 回显格式“第 2 段「前 12 字…」”）
+const brief = (t) => { const a = Array.from(t.replace(/\s+/g, " ")); return a.length > 12 ? a.slice(0, 12).join("") + "…" : a.join(""); };
+function partOf(n) {
+  const el = n && (n.nodeType === 1 ? n : n.parentElement); if (!el) return null;
+  const sec = el.closest("#doc .sec[data-sec]"); if (!sec) return null;
+  const part = [...sec.children].find((c) => c.contains(el));
+  return part ? { sec, part } : null;
+}
+// 拖选松手：一段里 = 这一段 + 区间；跨段 = 吸附成这几段；跨节 = 不进局部修改
+function drag(e) {
+  if (!pick.blocks || e.button || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const ts = getSelection(); if (!ts || ts.isCollapsed || !String(ts).trim() || !ts.rangeCount) return;
+  const r = ts.getRangeAt(0), a = partOf(r.startContainer);
+  let z = partOf(r.endContainer);
+  if (!a || !z) return;
+  // 三击选整段时止点常落在下一块开头：下一块里没划到字 ⟹ 止于上一块
+  if (z.part !== a.part && z.sec === a.sec) {
+    const t = document.createRange(); t.setStart(z.part, 0); t.setEnd(r.endContainer, r.endOffset);
+    if (!t.toString().trim() && z.part.previousElementSibling) z = { sec: z.sec, part: z.part.previousElementSibling };
+  }
+  pick.dragged = true; setTimeout(() => { pick.dragged = false; }, 0);
+  if (a.sec !== z.sec) { ts.removeAllRanges(); return deny("cross_section", z.part); }
+  const sec = a.sec, sid = sec.dataset.sec, list = pick.blocks.get(sid);
+  if (!list) { ts.removeAllRanges(); return deny("not_editable", z.part); }
+  const ps = partsOf(sec); if (!ps) { ts.removeAllRanges(); return deny("not_editable", z.part); }
+  const head = sec.firstElementChild;
+  if (a.part === head && z.part === head) { pick.dragged = false; return; }   // 只在节标题里拖：照点节标题处理
+  const i0 = a.part === head ? 0 : ps.indexOf(a.part), i1 = ps.indexOf(z.part);
+  const mid = list.slice(i0, i1 + 1);
+  ts.removeAllRanges();
+  if (mid.some((x) => x.kind === "figure")) return deny(mid.length === 1 ? "not_editable" : "mixed", z.part);
+  if (mid.some((x) => !TEXT_KINDS.has(x.kind))) return deny("not_editable", z.part);
+  if (i0 === i1) {
+    const got = rangeIn(list[i0], ps[i0], r);
+    if (got) {
+      const base = span(sid, list, i0, i0);
+      return emit({ ...base, range: got.range, dom: r.cloneRange(), label: `${base.label}「${brief(got.words)}」` }, ps[i0], false);
+    }
+  }
+  return emit(span(sid, list, i0, i1), z.part, false);
+}
+$("#doc").addEventListener("mouseup", drag);
+
+// 变身（交互标准 M2）：处理中的那一处，选区里的字每 70ms 随机挑几个染朱变淡，像正在被重写；
+//   划选过的只闪划出的字，整段的闪整段的字。减少动效时不闪（留呼吸底色）。浏览器不支持 CSS 高亮时只留呼吸。
+const QUIET = matchMedia("(prefers-reduced-motion: reduce)");
+function charsOf(r) {   // 区间里的单个字（文本节点里非空白字符的一字区间）
+  const out = [], root = r.commonAncestorContainer.nodeType === 1 ? r.commonAncestorContainer : r.commonAncestorContainer.parentNode;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    if (!r.intersectsNode(n)) continue;
+    const a = n === r.startContainer ? r.startOffset : 0, z = n === r.endContainer ? r.endOffset : n.length;
+    for (let i = a; i < z; i++) if (!/\s/.test(n.data[i])) { const c = document.createRange(); c.setStart(n, i); c.setEnd(n, i + 1); out.push(c); }
+  }
+  return out;
+}
+function flicker() {
+  clearInterval(pick.flick); pick.flick = 0;
+  if (HL) CSS.highlights.delete("doc-flick");
+  if (!HL || QUIET.matches || !pick.busy.size) return;
+  const chars = [];
+  for (const h of pick.busy) {
+    const wr = pick.words.get(h);
+    if (wr && wr.startContainer.isConnected) chars.push(...charsOf(wr));
+    else for (const el of elsOf(h)) { const r = document.createRange(); r.selectNodeContents(el); chars.push(...charsOf(r)); }
+  }
+  if (!chars.length) return;
+  const k = Math.max(1, Math.round(chars.length / 12));
+  pick.flick = setInterval(() => {
+    const on = new Highlight();
+    for (let i = 0; i < k; i++) on.add(chars[(Math.random() * chars.length) | 0]);
+    CSS.highlights.set("doc-flick", on);
+  }, 70);
+}
 function onHost(m) {
   const hs = Array.isArray(m.handles) ? m.handles.filter((h) => typeof h === "string") : [];
   if (m.type === "mengos.open") pick.pins = new Set(hs);
@@ -463,15 +600,60 @@ function onHost(m) {
 let lastH = 0;
 function sendHeight() { const h = Math.ceil($("#embed").getBoundingClientRect().height); if (h && h !== lastH) { lastH = h; post({ type: "mengos.resize", height: h }); } }
 
+/* 2.4.3 原地更新（渲染器契约 mengos.ready 的 rerender: "in_place"，草案待签）：宿主在同一件产出换步时向本实例再发 mengos.render。
+   上一次是完整视图、这一次也是，标题与各节（含附录）的 id 与次序都没变 ⟹ 只换内容变了的节，不清空正文、不动滚动位置；
+   改了的块（块哈希与上一步不同或新出现）先朱色描边闪，再留痕迹（交互标准 R1、R5）。别的情况照旧整篇重排。 */
+const secIds = (v) => v.sections.map((x) => x.id).concat((v.appendix || []).map((x) => "ap:" + x.id)).join("\n");
+const headOf = (v) => JSON.stringify([v.title, v.subtitle, v.meta]);
+function patchFull(old, v, oldBlocks, pending) {
+  if (!old || !v || headOf(old) !== headOf(v) || secIds(old) !== secIds(v)) return false;
+  const was = new Map(oldBlocks.map((b) => [b.id, b.hash]));
+  const items = v.sections.map((s) => ({ anchor: s.anchor, src: s, ap: false })).concat((v.appendix || []).map((ap) => ({ anchor: ap.anchor, src: ap, ap: true })));
+  const prev = new Map(old.sections.map((s) => [s.id, s]).concat((old.appendix || []).map((ap) => ["ap:" + ap.id, ap])));
+  const queued = new Set(pending.map((x) => x.anchor));
+  for (const it of items) {
+    const o = prev.get(it.ap ? "ap:" + it.src.id : it.src.id);
+    if (o && JSON.stringify(o) === JSON.stringify(it.src)) continue;
+    if (queued.has(o ? o.anchor : it.anchor)) continue;            // 还没排进正文的节，下面随队列换新
+    const el = secEl(it.src.id); if (!el) continue;
+    el.insertAdjacentHTML("afterend", it.ap ? apOf(it.src) : secOf(it.src));
+    const nu = el.nextElementSibling; el.remove(); job.io?.observe(nu);
+  }
+  job.queue = items.filter((x) => queued.has(x.anchor));
+  if (job.queue.length) pump(job.token);
+  if (JSON.stringify(old.toc) !== JSON.stringify(v.toc)) {          // 节标题改了：目录跟着换，不动正文
+    const toc = v.toc.map((t) => `<a class="l${t.level}" href="#${esc(t.anchor)}" data-sec="${esc(t.id)}">${esc(t.display)}</a>`);
+    for (const ap of v.appendix || []) toc.push(`<a class="l1" href="#${esc(ap.anchor)}" data-sec="${esc(ap.id)}">${esc(ap.heading)}</a>`);
+    $("#toc").innerHTML = `<div class="hd">目录</div>` + toc.join("");
+    spy(); for (const el of document.querySelectorAll("#doc .sec")) job.io?.observe(el);
+  }
+  renderMenu();
+  return was;
+}
+function markChanged(was) {
+  if (!was || !pick.blocks) return;
+  const changed = [];
+  for (const list of pick.blocks.values()) for (const b of list) if (was.get(b.id) !== b.hash) changed.push(b.id);
+  pick.trace = new Set(changed); paint();
+  const els = changed.flatMap((id) => elsOf("block:" + id));
+  for (const el of els) { el.classList.remove("chg"); void el.offsetWidth; el.classList.add("chg"); }
+  setTimeout(() => { for (const el of els) el.classList.remove("chg"); }, 1600);
+}
+
 async function render(m) {
   if (m.theme === "light" || m.theme === "dark") document.documentElement.dataset.theme = m.theme;
   if (m.chrome === "host") document.documentElement.dataset.chrome = "host";
   state.formats = Array.isArray(m.formats) ? m.formats : [];
-  const token = ++job.token; job.queue = [];
+  const token = ++job.token; const pending = job.queue; job.queue = [];
   const v = await viewOf(m);
   if (token !== job.token) return;   // 解析期间又来了新的 render，以新的为准
   const embed = m.view === "embed";
+  const old = !embed && state.full ? state.view : null;
+  const oldBlocks = pick.blocks ? [...pick.blocks.values()].flat() : [];
+  pick.words = new Map(); pick.trace = new Set();   // 上一步的划选与痕迹作废（新一步的痕迹下面按块哈希重算）
   adoptBlocks(m);
+  const was = old && v ? patchFull(old, v, oldBlocks, pending) : false;
+  if (was) { state.view = v; markChanged(was); return; }
   document.documentElement.classList.toggle("embed-view", embed);
   $("#embed").hidden = !embed;
   $("#shell").hidden = embed;
@@ -479,7 +661,7 @@ async function render(m) {
     const msg = `<div class="empty">文档较大，未随来正文。可从下载菜单取得文件。</div>`;
     if (embed) $("#embed").innerHTML = msg; else { $("#doc").innerHTML = msg; renderMenu(); }
   } else if (embed) renderEmbed(v); else renderFull(v);
-  state.view = v;
+  state.view = v; state.full = !embed && !!v;
   if (embed) { new ResizeObserver(sendHeight).observe($("#embed")); sendHeight(); }
 }
 
@@ -489,5 +671,5 @@ addEventListener("message", (e) => {
   if (m.type === "mengos.theme" && (m.theme === "light" || m.theme === "dark")) document.documentElement.dataset.theme = m.theme;
   if (m.type === "mengos.open" || m.type === "mengos.close" || m.type === "mengos.busy") onHost(m);
 });
-post({ type: "mengos.ready", views: ["full", "embed"] });
+post({ type: "mengos.ready", views: ["full", "embed"], rerender: "in_place" });
 </script>
