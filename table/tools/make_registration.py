@@ -65,11 +65,14 @@ ROW_STYLES = {"type": "array", "maxItems": len(ROW_KINDS), "items": {
     "type": "object", "required": ["kind"], "additionalProperties": False,
     "properties": {"kind": {"enum": list(ROW_KINDS)}, "style": STYLE}}}
 
+# 2.6.1（mengosv2 读图器 2.0 第 2 轮 T6）：列的 key 在签名里只要求是字符串——写了不合规的字符（如中文）时不再整张表被引擎拒收，
+#   由执行体丢掉这个 key、按标题引用、回执 warnings 记一条（model._drop_bad_key）。说明文字不改（仍写“字母、数字、下划线”）
+COL_KEY = {"type": "string", "minLength": 1, "maxLength": 200}
 COLUMN = {
     "oneOf": [
         {"type": "string", "minLength": 1, "maxLength": 200},
         {"type": "object", "required": ["title"], "additionalProperties": False, "properties": {
-            "key": ID,
+            "key": COL_KEY,
             "title": {"type": "string", "minLength": 1, "maxLength": 200},
             "type": {"enum": ["text", "integer", "number", "money", "percent", "date", "bool"]},
             "unit": {"type": "string", "maxLength": 40},
@@ -252,12 +255,33 @@ assert all(x in TABLE_DESC_BUILD for x in ADD_251)
 ADD_252 = ["count 列的格按规范要留空时，在 $count 里写 {\"$blank\": \"条文号\"}（如 {\"数量\": {\"$blank\": \"T2.3\"}}）：这一格留空、不算未填，回执的 blanks 记下所依据的条文。"]
 TABLE_DESC_BUILD = TABLE_DESC_BUILD.replace(ADD_251[0], ADD_251[0] + ADD_252[0], 1)
 assert all(x in TABLE_DESC_BUILD for x in ADD_252)
+# ═══ 2.6.5 卡上旧句改字 K1–K5（工程设计-table265与na闸 2026-12-01 §3.1，立法者 2026-12-01「确认开工」；改句只改这里）═══
+#   2.6.5 的回执不再带原因、现值、应值，告警移出 output；卡上与之不符的五句按此改。K4 在能力声明里（不进 GEN），同步改。
+CARD_K1_CHECK = "每条给出结论 pass（满足）/ fail（未满足）/ unknown（核不了）与未满足的位置，并给总判定。"
+CARD_K2_EXPECT = "未满足的核对项只报哪一条、哪几处、还差多少（报法见本工具说明）。"
+CARD_K3_BUILD = "产出台与 Excel 重算一致；个别取整或比较的边界值可能不一致，记在诊断文件里供人查。"
+CARD_K4_RECALC = "个别边界值不一致时记入诊断文件（excel_float）"
+CARD_K5_EXPR = "核对项原文里“=”后面的算式可以原样写进来。"
+# ═══ 2.6.5 卡上说明（mengosv2 工程设计-table265与na闸 2026-12-01 §1.4 S2–S5；Fable 审定稿 2026-12-01，待用户确认，改句只改这里）═══
+#   S1（table.check 的 summary 计数句）在 checker.py 的 SUMMARY_*。
+#   §3.2：S2、S3、S5 进 table.check 的 input_schema 顶层说明（接在 K1 后），S4 进 table.build 的顶层说明；output_schema 里的同句保留。
+CARD_S2_FAILED = "未满足项：每条未满足的核对项一句（同一行按格的几条并成一句），只说哪一条、哪几处、还差多少；为空表示没有未满足的核对项"
+CARD_S3_CHECKS = ("逐条结果：每条核对项的原文 src、种类 kind、结论 verdict（pass 满足、fail 未满足、unknown 核不了）、这次不适用 na、"
+                  "牵涉的格 cells、未满足的位置 where、规范包作者的提示 hint")
+# 2.6.6：S4 在“没有算出值的格或列公式”后补括注，公示“公式算得出”拆成的子要求各报到哪一处（最小改动，其余逐字不变）。
+CARD_S4_UNFILLED = ("未填项：必填列没有值的格；没有收的格、行或表最上一层的键；"
+                    "没有算出值的格或列公式（用了不在可用函数里的哪些函数、引用的哪一格没有值、除数为零）；没有数据行的表。"
+                    "每处一条，只说是哪一处；为空表示没有未填项")
+CARD_S5_UNMET = ("未满足的核对项按种类报：按格的核对项只说这一条；整本、整列的核对项和工具内置的核对列出不合的格或列"
+                 "（至多 5 处，再多写“等 n 处”，n 是总处数）；指到的表不存在写“缺表 表名”；行数不够或超出写“还差 n 行”“多了 n 行”；"
+                 "缺列或次序不对列出列名；两处一致、合计相等列出对不上的键或格；规范包作者写在核对项后面的提示，照原文接在句末（“。提示：……”）。")
+
 # r19（功能清单 A1、A2、A6、B1；逐字为草稿，待立法者定）：格公式改用“表名/行名/列名”指别的格（旧的 @行id.列 照收、说明里不再出现），
 #   $calc 的举例去掉（功能保留），$ref 不再只说数量格，count 列直接写的格也收，未填项按“表名/行名/列名”指格。说明里各处一起改（核对、导出两份与 build 一份）。
 R19 = [
     ("本行的列，引用别的行写 @行id.列、别的表写 @表id/行id.列，被引用的行写 \"$id\"（如 \"r1\"）；式里每个数都要有出处。整列算法相同的一律用列公式。",
      "本行的列。一格的值由别的格算出时写成格公式：{\"$expr\": \"物料/钢板/数量 * 单价/钢板/值\"}——用 表名/行名/列名 指别的格，行名写那一行前三列里的名字；"
-     "核对项里‘应等于’后面的算式可以原样写进来。数量格也可以这样写。整列算法相同的一律用列公式。"),
+     + CARD_K5_EXPR + "数量格也可以这样写。整列算法相同的一律用列公式。"),
     (ADD_250[0],
      "数量格的值也可以写在行的保留键 $count 里：{列名: 值}，值的写法与普通格相同（数、{\"$ref\": \"回执id#路径\"} 或格公式）。$count 里的格并入这一行，同一列只写一处。"),
     (ADD_251[0], "列可写 count: true：这一列按必填对待，值写在格里或写在这一行的 $count 里都可以。"),
@@ -270,6 +294,62 @@ for _old, _new in R19:
     for _lst in (STRUCT_DESC, ADD_240, ADD_250, ADD_251):
         _lst[:] = [_new if x == _old else x for x in _lst]
 assert "@行id" not in TABLE_DESC + TABLE_DESC_BUILD and "$calc" not in TABLE_DESC + TABLE_DESC_BUILD
+# 2.6.3 修法 E（mengosv2 工程设计-E6修法 2026-12-01 §E）：build 卡点明 $expr / $calc 分工，接在“一格的值由别的格算出时写成格公式……
+#   整列算法相同的一律用列公式。”之后。只进 build 一份，核对、导出两份不加。进模型的话，草稿，逐字待用户确认；改句只改 ADD_263。
+ADD_263 = ["表里要算的格写格公式 {\"$expr\": …}，由本工具算，函数用本说明里的（round、roundup、rounddown、ceiling、floor、if 等）。"
+           "不要写成 {\"$calc\": …}：$calc 交给计算器另算，计算器只认它自己的函数（没有 round、ceiling、if），算不出的格不收。"]
+assert TABLE_DESC_BUILD.count(R19[0][1]) == 1
+TABLE_DESC_BUILD = TABLE_DESC_BUILD.replace(R19[0][1], R19[0][1] + ADD_263[0], 1)
+assert "@行id" not in TABLE_DESC + TABLE_DESC_BUILD and "$calc" not in TABLE_DESC + TABLE_DESC_BUILD.replace(ADD_263[0], "")
+assert ADD_263[0] in TABLE_DESC_BUILD and ADD_263[0] not in TABLE_DESC
+# ═══ 2.6.7 卡上可用函数合成一处（mengosv2 实验-残差口径对照 §17.5、§17.7，立法者 2026-12-02「同意。」；改句只改这里）═══
+#   原来分散两处（“可用 round、abs、min、max”与“公式还可用 roundup、…、ceiling(x, 倍数)、floor(x, 倍数)”），缺 sqrt、sumif、countif，
+#   ceiling、floor 写成两参数。合成一处完整清单，从求值器的函数表生成（formula.FN_NAMES、FUNCS 的元数），以后与函数表不会不一致；
+#   别处列举函数的地方改成指向这一处。公示补全，不新增规则。核对、导出两份与 build 一份一起改（$calc 分工句只在 build）。
+import formula as F  # noqa: E402
+
+
+def _fn_card():
+    """卡上唯一一处可用函数清单：名单照函数表次序；取整五个函数的元数照 FUNCS 写（都是一个或两个参数）。"""
+    grp = F.FN_DIGITS + F.FN_MULTIPLE
+    assert {F.FUNCS[n] for n in grp} == {(1, 2)}, "取整函数的元数变了，改这句"
+    d, m = "、".join(F.FN_DIGITS), "、".join(F.FN_MULTIPLE)
+    return (f"可用函数：{F.FN_LIST}。"
+            f"{'、'.join(grp)} 写一个或两个参数：只写一个时取到整数，例如 roundup(总数量 * (1 + 损耗率))、ceiling(x)；"
+            f"写两个时，第二个参数在 {d} 里是保留的小数位数，在 {m} 里是取整的倍数，例如 ceiling(x, 50)。")
+
+
+CARD_FN = _fn_card()
+CARD_267 = [   # (旧, 新)；diag.card_267_edits() 反过来用，把卡还原成 2.6.6 比对更早的钉值
+    ("与括号，可用 round、abs、min、max，", "与括号和下面的可用函数，"),
+    ("公式还可用 roundup、rounddown（向上、向下取整，例如 roundup(总数量 * (1 + 损耗率))）、ceiling(x, 倍数)、floor(x, 倍数)，"
+     "比较 > >= < <= = <> 与 and、or、not、if(条件, 甲, 乙)",
+     CARD_FN + "比较 > >= < <= = <> 与 if(条件, 甲, 乙)"),
+    ("式里可用数、函数（取整的步长、位数可省，如 ceiling(x)）、", "式里可用数、可用函数、"),
+    ("函数用本说明里的（round、roundup、rounddown、ceiling、floor、if 等）。", "函数用上面的可用函数。"),
+]
+for _old, _new in CARD_267:
+    assert TABLE_DESC_BUILD.count(_old) == 1, _old
+    TABLE_DESC_BUILD = TABLE_DESC_BUILD.replace(_old, _new)
+    assert TABLE_DESC.count(_old) == (0 if _old in ADD_263[0] else 1), _old
+    TABLE_DESC = TABLE_DESC.replace(_old, _new)
+ADD_263[0] = ADD_263[0].replace(CARD_267[3][0], CARD_267[3][1])
+assert TABLE_DESC_BUILD.count(CARD_FN) == 1 and TABLE_DESC.count(CARD_FN) == 1
+# ═══ 2.6.9 表格卡引用说明句定稿（K-0 第五轮复跑新乙首写 10/10；用户 2026-12-03 定稿，逐字，标点也算；
+#   mengosv2 claude/pm-handoff pm-handoff/pm/cards/表格卡末句定稿-交表格工具线.md；改句只改这里）═══
+#   原 2.3.3 P5 B1 句（REF_ADD[0]）整句换成定稿句：整张表的行取自回执里一整块行时 rows 整个写一条整块引用（引擎 LD-E1 整块代入），
+#   零散单格才逐格写；几张表一起写在 sheets 里一次交出。build、check、export 三份一起改（各一处）。$count 说明与字段描述里的单值 $ref 不动。
+CARD_269_FINAL = ("整张表的行取自某张回执里的一整块行（例如取数回执的 readings.rows）时，rows 整个写成一条 {\"$ref\": \"回执id#/readings/rows\"}，"
+                  "由系统按回执整块搬入，不逐行抄写，也不逐格写引用：回执id 照输入材料里那张回执的 id 原样写；"
+                  "路径从回执顶层起照键名逐层写，每层前面写一个 /，所以路径以 / 开头；数组写序号（从 0 起）。"
+                  "只有零散的单格取自回执时，才在那一格写 {\"$ref\": \"回执id#路径\"} 代替它。"
+                  "要一起交的几张表（例如读数表与出量表），都写在 sheets 里，一次交出，不要只交其中一张。")
+CARD_269 = [(REF_ADD[0], CARD_269_FINAL)]   # (旧, 新)；diag.card_269_edits() 反过来用，把卡还原成 2.6.8 比对更早的钉值
+for _old, _new in CARD_269:
+    assert TABLE_DESC_BUILD.count(_old) == 1 and TABLE_DESC.count(_old) == 1, _old
+    TABLE_DESC_BUILD = TABLE_DESC_BUILD.replace(_old, _new)
+    TABLE_DESC = TABLE_DESC.replace(_old, _new)
+assert TABLE_DESC_BUILD.count(CARD_269_FINAL) == 1 and TABLE_DESC.count(CARD_269_FINAL) == 1
 
 
 def table_def(build=False):
@@ -319,14 +399,13 @@ BASE_SLOT = {"type": "string", "x-mengos-base": True,
 WHOLE_REQUIRED = {"required": ["table"], "properties": {"table": {
     "required": ["title"], "properties": {"sheets": {"items": {"required": ["columns"]}}}}}}
 SHA = {"type": "string", "pattern": "^[0-9a-f]{64}$"}
-WARN = {"type": "array", "items": {"type": "object", "required": ["where", "code", "message"], "properties": {
-    "where": {"type": "string"}, "code": {"type": "string"}, "message": {"type": "string"},
-    "line": {"type": "integer"}, "hint": {"type": "string"}}}}
+
 FILES = {"type": "array", "items": {"type": "object", "required": ["path", "format", "role", "media_type", "bytes", "sha256"],
                                     "additionalProperties": False, "properties": {
     "path": {"type": "string", "pattern": "^[^/\\\\]+$", "description": "相对 workdir 的文件名"},
     "format": {"enum": ["json", "view", "md", "xlsx", "csv"]},
-    "role": {"enum": ["table.model", "table.view", "table.text", "table.excel", "table.csv"]},
+    # 2.6.5（17 TL-4c）：诊断文件（build、export 的告警全文）与核对报告（check 的全字段逐条结果），供人查
+    "role": {"enum": ["table.model", "table.view", "table.text", "table.excel", "table.csv", "table.diagnostics", "table.check.report"]},
     "media_type": {"type": "string"},
     "bytes": {"type": "integer", "minimum": 1},
     "sha256": SHA}}}
@@ -356,7 +435,7 @@ BUILD = {
                 "你把数据写进 table：各列、各行的值，需要的公式列与合计；任务只给了要求时，数据由你按要求整理。"
                 "本工具统一各列的类型、单位与小数位，按公式算出公式列和合计；交付 Excel 文件（表头、冻结首行、筛选、数字格式、能重算的公式、样式与条件格式），"
                 "以及产出台上可排序查看的版本和 Markdown 原文。任务要 CSV 时，在与 table 并列的 formats 里写 [\"xlsx\", \"csv\"]。"
-                "产出台与 Excel 重算一致；个别取整或比较的边界值可能不一致时会告警，点名到格。"),
+                + CARD_K3_BUILD + CARD_S4_UNFILLED + "。"),
             "properties": {
                 "base": BASE_SLOT,
                 "table": TABLE_BUILD,
@@ -367,7 +446,8 @@ BUILD = {
         },
         "output_schema": {
             "type": "object", "additionalProperties": False,
-            "required": ["title", "table_sha256", "name", "sheets", "stats", "warnings", "files"],
+            # 2.6.5（17 TL-4c）：去掉 warnings（全文进 <名>.diagnostics.json，files 里 role table.diagnostics）；stats 不再计告警条数
+            "required": ["title", "table_sha256", "name", "sheets", "stats", "files"],
             "properties": {
                 "title": {"type": "string"},
                 "table_sha256": SHA,
@@ -377,16 +457,17 @@ BUILD = {
                     "columns": {"type": "array", "items": {"type": "string"}},
                     "totals": {"type": "array", "items": {"type": "object", "required": ["column", "fn", "value"], "properties": {
                         "column": {"type": "string"}, "fn": {"type": "string"}, "value": {"type": ["string", "null"]}}}}}}},
-                "stats": {"type": "object", "required": ["sheets", "rows", "columns", "cells", "empty_cells", "formula_columns", "warnings"],
-                          "properties": {k: {"type": "integer"} for k in ("sheets", "rows", "columns", "cells", "empty_cells", "formula_columns", "warnings")}},
-                "warnings": WARN,
+                "stats": {"type": "object", "required": ["sheets", "rows", "columns", "cells", "empty_cells", "formula_columns"],
+                          "additionalProperties": False,
+                          "properties": {k: {"type": "integer"} for k in ("sheets", "rows", "columns", "cells", "empty_cells", "formula_columns")}},
                 "files": FILES,
                 "assumptions": {"type": "array", "items": {"type": "string"}},
                 # 2.4.0（17 TL-30e）：未填项清单——必填格没有值、表没有数据行，各一条；引擎只看空不空、原样给模型
                 # 2.5.2：按规范留空的格（$blank），每格一条，带所依据的条文号；只在有时写出
                 "blanks": {"type": "array", "items": {"type": "string"}},
+                # 2.6.4（残差契约口径 §T.3，用户 2026-12-01 逐字确认）：每处只说是哪一处；原因进 warnings
                 "unfilled": {"type": "array", "items": {"type": "string"}, "x-mengos-unfilled": True,
-                             "description": "未填项：必填列（required）没有值的格，以及没有数据行的表，每处一条；为空表示没有未填项"},
+                             "description": CARD_S4_UNFILLED},
             },
         },
     },
@@ -396,8 +477,7 @@ BUILD = {
         "out_types": ["table"],
         "constraints": {"max_sheets": 20, "max_columns": 200, "max_rows": 100000, "max_cells": 1000000,
                         "column_types": ["text", "integer", "number", "money", "percent", "date", "bool"],
-                        "formula_functions": ["round", "abs", "min", "max", "sqrt", "roundup", "rounddown", "ceiling", "floor",
-                                              "and", "or", "not", "if", "total", "cumsum", "sumif", "countif"],
+                        "formula_functions": list(F.FN_NAMES),   # 2.6.7：从函数表生成（值不变）
                         "cell_expr": "输入列的格可写 {\"$expr\": 式}：数、函数、本行的列、表名/行名/列名；公式列与编号列不收",
                         "expr_params_not_data": EXPR_PARAMS,
                         "numbering": list(NUMBERINGS), "max_outline_level": MAX_LEVEL,
@@ -408,7 +488,7 @@ BUILD = {
                         "palette": list(COLOR_NAMES[:12]),
                         "rule_kinds": ["when", "scale"], "max_rules": MAX_RULES, "row_style_kinds": list(ROW_KINDS),
                         "date_formats": list(DATE_FORMATS),
-                        "excel_recalc": "产出台与 Excel 重算一致；取整、比较的参数先归整到 15 位有效数字，个别边界值不一致时告警（excel_float）",
+                        "excel_recalc": "产出台与 Excel 重算一致；取整、比较的参数先归整到 15 位有效数字，" + CARD_K4_RECALC,
                         "deterministic_files": True,
                         "latency_note": "几百行约 0.1 s；一万行约 1 s（含 Excel）"},
         "examples": [
@@ -431,7 +511,7 @@ BUILD = {
 CHECK_EXPECT_ADD = ("2.2.0 起：sheet=* 管整本工作簿（nonempty、range 逐表核，unique 各表合起来查重）；"
                     "match 列 sheet=目标表 key=键列 against=表,表 [where=列:值]（按键比一列，如各分部的主件与总清单一致）；"
                     "sum_equal 列 sheet=目标表 by=键列,键列 from=表,表 [where=列:值]（按键之和相等，如标准件等于各分部五金之和）；"
-                    "optional 列 …（这些列按规定可以整列为空）。每条问题写明表、行、现值、应值。要一张问题表时，把回执写成一张普通的表交 table.build。")
+                    "optional 列 …（这些列按规定可以整列为空）。" + CARD_K2_EXPECT + "要一张问题表时，把回执写成一张普通的表交 table.build。")
 
 # 核验结果里格的位置（2.6.0；条目 cells / inputs 用）
 POS = {"type": "object", "properties": {"sheet": {"type": "integer"}, "sheet_id": {"type": ["string", "null"]}, "row": {"type": "integer"},
@@ -450,7 +530,7 @@ CHECK = {
             "description": (
                 "核对表格是否达到交付要求：要的列是否都在、顺序是否对，行数是否在范围内，主键有没有重复，必填的格子有没有空，"
                 "数值是否在合理范围，合计是否等于给定值，是否按某一列排好序；内置核对公式有没有除以零、有没有整列为空、有没有“待补”之类占位。"
-                "每条给出 pass / fail / unknown 与原因（附出问题的单元格位置），并给总判定。"),
+                + CARD_K1_CHECK + CARD_S2_FAILED + "。" + CARD_S3_CHECKS + "。" + CARD_S5_UNMET),
             "properties": {
                 "table": TABLE,
                 "object": OBJECT,
@@ -463,26 +543,30 @@ CHECK = {
             },
         },
         "output_schema": {
-            "type": "object", "additionalProperties": False, "required": ["verdict", "covered", "checks", "table_sha256"],
+            "type": "object", "additionalProperties": False, "required": ["verdict", "covered", "checks", "table_sha256", "files"],
+            "description": CARD_S5_UNMET,      # 2.6.5 S5：每类要求的未满足部分怎么报
             "properties": {
                 "verdict": {"enum": ["pass", "fail", "unknown"]},
                 "covered": {"type": "boolean", "description": "verdict 为 unknown 时为 false（TL-22 覆盖范围外）"},
-                "checks": {"type": "array", "items": {"type": "object", "required": ["line", "src", "kind", "verdict"], "properties": {
+                # 2.6.5（17 TL-4c、TL-21a 条目契约）：条目只留要求、位置、结论与适用性；reason、expected、actual、problems、message、
+                #   self、tol、note 只进 check-report.json（files 里 role table.check.report）
+                "checks": {"type": "array", "description": CARD_S3_CHECKS,
+                           "items": {"type": "object", "required": ["line", "src", "kind", "verdict"], "additionalProperties": False, "properties": {
                     "line": {"type": "integer"}, "src": {"type": "string"}, "kind": {"type": "string"},
-                    "verdict": {"enum": ["pass", "fail", "unknown"]}, "expected": {}, "actual": {},
-                    "where": {"type": "array", "items": {"type": "string"}}, "reason": {"type": "string"},
-                    "problems": {"type": "array", "items": {"type": "object", "required": ["sheet", "rule"], "properties": {
-                        "sheet": {"type": "string"}, "row": {"type": "integer"}, "cell": {"type": "string"}, "rule": {"type": "string"},
-                        "actual": {}, "expected": {}}}},
-                    # 2.6.0：按格核对（cell、text）的条目另带（mengosv2 17 TL-21a report.checks 契约）——牵涉的格、恒真、读出量、作者提示、自检
-                    "message": {"type": "string"}, "hint": {"type": "string"}, "restates": {"type": "boolean"}, "self": {"type": "boolean"},
+                    "verdict": {"enum": ["pass", "fail", "unknown"]},
+                    "where": {"type": "array", "items": {"type": "string"}},
+                    # 2.6.0：按格核对（cell、text）的条目另带（mengosv2 17 TL-21a report.checks 契约）——牵涉的格、恒真、读出量、作者提示
+                    "hint": {"type": "string"}, "restates": {"type": "boolean"},
+                    # 2.6.2（17 TL-21a 条目契约加可选 na）：被核的对象没有数据行，这条这次不适用；verdict 照常给
+                    "na": {"type": "boolean"},
                     "cells": {"type": "object", "properties": {"target": POS, "reads": {"type": "array", "items": POS}}},
                     "inputs": {"type": "array", "items": POS}}}},
                 "table_sha256": SHA,
-                "summary": {"type": "string", "description": "一句话：全部通过，或几条不通过"},
+                "summary": {"type": "string", "description": "一句话：几条核对项未满足、共几处，核不了、这次不适用的各几条；或适用的核对项都已满足"},
                 "assumptions": {"type": "array", "items": {"type": "string"}},
                 # 2.5.3 起：逐条未过项（一句一条，进引擎的残差；mengosv2 17 TL-21a report.pointer）
-                "failed": {"type": "array", "items": {"type": "string"}},
+                "failed": {"type": "array", "items": {"type": "string"}, "description": CARD_S2_FAILED},
+                "files": FILES,
             },
         },
     },
@@ -505,9 +589,10 @@ CHECK = {
     "review_coverage": {"by_predicate": ["table_meets_spec"]},
     # 2.5.3 起：核验接入声明（mengosv2 17 TL-21a、15 MF-1k）——核对项占位 {"$checks": true} 由 PLAN 换成选中规范包的核对项；
     # 2.6.0：report 指明逐条未过项（/failed）与逐条核验结果（/checks）的位置，引擎只按这两个位置取
+    # 2.6.5（17 TL-21a report.na）：条目里 na 的位置（相对条目的指针）
     "verify": {"for": ["table"], "input": {"table": {"$best": "/table"}, "expect": {"$checks": True}},
                "predicate": {"pointer": "/verdict", "op": "equals", "value": "pass"},
-               "report": {"pointer": "/failed", "checks": "/checks"}},
+               "report": {"pointer": "/failed", "checks": "/checks", "na": "/na"}},
 }
 
 EXPORT = {
@@ -534,8 +619,9 @@ EXPORT = {
             },
         },
         "output_schema": {
-            "type": "object", "additionalProperties": False, "required": ["table_sha256", "name", "warnings", "files"],
-            "properties": {"table_sha256": SHA, "name": {"type": "string"}, "warnings": WARN, "files": FILES},
+            # 2.6.5（17 TL-4c）：去掉 warnings（全文进 <名>.diagnostics.json）
+            "type": "object", "additionalProperties": False, "required": ["table_sha256", "name", "files"],
+            "properties": {"table_sha256": SHA, "name": {"type": "string"}, "files": FILES},
         },
     },
     "capability": {

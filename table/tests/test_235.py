@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+import diag  # 2.6.5：诊断与解释到产出文件里取（tests/diag.py）
+
 from test_220 import run
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,7 +40,7 @@ def test_numbering_column_type_is_normalized_silently(tmp_path, numbering, writt
     r = build(tmp_path, t(written), "w")
     ok = build(tmp_path, t(expect), "e")
     assert r["ok"] and ok["ok"], (r, ok)
-    assert r["output"]["warnings"] == [], r["output"]["warnings"]
+    assert diag.warnings(r["output"], tmp_path / "w") == []
     assert r["output"] == ok["output"]
 
 
@@ -63,7 +65,7 @@ def test_rows_sentence_is_the_same_on_all_three_cards():
         assert OBJ_ROW.rstrip("。") in d, tid   # build 原有对象行一句（后接分批追加）；check/export 2.3.5 补上
     for tid in ("table.check", "table.export"):
         d = UNITS[tid]["signature"]["input_schema"]["properties"]["table"]["description"]
-        assert ROWS_NEW + OBJ_ROW + "格里的值取自某张回执时" in d, tid   # B1 引用句紧跟 rows 句
+        assert ROWS_NEW + OBJ_ROW + "整张表的行取自某张回执里的一整块行" in d, tid   # B1 引用句紧跟 rows 句（2.6.9 起为定稿句）
 
 
 # ───────────────────────── F2-2 / F2-3 宽度 ─────────────────────────

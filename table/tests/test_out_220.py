@@ -32,7 +32,8 @@ def test_same_as_2_2_0(cid, tmp_path):
     g = GOLD["cases"][cid]
     r = run(ROOT, g["tool"], CASES[cid]["payload"], tmp_path)
     assert r.get("ok"), r
-    files = {f["path"]: f for f in r["output"].get("files", [])}
+    # 2.6.5：有告警时多一个诊断文件（role table.diagnostics），不在 2.2.0 的金样里
+    files = {f["path"]: f for f in r["output"].get("files", []) if f["role"] != "table.diagnostics"}
     assert set(files) == set(g["files"])
     for path, want in g["files"].items():
         data = (tmp_path / path).read_bytes()

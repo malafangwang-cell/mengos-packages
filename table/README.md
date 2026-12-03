@@ -1,4 +1,81 @@
-# table 2.6.0 — 表格交付物包
+# table 2.6.9 — 表格交付物包
+
+> 2.6.9（K-0 第五轮复跑新乙首写 10/10，用户 2026-12-03 定稿；交接卡 mengosv2 claude/pm-handoff `pm-handoff/pm/cards/表格卡末句定稿-交表格工具线.md`）：表格卡上的引用说明句换成定稿句。
+> 原 2.3.3 那句“格里的值取自某张回执时，写 {"$ref": "回执id#路径"} 代替它：……”整句换成：整张表的行取自回执里一整块行（如取数回执的 readings.rows）时，rows 整个写成一条
+> `{"$ref": "回执id#/readings/rows"}`，由引擎整块搬入（LD-E1，08 PD-1e、17 TL-30f）；只有零散的单格才逐格写引用；要一起交的几张表都写在 sheets 里一次交出。
+> 逐字见 `tools/make_registration.py` 的 `CARD_269_FINAL`（标点也算）。build、check、export 三份各一处；`$count` 说明与字段描述里的单值 `$ref` 不动；签名、执行体不变。
+> lock 变，须重新认证与人签。验收在 `tests/test_269_ref_sentence.py`（逐字、各一处、还原后钉 2.6.8 说明哈希）。
+
+> 2.6.8（mengosv2 实验-图纸端到端E7 2026-12-02 §11.1；09 LP-16a、17 TL-21a 补句，立法者 2026-12-02「同意」）：整本类核对项（`sheet=*`）按表判适用。
+> 核对范围是有这几列的表；其中没有数据行的表，这条对它不适用，不计入该条结论（`checker._whole_book` 先剔除空表再逐表核）；范围里的表全都没有数据行时整条标 `na`。
+> 以前一张按要求只留表头的空表会让 `range 数量 min=1 sheet=*` 整条成为 unknown，引擎版本闸据此判“丢了已通过的核对项”；现在不会。真不过的照样不过。
+> 单表的核对项、跨表两类、`cell` / `text`、`unique` 与 `nonempty` 的整本类结论都不变（空表本来不贡献行）。给模型看的工具卡一字不动；lock 变，须重新认证与人签。验收在 `tests/test_268_whole_book_na.py`。
+
+> 2.6.7（mengosv2 实验-残差口径对照 2026-12-01 §17.5、§17.7；立法者 2026-12-02「同意。」）：两处，都是“只能用可用函数”这条子要求的公示。
+> ① 未填项里“用了不在可用函数里的”两句，句末接完整的可用函数清单：`表 {表} 列 {列}（{标题}）的公式用了不在可用函数里的 {f…}；可用函数：round、abs、…、countif`，
+> `{格} 的格公式用了不在可用函数里的 {f…}；可用函数：…`。清单由求值器的函数表生成（`formula.FN_NAMES`／`FN_LIST`，次序同 FUNCS、AGG、XFUNCS），顿号连；
+> 不加现值、应值、改法、原因。其他句子（引用缺值、除数为零、U5／U6 兜底）、failed（F1–F6）、summary（S1）不动；诊断文件逐字不变。
+> ② 表格卡（build、check、export 三份的 table 说明）上原来分散两处、缺 sqrt、sumif、countif 的函数说明合成一处完整清单（`tools/make_registration.py` 的 `CARD_FN`，
+> 同样从函数表生成），写明 round、roundup、rounddown、ceiling、floor 写一个或两个参数（照 FUNCS 的元数）；别处列举函数的地方改成指向这一处（`CARD_267`）。
+> 能力声明 formula_functions 也改由函数表生成（值不变）。验收在 `tests/test_267_fn_list.py`。lock 变，须重新认证与人签。
+
+> 2.6.6（mengosv2 实验-残差口径对照 2026-12-01 §16.4–16.5；立法者 2026-12-02 批句式）：只改未填项（unfilled）里“公式没有算出值”一类。
+> “公式算得出”拆成子要求，逐条报未满足的那一处：列公式用了不在可用函数里的函数 `表 {表} 列 {列}（{标题}）的公式用了不在可用函数里的 {f1}、{f2}`；
+> 格公式同理 `{格} 的格公式用了不在可用函数里的 {f…}`；`{格} 的格公式引用的 {Z} 没有值`；`{格} 的格公式除数为零`；其他算不出的仍是 U5／U6。
+> 不给“（可用：…）”、现值、改法、原因；原文照旧写进诊断文件。判定取求值器的结构化结果：`formula.FormulaError.fns`（parse 从词法结果取式里不在可用函数里的函数名）、
+> `t.expr_fail` 的种类与所引格的定位；不解析原因文本。列公式不引用别的格、整列除零只告警，所以列公式只有第一类进未填项。
+> 卡上 S4 在“没有算出值的格或列公式”后补括注“（用了不在可用函数里的哪些函数、引用的哪一格没有值、除数为零）”。failed（F1–F6）、summary（S1）、
+> S2、S3、S5、K1–K5、output 的形状不变。验收在 `tests/test_266_unfilled.py`。lock 变，须重新认证与人签。
+
+> 2.6.5（mengosv2 17 TL-4c 回执即模型所见、TL-21a 条目契约与 report.na，立法者 2026-12-01；工程设计-table265与na闸 2026-12-01 §1.1）：
+> output 只放结果与各要求的状态；诊断与解释写进产出文件（files），供人查，不进模型。
+> **table.build、table.export**：output 去掉 `warnings`，`stats` 去掉告警条数；告警全文（2.6.4 的 `warnings` 逐条原样）写进 `<名>.diagnostics.json`
+> （files 里 role `table.diagnostics`、format `json`；没有告警时不写）。
+> **table.check**：`checks` 条目只留 `line、src、kind、verdict、na、hint、cells、restates、inputs、where`（`cells` 的形状不变）；
+> `reason、expected、actual、problems、message、self、tol、note` 只进 workdir 的 `check-report.json`（role `table.check.report`，内容即 2.6.4 形状的整份结果）；
+> output 加 `files`（没有 workdir 时为空数组）。`summary` 只计数（S1，常量 `checker.SUMMARY_*`）。核验接入声明 `verify.report` 加 `"na": "/na"`。
+> 卡上说明 S2（failed）、S3（checks）、S4（unfilled）、S5（每类要求的未满足部分怎么报，check 的 output_schema 顶层说明）集中在
+> `tools/make_registration.py` 的 `CARD_S2_FAILED`…`CARD_S5_UNMET`。S1–S5 是 Fable 审定稿，逐字待用户确认。
+> failed、unfilled、verdict、covered、cells、restates、inputs 与 2.6.4 逐条相同（`tests/fixtures/out_264.json`，由 `tools/make_out_264.py` 在 2.6.4 上录）。
+> **签名前定稿（工程设计 §三，立法者 2026-12-01「确认开工」）**：卡上与 2.6.5 行为不符的旧句改字 K1–K5（常量 `CARD_K1_CHECK`…`CARD_K5_EXPR`；
+> K1 check 顶层说明、K2 expect 说明、K3 build 顶层说明、K4 能力声明 excel_recalc、K5 三张卡共用的 table 说明）；
+> S2、S3、S5 接进 table.check 入参顶层说明（K1 之后），S4 接进 table.build 入参顶层说明（模型只看得到入参说明），output_schema 里的同句保留；
+> S1 各段只在有数时写、用“；”连：`n 条核对项未满足，共 m 处`、`k 条核对项核不了`、`j 条这次不适用`，n、k 都为 0 时第一段写 `适用的核对项都已满足`。
+> lock 变，须重新认证与人签。验收在 `tests/test_265_contract.py`；测试取诊断文件、核对报告、还原卡上改字用 `tests/diag.py`。
+
+> 2.6.4（mengosv2 工程设计-残差契约口径 2026-12-01 §T；用户 2026-12-01 批的一句话规则，新句式逐字确认）：
+> 残差 = 每条要求的未满足部分，按该要求本身的粒度如实给出：哪条要求、哪几处、还差多少；不给原因，不给改法，不复述对方现在写了什么。
+> **failed**（`table.check`，17 TL-21a report.pointer）：句式 F1–F6，常量在 `checker.py` 的 `FAIL_*`——
+> `核对项“<原文>”未满足`（cell、text 类与没有位置可说的整类）；`……未满足：<where 前 5 项>[ 等 <n> 处]`；`……未满足：缺表 <表名>`（本工具自己判定，不解析 reason）；
+> `……未满足：还差 <k> 行` / `多了 <k> 行`；作者的“# 提示”照附 `。提示：<提示>`。整类在前、按格同一行并成一句（“；”）不变。
+> 不再出现“没过：<reason>”“（现有…要求…）”“现为…应等于…把这一格改成它”与自检类“不要直接改它，重新读…”——这些照旧留在 `checks` 条目的 `reason`、`message` 里（审核记录，条目逐字不变）。
+> **unfilled**（`table.build`，17 TL-30e）：句式 U1–U7，常量在 `model.py` 的 `UNFILLED_*`——`<格> 未填`、`表 <id> 没有数据行`（不变）；`<格> 没有收`；`表 <名> 第 <n> 行没有收`；
+> `表 <id> 列 <key>（<title>）的公式没有算出值`；`<格> 没有算出值`；`表的最上一层的 <键> 没有收`。原来写在未填项里的原因原句移到回执 `warnings` 末尾
+> （code：`top_level_dropped`、`formula_dropped`、`column_dropped`、`row_dropped`、`cell_dropped`、`expr_fail`），`stats.warnings` 不计。
+> 卡上 `unfilled` 的说明改为“未填项：必填列没有值的格、没有收或没有算出值的格、没有数据行的表，每处一条，只说是哪一处；为空表示没有未填项”。函数集、`x-mengos-expr-params`、build 卡分工句不变。
+> lock 变，须重新认证与人签。验收在 `tests/test_264_contract.py`。
+
+> 2.6.3（mengosv2 工程设计-E6修法 2026-12-01 §A、§E）：
+> **A**：`table.check` 回执的 `failed`（核验接入声明的 `pointer`）收齐整表类没过的核对项——`rows`、`columns`、`order`、`unique`、`nonempty`、`range`、`total`、`sorted`、`match`、`sum_equal` 与 `(内置)` 各条，
+> `verdict` 为 `fail` 且不带 `na` 的每一条一句：`核对项“<原文>”没过：<reason>[：<where 前 5 项>][（现有 <actual>，要求<expected>）]`，次序同 `checks`，排在按格两类之前（下一轮只看得到前几条，缺表、缺列先看到）。
+> 按格两类的句子、`verdict`、`checks`、`summary` 不变。句式常量在 `checker.py` 的 `WHOLE_FAIL_*`。
+> **E**：`table.build` 的说明在“一格的值由别的格算出时写成格公式……整列算法相同的一律用列公式。”之后加 `$expr` / `$calc` 分工一句（`tools/make_registration.py` 的 `ADD_263`），只进 build 卡，核对、导出两份不加；函数集与 `x-mengos-expr-params` 不变。
+> 两句进模型的文字是草稿，逐字待用户确认。lock 变，须重新认证与人签。验收在 `tests/test_263_failed_whole_table.py`、`tests/test_263_card_division.py`。
+
+> 2.6.2（mengosv2 工程设计-结果分级与按需适用 2026-11-30 步 5；17 TL-21a 条目契约加可选 `na`，立法者 2026-11-30 已裁第 5 项）：
+> `table.check` 回执的逐条结果里，被核的对象没有数据行时这一条加 `"na": true`（“这次不适用”）；**`verdict` 照常给，总判定、`failed`、`summary` 都不变**——
+> 老引擎读到新回执行为不变，新引擎读到老回执也不变（没有 `na` 就当都适用）。标的情形：`nonempty`、`unique`、`range`、`total`、`sorted` 指明的表没有数据行；
+> `match`、`sum_equal` 的目标表没有数据行，或来源表全都没有数据行；`sheet=*` 的全部表都没有数据行；内置“没有整列为空”“没有占位”那张表没有数据行。
+> **不标**：`columns`、`order`、`optional`、`rows`（核表头、列序、可空列、行数），按格的 `cell` / `text`，表不存在（照常不过）。
+> 给模型看的工具卡一字不动；`registration.json` 只在 `table.check` 输出 schema 的条目里多一个可选 `na`（布尔）。lock 变，须重新认证与人签。验收在 `tests/test_262.py`。
+
+> 2.6.1（mengosv2 读图器 2.0 第 2 轮设计 T6）：列的 `key` 写了不合规的字符（如中文“量”）时不再整张表被拒——签名里列的 `key` 只要求是非空字符串（去掉 pattern），
+> 执行体不拿它作 key（key 照“没写 key”补成 `c<序号>`），留作这一列的别名：对象行、公式、核对项里写它照样找得到这一列（`Sheet.find` 依次认 key、别名、标题）；
+> 回执 `warnings` 记一条 `key_dropped`（提示句是逐字稿草稿）；表模型里写出 `alias`（只在有时写出，旧表的表模型逐字节不变），重读表模型时照样认。合规的 key 照旧。
+> 几列写了同一个不合规 key（比时去空白、NFKC、不分大小写）⟹ 与合规 key 重复同样整件拒，拒因同一句“列的 key 重复：…”。
+> 说明文字不改（仍写“字母、数字、下划线”）。
+> registration 改了，lock 变（196434efb6c80a9c → 见 registration.json），须重新认证与人签。验收在 `tests/test_261.py`、金样 `b_key_dropped_261`；
+> `tests/strip250.py` 的反向对照把列 key 换回 ID 的 pattern。
 
 > 2.6.0（mengosv2 DXF 实验定版，并入未合的草稿 2.5.0–2.5.3（包仓 #60、#62、#64、#66）；功能清单《表格引用与 COMPARE》A1–A6、B2、B3、补一 D1、D3、D4，立法者 2026-11-23/24 定）：
 > - **数量容器 `$count`**（2.5.0）：行里写 `{"$count": {列名: 值}}`，并入这一行；列可写 `count: true` 按必填对待（2.5.1）；按规范留空写 `{"$blank": "条文号"}`（2.5.2）。

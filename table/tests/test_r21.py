@@ -4,6 +4,7 @@
 import json
 from pathlib import Path
 
+import diag  # 2.6.5：诊断与解释到产出文件里取（tests/diag.py）
 import table_tool
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -27,7 +28,7 @@ def _tier_rows(n, pitch, lower=6000, upper=5000):
 
 
 def check(table, expect):
-    r = table_tool.run({"tool": "table.check", "payload": {"table": table, "expect": expect}})
+    r = diag.check_full({"table": table, "expect": expect})       # 2.6.5：带全字段的逐条结果在 check-report.json
     assert r["ok"], r
     return r["output"]
 
@@ -67,7 +68,8 @@ def test_tier_check_fails_when_inconsistent_with_read_cell_sentence():
     assert c["verdict"] == "fail" and c.get("self") is True
     assert c["message"] == ("排布事实/层段数/值 现为 10，核对项‘" + TIER + "’不过；重新读这一格和它一起被核的格："
                             "排布事实/下立柱高/值、排布事实/上立柱高/值、排布事实/层间距/值。提示：" + TIER_HINT)
-    assert "把这一格改成它" not in c["message"] and out["failed"][0] == c["message"]
+    assert "把这一格改成它" not in c["message"]
+    assert f"核对项“{TIER}”未满足。提示：{TIER_HINT}" in out["failed"]   # 2.6.4：failed 改 F1 + F6；checks 的 message（上面）不变
 
 
 def test_tier_check_not_evaluable_without_upper_upright():

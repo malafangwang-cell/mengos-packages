@@ -6,6 +6,7 @@ import zipfile
 import pytest
 
 import model
+import diag  # 2.6.5：诊断与解释到产出文件里取（tests/diag.py）
 import table_tool
 from checker import run_checks
 
@@ -26,11 +27,11 @@ def _bom(rows):
 def build(table, tmp_path):
     r = table_tool.run({"tool": "table.build", "payload": {"table": table}, "workdir": str(tmp_path)})
     assert r["ok"], r
-    return r["output"]
+    return diag.as_264(r["output"], tmp_path)          # 2.6.5：warnings 从诊断文件放回
 
 
 def check(table, expect):
-    r = table_tool.run({"tool": "table.check", "payload": {"table": table, "expect": expect}})
+    r = diag.check_full({"table": table, "expect": expect})       # 2.6.5：带全字段的逐条结果在 check-report.json
     assert r["ok"], r
     return r["output"]
 
@@ -81,7 +82,11 @@ def test_a1_4_bad_refs_only_cost_that_cell(tmp_path, expr, needle):
     t["sheets"][0]["rows"] += [{"$id": "e1", "项名": "空格"}, {"$id": "d1", "项名": "同名", "值": 1}, {"$id": "d2", "项名": "同名", "值": 2}]
     t["sheets"][1]["rows"].append({"$id": "b2", "产品名称": "上立柱", "$count": {"数量": {"$expr": expr}}})
     out = build(t, tmp_path)
-    assert any(u.startswith("总清单/上立柱/数量 算不出：") and needle in u for u in out["unfilled"]), out["unfilled"]
+    # 2.6.4（残差契约口径 U6）：未填项只说哪一格没有算出值；原因（r19 A4 的原句）进回执 warnings
+    # 2.6.6：引用的格没有值时报出是哪一格（子要求②）；指不到、同名仍是 U6
+    want = ("总清单/上立柱/数量 的格公式引用的 排布事实/空格/值 没有值" if "还是空的" in needle else "总清单/上立柱/数量 没有算出值")
+    assert want in out["unfilled"], out["unfilled"]
+    assert any(w["message"].startswith("总清单/上立柱/数量 算不出：") and needle in w["message"] for w in out["warnings"]), out["warnings"]
     assert values(t)[("总清单", "下立柱", "数量")] == 20           # 其余格照常
 
 
@@ -90,7 +95,8 @@ def test_a1_4_cycle(tmp_path):
     t["sheets"][1]["rows"] += [{"$id": "c1", "产品名称": "甲", "数量": {"$expr": "总清单/乙/数量 + 1"}},
                                {"$id": "c2", "产品名称": "乙", "数量": {"$expr": "总清单/甲/数量 + 1"}}]
     out = build(t, tmp_path)
-    assert "总清单/甲/数量 算不出：这几格互相引用成了环：总清单/甲/数量、总清单/乙/数量" in out["unfilled"]
+    assert "总清单/甲/数量 没有算出值" in out["unfilled"]                                 # 2.6.4：U6；原因进 warnings
+    assert "总清单/甲/数量 算不出：这几格互相引用成了环：总清单/甲/数量、总清单/乙/数量" in [w["message"] for w in out["warnings"]]
 
 
 def test_a1_5_old_at_form_still_works(tmp_path):
@@ -121,7 +127,9 @@ def test_a4_trace_to_deepest_empty_cell(tmp_path):
         _facts([{"$id": "a", "项名": "托盘数"}, {"$id": "b", "项名": "排数", "值": {"$expr": "排布事实/托盘数/值 / 10"}}]),
         _bom([{"$id": "x", "产品名称": "下立柱", "数量": {"$expr": "排布事实/排数/值 * 2"}}])]}
     out = build(t, tmp_path)
-    assert "总清单/下立柱/数量 算不出：它要用的 排布事实/排数/值 还是空的（一路追到：排布事实/托盘数/值）" in out["unfilled"]
+    # 2.6.4：U6；一路追到的原句进 warnings。2.6.6：报格公式直接引用的那一格（子要求②），不追到底
+    assert "总清单/下立柱/数量 的格公式引用的 排布事实/排数/值 没有值" in out["unfilled"]
+    assert "总清单/下立柱/数量 算不出：它要用的 排布事实/排数/值 还是空的（一路追到：排布事实/托盘数/值）" in [w["message"] for w in out["warnings"]]
     assert not any(u == "总清单/下立柱/数量 未填" for u in out["unfilled"])
 
 
@@ -134,7 +142,7 @@ def test_a6_same_label_in_check_unfilled_and_label_function(tmp_path):
     label = model.cell_label(tm, tm.sheets[0], 0, 2)
     assert label == "排布事实/列数/值"
     assert out["unfilled"] == [f"{label} 未填"]
-    assert chk["failed"][0].startswith(f"{label} 还是空的")
+    assert f"核对项“cell {label} = 10”未满足" in chk["failed"]   # 2.6.4：F1，格的位置就在核对项原文里（原：<格> 还是空的…）
     for s in out["unfilled"] + chk["failed"]:
         assert "/table/sheets/" not in s and "@" not in s
 
@@ -217,5 +225,8 @@ def test_b3_7_8_label_not_in_build_receipt_nor_signature(tmp_path):
 
 def test_b1_registration_has_no_calc_examples_and_no_old_form():
     reg = open(model.__file__.replace("model.py", "registration.json"), encoding="utf-8").read()
-    assert "$calc" not in reg and "@行id" not in reg
+    from test_263_card_division import DIVISION            # 2.6.3 修法 E：$calc 只在 build 卡的分工句里出现
+    div = json.dumps(DIVISION, ensure_ascii=False)[1:-1]
+    assert reg.count(div) == 1
+    assert "$calc" not in reg.replace(div, "") and "@行id" not in reg
     assert reg.count("用 表名/行名/列名 指别的格") == 3
