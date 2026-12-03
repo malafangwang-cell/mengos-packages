@@ -63,6 +63,8 @@ main { overflow: auto; scroll-behavior: smooth; }
 .doc .sec > :last-child { margin-bottom: 0; }
 .doc header + .sec > .h:first-child { margin-top: 4px; }
 @media print { .doc .sec { content-visibility: visible; } }
+/* content-visibility:auto 自带绘制裁切，段前的“改/加/删”和“引用了”细线画在节框左边外，会被裁掉（施工方 12-03 走查）。带标注的节不裁 */
+.doc .sec.mk-sec { content-visibility: visible; }
 .doc .h { font-family: var(--sans); font-weight: 700; text-wrap: balance; }
 .doc h2.h { font-size: 22px; margin: 40px 0 12px; }
 .doc h3.h { font-size: 18px; margin: 30px 0 10px; }
@@ -418,6 +420,7 @@ function elsOf(h) {
 }
 const HL = typeof CSS !== "undefined" && CSS.highlights && typeof Highlight === "function";
 function paint() {
+  for (const el of document.querySelectorAll("#doc .mk-sec")) el.classList.remove("mk-sec");
   for (const el of document.querySelectorAll("#doc .pk, #doc .bz, #doc .tr, #doc .rm, #doc .rel")) { el.classList.remove("pk", "bz", "tr", "add", "rm", "rel"); if (el.dataset.mk) { el.removeAttribute("title"); delete el.dataset.mk; } }
   // 段内划选：只画划出的字（CSS 高亮），不描整段；宿主聚光同一处时也照此
   // 处理中的那一处若是划选过的，划出的字保持淡朱底（M2“选区淡朱底保持”），不让整段呼吸
@@ -443,9 +446,10 @@ function paint() {
     const el = r.after ? elsOf("block:" + r.after)[0] : (secEl(r.section) || {}).firstElementChild;
     if (el) { el.classList.add("rm"); tip(el, TIP.removed(r.n)); }
   }
-  for (const id of mk.related) for (const el of elsOf("block:" + id)) { el.classList.add("rel"); tip(el, TIP.related(mk.step - 1)); }
+  for (const id of mk.related) for (const el of elsOf("block:" + id)) { el.classList.add("rel"); tip(el, TIP.related(mk.step)); }
+  for (const el of document.querySelectorAll("#doc .tr, #doc .rm, #doc .rel")) { const s = el.closest(".sec"); if (s) s.classList.add("mk-sec"); }
 }
-/* 悬停句（界面文字，待负责人逐字确认）。k = 第 k 次修改 = 步号 − 1（起点是第 1 步） */
+/* 悬停句（界面文字，Richard 2026-12-03 20:55 逐字确认）。k = 第 k 次修改 = mengos.marks 每步的 step（宿主按“第 k 次修改”给，与步数条一致） */
 const TIP = { removed: (n) => `这里删了 ${n} 段`, related: (k) => `第 ${k} 次修改引用了这一段` };
 function anchorOf(el) { if (!el) return undefined; const r = el.getBoundingClientRect(); return { x: Math.round(r.right), y: Math.round(r.top + Math.min(r.height, 56) / 2) }; }
 function deny(why, el) { post({ type: "mengos.select_denied", why_not: why, message: DENY[why] || "", anchor: anchorOf(el) }); }

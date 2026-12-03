@@ -12,7 +12,7 @@
   --ink: #141414; --ink-2: #3A3A38; --mute: #7A7A77; --faint: #9A9A97;
   --alert: #C4442F; --paper: #FFFFFF; --paper-ink: #141414;
   --view-bg: #F2F2F0; --model: #D9D9D5; --model-sel: #3A3A38; --model-cap: #B8B8B3; --edge: #2B2B2A; --axis: #C4442F;
-  --zhu: #B8261A; --zhu-soft: #F2C9C3; --early: #5f5f5b; --breath: 1.6s;
+  --zhu: #B8261A; --zhu-soft: #F2C9C3; --breath: 1.6s;
   /* 2.6.2：只用本机字体，不再从外网取字体（外链样式表连不上时会挡住后面的脚本，渲染器发不出 mengos.ready） */
   --serif: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", serif;
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", system-ui, sans-serif;
@@ -24,7 +24,7 @@
   --ink: #EDEDEA; --ink-2: #CFCFCB; --mute: #9A9A97; --faint: #74746F;
   --alert: #E0654F; --paper: #FFFFFF; --paper-ink: #141414;
   --view-bg: #1A1A19; --model: #8E8E89; --model-sel: #EDEDEA; --model-cap: #5A5A56; --edge: #0E0E0D; --axis: #E0654F;
-  --zhu: #F26B5E; --zhu-soft: #5A2A25; --early: #77776f;
+  --zhu: #F26B5E; --zhu-soft: #5A2A25;
   color-scheme: dark } }
 :root[data-theme="dark"] {
   --bg: #121211; --panel: #171716; --card: #1C1C1B; --chip: #262624; --chip-hi: #2F2F2D;
@@ -32,7 +32,7 @@
   --ink: #EDEDEA; --ink-2: #CFCFCB; --mute: #9A9A97; --faint: #74746F;
   --alert: #E0654F; --paper: #FFFFFF; --paper-ink: #141414;
   --view-bg: #1A1A19; --model: #8E8E89; --model-sel: #EDEDEA; --model-cap: #5A5A56; --edge: #0E0E0D; --axis: #E0654F;
-  --zhu: #F26B5E; --zhu-soft: #5A2A25; --early: #77776f;
+  --zhu: #F26B5E; --zhu-soft: #5A2A25;
   color-scheme: dark }
 
 html, body { height: 100%; }
@@ -239,7 +239,7 @@ addEventListener("message", (e) => {
   if (!m || typeof m !== "object" || m.contract !== "0.1") return;
   if (m.type === "mengos.render") { if (m.chrome === "host") document.documentElement.dataset.chrome = "host"; window.__mg.msg = m; if (window.__mg.onRender) window.__mg.onRender(m); }
   if (m.type === "mengos.theme" && (m.theme === "light" || m.theme === "dark")) document.documentElement.dataset.theme = m.theme;
-  // 局部修改的私有扩展（r9.2 L11，不进公开渲染器契约）：open、close、busy、marks
+  // 局部修改：open、close、busy（r9.2 L11 私有扩展）；marks 自 2026-12-03 并入渲染器契约 v0.2（可选消息）
   if (["mengos.open", "mengos.close", "mengos.busy", "mengos.marks"].includes(m.type)) {
     if (window.__mg.onHost) window.__mg.onHost(m);
   }
@@ -4113,8 +4113,6 @@ const OP_NAME = { box: "长方体", cylinder: "圆柱", sphere: "球", cone: "�
 const state = { part: null, files: [], formats: [], tab: "plan", sel: null, hole: null, view: "iso", cut: "none", cutPos: 0.5, edges: true,
   sels: [], open: false, busy: new Set(), marks: null };
 const MAX_SELS = 3;
-// 修改记录分色的后备色（宿主在 mengos.marks 里给 color 时以宿主为准；序列取 #728 定稿）
-const PAL = { light: ["#3B6EA8", "#2F8A7A", "#B07F1A", "#7A5AA6", "#62803A", "#8A6A4F"], dark: ["#7FA8D9", "#6CC2B0", "#DDB462", "#B39BDB", "#A6C36F", "#C9A88A"] };
 const isDark = () => css("--bg").toLowerCase() === "#121211";
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const fmtOf = (f) => f.format || (f.path || "").split(".").pop();
@@ -4267,6 +4265,25 @@ function themeColors() {
   if (edgeObj) edgeObj.traverse((o) => { if (o.material) o.material.color.set(css("--edge")); });
   if (axisLine) axisLine.material.color.set(css("--axis"));
   requestRender();
+  flashMarks();
+}
+// 同一步的标注只闪一次（宿主重发、换主题、换剖切都不再闪）；减少动效时不闪
+function flashMarks() {
+  const st = curStep();
+  if (!st || !featMeshes.length) return;
+  const key = `${st.step}:${(st.changed || []).join(",")}:${(st.followed || []).join(",")}`;
+  if (state.flashed === key) return;
+  state.flashed = key;
+  const ms = featMeshes.filter((m) => markOf(m.userData.feature));
+  if (!ms.length || reducedMotion()) return;
+  const zhu = new THREE.Color(css("--zhu")), t0 = performance.now(), dur = 900;
+  const tick = (now) => {
+    const t = Math.min(1, (now - t0) / dur), k = Math.sin(Math.PI * t) * 0.7;
+    for (const m of ms) m.material.emissive.copy(zhu).multiplyScalar(k);
+    requestRender();
+    if (t < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
 }
 function frame(view) {
   if (!THREE || !root) return;
@@ -4441,16 +4458,16 @@ async function select(fid) {                                         // 旧入�
 }
 
 /* ---------------- 处理中与修改记录（宿主 → 渲染器）---------------- */
-function stepColor(st) {
-  const upto = state.marks?.upto ?? Math.max(0, ...(state.marks?.steps || []).map((x) => x.step));
-  if (st.step <= upto - 6) return css("--early");                    // 超过 6 次，更早的统一变灰
-  return st.color || PAL[isDark() ? "dark" : "light"][(st.step - 1) % 6];
+// 只标正显示的这一步（upto），一种颜色（朱），到时闪一下（Richard 2026-12-03：“只显示当前一步，闪烁而已”；不累计、不按步分色）
+function stepColor() { return css("--zhu"); }
+function curStep() {
+  const steps = state.marks?.steps || [];
+  const upto = state.marks?.upto ?? Math.max(0, ...steps.map((x) => x.step));
+  return steps.find((x) => x.step === upto) || null;
 }
 function markOf(fid) {
   if (!state.marks || !fid) return null;
-  const upto = state.marks.upto ?? Infinity;
-  const steps = (state.marks.steps || []).filter((x) => x.step <= upto).sort((a, b) => b.step - a.step);
-  for (const st of steps) {
+  for (const st of [curStep()].filter(Boolean)) {
     if ((st.changed || []).includes(fid)) return { kind: "chg", step: st.step, color: stepColor(st), st };
     if ((st.followed || []).includes(fid)) return { kind: "fol", step: st.step, color: stepColor(st), st };
   }
@@ -4698,7 +4715,11 @@ async function onRender(msg) {
   }
 }
 window.__mg.onRender = onRender;
-window.__mg.onHost = (m) => { if (state.part) onHost(m); };
+// 改动标注（渲染器契约 v0.2 可选消息 mengos.marks）紧跟 mengos.render 到，那时零件还没载完：先记下，载完着色时照用（施工方 12-03 走查：原先这条被丢掉）
+window.__mg.onHost = (m) => {
+  if (m.type === "mengos.marks") state.marks = { steps: Array.isArray(m.steps) ? m.steps : [], upto: Number.isInteger(m.upto) ? m.upto : undefined };
+  if (state.part) onHost(m);
+};
 if (window.__mg.msg) onRender(window.__mg.msg);
 </script>
 </body>

@@ -33,8 +33,8 @@ def test_ready_is_posted_before_any_other_script():
 def test_render_on_demand():
     own = _own_code()
     assert "function loop()" not in own and "requestAnimationFrame(loop)" not in own
-    # 只有 requestRender（合并同帧请求）和悬停拾取这两处用 requestAnimationFrame
-    assert own.count("requestAnimationFrame(") == 2
+    # 只有 requestRender（合并同帧请求）、悬停拾取、改动标注闪一下（起、续各一处，闪完即停）用 requestAnimationFrame
+    assert own.count("requestAnimationFrame(") == 4
     assert 'controls.addEventListener("change", requestRender)' in own
     assert "preserveDrawingBuffer: true" not in own
 
@@ -82,3 +82,20 @@ def test_plan_click_treats_ctrl_meta_like_shift():
 
 def test_hint_names_ctrl_and_cmd():
     assert "按住 Ctrl（Mac 上 ⌘）点模型或点行可以加选" in _own_code()
+
+
+def test_marks_kept_until_the_part_loads_and_only_current_step_flashes():
+    # 施工方 12-03 走查：mengos.marks 紧跟 mengos.render 到，零件还没载完就被丢掉。现先记下，载完着色时照用
+    own = _own_code()
+    hook = own[own.index("window.__mg.onHost = (m) =>"):]
+    hook = hook[:hook.index("\n};")]
+    assert 'if (m.type === "mengos.marks") state.marks =' in hook
+    assert hook.index("state.marks =") < hook.index("if (state.part) onHost(m)")
+    # Richard 2026-12-03：只显示当前一步，闪烁而已——不按步分色、不累计
+    assert "PAL" not in own and "--early" not in own
+    assert 'function stepColor() { return css("--zhu"); }' in own
+    assert "steps.find((x) => x.step === upto)" in own
+    # 同一步只闪一次；减少动效时不闪
+    flash = own[own.index("function flashMarks()"):]
+    flash = flash[:flash.index("\nfunction ")]
+    assert "state.flashed === key" in flash and "reducedMotion()" in flash

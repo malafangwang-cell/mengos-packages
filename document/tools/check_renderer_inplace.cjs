@@ -142,7 +142,10 @@ const res = []; const ok = (n, c, x) => res.push(`${c ? "过" : "败"} ${n}${c ?
   await p.evaluate((fx) => window.send(fx), one(P)); await p.waitForTimeout(200);
   L = await step([P[0], "新段：增加环保措施。", P[1], P[2], P[3]], [{ step: 4, changed: [], added: ["e.b2"], removed: [{ section: "e", after: "e.b5", n: 1 }], related: ["e.b4"] }], 4);
   ok("E1：中间加一段 ⟹ 只它“加”；末尾删一段 ⟹ 末块下沿“删”；挪了编号的段不标", JSON.stringify(L.map((x) => x[1].replace("+chg", ""))) === JSON.stringify(["", "", "tr+add", "", "rel", "rm"]), L);
-  ok("E1：悬停句（删、引用了）", L[5][2] === "这里删了 1 段" && L[4][2] === "第 3 次修改引用了这一段", L);
+  ok("E1：悬停句（删、引用了）", L[5][2] === "这里删了 1 段" && L[4][2] === "第 4 次修改引用了这一段", L);
+  // 带标注的节不按 content-visibility 裁切，段前的字和细线才看得见（施工方 12-03 走查：原先被裁掉）
+  const cv = await p.evaluate(() => { const f = document.getElementById("f").contentDocument; return [...f.querySelectorAll("#doc .sec")].map((s) => [s.dataset.sec, s.classList.contains("mk-sec"), getComputedStyle(s).contentVisibility]); });
+  ok("带标注的节不裁切，别的节照旧 auto", cv.some(([id, m, v]) => id === "e" && m && v === "visible") && cv.filter(([id]) => id !== "e").every(([, m, v]) => !m && v === "auto"), cv);
   await p.evaluate((fx) => window.send(fx), one(P)); await p.waitForTimeout(200);
   L = await step([P[0], P[2], P[3], P[4], "新段：附质保承诺书。"], [{ step: 5, changed: [], added: ["e.b5"], removed: [{ section: "e", after: "e.b1", n: 1 }], related: [] }], 5);
   ok("E2：中间删一段 ⟹ 前一块下沿“删”；末尾加一段 ⟹ 只它“加”", JSON.stringify(L.map((x) => x[1].replace("+chg", ""))) === JSON.stringify(["", "rm", "", "", "", "tr+add"]), L);
@@ -162,6 +165,7 @@ const res = []; const ok = (n, c, x) => res.push(`${c ? "过" : "败"} ${n}${c ?
   ok("只画 upto 那一步", L[1][1] === "" && L[3][1] === "tr", L);
   await p.evaluate(() => window.marks([], undefined)); await p.waitForTimeout(100);
   ok("空的 steps ⟹ 标注清掉", (await look()).every((x) => !x[1]));
+  ok("空的 steps ⟹ 节恢复 content-visibility:auto", await p.evaluate(() => [...document.getElementById("f").contentDocument.querySelectorAll("#doc .sec")].every((s) => !s.classList.contains("mk-sec") && getComputedStyle(s).contentVisibility === "auto")));
   ok("无页面报错", errs.length === 0, errs);
   console.log(res.join("\n")); await b.close(); process.exit(res.some((x) => x.startsWith("败")) ? 1 : 0);
 })();

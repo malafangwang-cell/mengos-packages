@@ -1,6 +1,6 @@
 {
   "package": "cad",
-  "version": "2.7.2",
+  "version": "2.7.3",
   "publisher": "mengos",
   "scope": "public",
   "title": "三维零件建模",
@@ -10,7 +10,7 @@
     "cad.export": "导出零件加工与图纸文件",
     "cad.compare": "比较零件改前改后的特征表"
   },
-  "content_hash": "7662ac0c0237b5fa901be112e2d332cb3bc147b31029d322c6026cecc6cc48cc",
+  "content_hash": "7bec71f942ba2688dcd58f3ff43348f37ebda8547c59dc3d479a406889fb15f4",
   "types": [
     {
       "name": "cad_model",
