@@ -129,7 +129,15 @@ html.embed-view, html.embed-view body { height: auto; }
 .doc .sec > .chg { animation: doc-chg 1.5s ease-out; }
 @keyframes doc-chg { 0%, 60% { box-shadow: 0 0 0 2px var(--zhu); } 100% { box-shadow: 0 0 0 2px transparent; } }
 @media (prefers-reduced-motion: reduce) { .doc .sec > .chg { animation: none; } }
-@media print { .doc .sec > .tr { background: none; } .doc .sec > .tr::before { content: none; } }
+/* 2.4.3 改动标注照宿主转来的 mengos.marks 画（渲染器契约可选消息；引擎按内容对齐算好，本渲染器不自己比）：
+   改了 / 加了 = 灰底 + 段前“改”/“加”；删了 = 在删掉的位置（前一块的下沿；节首删的 after 为 null，画在那一节标题下沿）画朱色虚线、前面“删”；
+   引用了（模型这一轮引用了这一段）= 不闪，段左一道细墨线。悬停句写在 title 上。 */
+.doc .sec > .tr.add::before { content: "加"; }
+.doc .sec > .rm { position: relative; background-image: repeating-linear-gradient(90deg, var(--zhu) 0 6px, transparent 6px 10px); background-size: 100% 1.5px; background-position: left bottom; background-repeat: no-repeat; }
+.doc .sec > .rm::after { content: "删"; position: absolute; left: -1.6em; bottom: -.7em; font: 600 12px/1.4 var(--sans); color: var(--zhu); }
+.doc .sec > .rel { position: relative; }
+.doc .sec > .rel::after { content: ""; position: absolute; left: -.6em; top: .25em; bottom: .25em; width: 2px; background: var(--mute); }
+@media print { .doc .sec > .tr { background: none; } .doc .sec > .tr::before { content: none; } .doc .sec > .rm { background: none; } .doc .sec > .rm::after { content: none; } .doc .sec > .rel::after { content: none; } }
 </style>
 
 <div class="embed" id="embed" hidden></div>
@@ -359,7 +367,7 @@ const DENY = {
   mixed: "选中的有文字也有图，一次只能改一种。",
   one_figure: "一次只能重新生成一张图。",
 };
-const pick = { blocks: null, at: new Map(), src: new Map(), cur: null, pins: new Set(), busy: new Set(), trace: new Set(), dragged: false, words: new Map(), flick: 0 };
+const pick = { blocks: null, at: new Map(), src: new Map(), cur: null, pins: new Set(), busy: new Set(), trace: new Set(), marks: null, flashed: null, dragged: false, words: new Map(), flick: 0 };
 function adoptBlocks(m) {
   const bl = m.object && m.object.output && m.object.output.blocks;
   const secs = m.object && m.object.args && m.object.args.doc && m.object.args.doc.sections;
@@ -410,7 +418,7 @@ function elsOf(h) {
 }
 const HL = typeof CSS !== "undefined" && CSS.highlights && typeof Highlight === "function";
 function paint() {
-  for (const el of document.querySelectorAll("#doc .pk, #doc .bz, #doc .tr")) el.classList.remove("pk", "bz", "tr");
+  for (const el of document.querySelectorAll("#doc .pk, #doc .bz, #doc .tr, #doc .rm, #doc .rel")) { el.classList.remove("pk", "bz", "tr", "add", "rm", "rel"); if (el.dataset.mk) { el.removeAttribute("title"); delete el.dataset.mk; } }
   // 段内划选：只画划出的字（CSS 高亮），不描整段；宿主聚光同一处时也照此
   // 处理中的那一处若是划选过的，划出的字保持淡朱底（M2“选区淡朱底保持”），不让整段呼吸
   const live = (r) => r && HL && r.startContainer.isConnected;
@@ -426,8 +434,19 @@ function paint() {
   }
   for (const h of pick.busy) if (!busyWords.includes(h)) for (const el of elsOf(h)) el.classList.add("bz");
   flicker();
-  for (const id of pick.trace) for (const el of elsOf("block:" + id)) el.classList.add("tr");
+  const mk = pick.marks;
+  if (!mk) return;
+  const tip = (el, t) => { el.title = t; el.dataset.mk = "1"; };
+  for (const id of mk.changed) for (const el of elsOf("block:" + id)) el.classList.add("tr");
+  for (const id of mk.added) for (const el of elsOf("block:" + id)) el.classList.add("tr", "add");
+  for (const r of mk.removed) {
+    const el = r.after ? elsOf("block:" + r.after)[0] : (secEl(r.section) || {}).firstElementChild;
+    if (el) { el.classList.add("rm"); tip(el, TIP.removed(r.n)); }
+  }
+  for (const id of mk.related) for (const el of elsOf("block:" + id)) { el.classList.add("rel"); tip(el, TIP.related(mk.step - 1)); }
 }
+/* 悬停句（界面文字，待负责人逐字确认）。k = 第 k 次修改 = 步号 − 1（起点是第 1 步） */
+const TIP = { removed: (n) => `这里删了 ${n} 段`, related: (k) => `第 ${k} 次修改引用了这一段` };
 function anchorOf(el) { if (!el) return undefined; const r = el.getBoundingClientRect(); return { x: Math.round(r.right), y: Math.round(r.top + Math.min(r.height, 56) / 2) }; }
 function deny(why, el) { post({ type: "mengos.select_denied", why_not: why, message: DENY[why] || "", anchor: anchorOf(el) }); }
 function secName(id) {
@@ -589,6 +608,26 @@ function flicker() {
     CSS.highlights.set("doc-flick", on);
   }, 70);
 }
+/* mengos.marks（渲染器契约可选消息）：外壳 {steps:[{step, …}], upto}，每步内容由对象类型自己定。
+   本渲染器只画 upto 那一步（{changed, added, removed:[{section, after, n}], related}，编号是这一步的块编号）；别的步不画。
+   新一步的标注到了：改了、加了的块先闪一次再留痕；同一步重发（记录后到）只重画、不再闪。 */
+function onMarks(m) {
+  const steps = Array.isArray(m.steps) ? m.steps : [];
+  const st = steps.find((x) => x && x.step === m.upto);
+  const ids = (a) => (Array.isArray(a) ? a.filter((x) => typeof x === "string") : []);
+  if (!st) { pick.marks = null; pick.trace = new Set(); if (pick.blocks) paint(); return; }
+  const removed = (Array.isArray(st.removed) ? st.removed : []).filter((r) => r && Number.isInteger(r.n) && r.n > 0 && (typeof r.after === "string" || (r.after === null && typeof r.section === "string")))
+    .map((r) => ({ after: r.after, n: r.n, section: r.section }));
+  pick.marks = { step: st.step, changed: ids(st.changed), added: ids(st.added), removed, related: ids(st.related) };
+  pick.trace = new Set([...pick.marks.changed, ...pick.marks.added]);
+  if (!pick.blocks) return;
+  paint();
+  if (pick.flashed === st.step) return;
+  pick.flashed = st.step;
+  const els = [...pick.trace].flatMap((id) => elsOf("block:" + id));
+  for (const el of els) { el.classList.remove("chg"); void el.offsetWidth; el.classList.add("chg"); }
+  setTimeout(() => { for (const el of els) el.classList.remove("chg"); }, 1600);
+}
 function onHost(m) {
   const hs = Array.isArray(m.handles) ? m.handles.filter((h) => typeof h === "string") : [];
   if (m.type === "mengos.open") pick.pins = new Set(hs);
@@ -602,7 +641,7 @@ function sendHeight() { const h = Math.ceil($("#embed").getBoundingClientRect().
 
 /* 2.4.3 原地更新（渲染器契约 mengos.ready 的 rerender: "in_place"）：宿主在同一件产出换步时向本实例再发 mengos.render。
    上一次是完整视图、这一次也是，标题与各节（含附录）的 id 与次序都没变 ⟹ 只换内容变了的节，不清空正文、不动滚动位置；
-   改了的块（块哈希与上一步不同或新出现）先朱色描边闪，再留痕迹（交互标准 R1、R5）。别的情况照旧整篇重排。 */
+   改动标注不在这里算：宿主随后发 mengos.marks（引擎按内容对齐算好），见 onMarks。别的情况照旧整篇重排。 */
 const secIds = (v) => v.sections.map((x) => x.id).concat((v.appendix || []).map((x) => "ap:" + x.id)).join("\n");
 const headOf = (v) => JSON.stringify([v.title, v.subtitle, v.meta]);
 /* 2.4.3 节内只换变了的那几块：节元素本身留着（content-visibility 记住的实高跟着它，屏外的节不会按估算高度重新占位、把画面顶跳），
@@ -652,9 +691,8 @@ function restoreAnchor(an, moved) {
   const d = el.getBoundingClientRect().top - main.getBoundingClientRect().top - an.y;
   if (Math.abs(d) >= 0.5) main.scrollTop += d;
 }
-function patchFull(old, v, oldBlocks, pending) {
+function patchFull(old, v, pending) {
   if (!old || !v || headOf(old) !== headOf(v) || secIds(old) !== secIds(v)) return false;
-  const was = new Map(oldBlocks.map((b) => [b.id, b.hash]));
   const items = v.sections.map((s) => ({ anchor: s.anchor, src: s, ap: false })).concat((v.appendix || []).map((ap) => ({ anchor: ap.anchor, src: ap, ap: true })));
   const prev = new Map(old.sections.map((s) => [s.id, s]).concat((old.appendix || []).map((ap) => ["ap:" + ap.id, ap])));
   const queued = new Set(pending.map((x) => x.anchor));
@@ -676,16 +714,7 @@ function patchFull(old, v, oldBlocks, pending) {
     spy(); for (const el of document.querySelectorAll("#doc .sec")) job.io?.observe(el);
   }
   renderMenu();
-  return was;
-}
-function markChanged(was) {
-  if (!was || !pick.blocks) return;
-  const changed = [];
-  for (const list of pick.blocks.values()) for (const b of list) if (was.get(b.id) !== b.hash) changed.push(b.id);
-  pick.trace = new Set(changed); paint();
-  const els = changed.flatMap((id) => elsOf("block:" + id));
-  for (const el of els) { el.classList.remove("chg"); void el.offsetWidth; el.classList.add("chg"); }
-  setTimeout(() => { for (const el of els) el.classList.remove("chg"); }, 1600);
+  return true;
 }
 
 async function render(m) {
@@ -697,11 +726,10 @@ async function render(m) {
   if (token !== job.token) return;   // 解析期间又来了新的 render，以新的为准
   const embed = m.view === "embed";
   const old = !embed && state.full ? state.view : null;
-  const oldBlocks = pick.blocks ? [...pick.blocks.values()].flat() : [];
-  pick.words = new Map(); pick.trace = new Set();   // 上一步的划选与痕迹作废（新一步的痕迹下面按块哈希重算）
+  pick.words = new Map(); pick.trace = new Set(); pick.marks = null;   // 上一步的划选与标注作废（新一步的标注由宿主随后发 mengos.marks）
   adoptBlocks(m);
-  const was = old && v ? patchFull(old, v, oldBlocks, pending) : false;
-  if (was) { state.view = v; markChanged(was); return; }
+  const was = old && v ? patchFull(old, v, pending) : false;
+  if (was) { state.view = v; paint(); return; }
   document.documentElement.classList.toggle("embed-view", embed);
   $("#embed").hidden = !embed;
   $("#shell").hidden = embed;
@@ -718,6 +746,7 @@ addEventListener("message", (e) => {
   if (m.type === "mengos.render") render(m).catch((err) => post({ type: "mengos.error", message: "document 渲染器：" + (err && err.message || err) }));
   if (m.type === "mengos.theme" && (m.theme === "light" || m.theme === "dark")) document.documentElement.dataset.theme = m.theme;
   if (m.type === "mengos.open" || m.type === "mengos.close" || m.type === "mengos.busy") onHost(m);
+  if (m.type === "mengos.marks") onMarks(m);
 });
 post({ type: "mengos.ready", views: ["full", "embed"], rerender: "in_place" });
 </script>

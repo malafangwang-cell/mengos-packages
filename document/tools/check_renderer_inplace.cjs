@@ -1,4 +1,4 @@
-// 长文渲染器 2.4.3 走查：段内拖选送区间、跨段吸附、跨节拒绝、划出的字高亮与处理中闪字、原地更新（只换变了的节、不动滚动、闪后留痕）。
+// 长文渲染器 2.4.3 走查：段内拖选送区间、跨段吸附、跨节拒绝、划出的字高亮与处理中闪字、原地更新（只换变了的块、按视口顶上那块补偿不跳）、改动标注照 mengos.marks 画（A、B、C、E1、E2 各组）。
 // 夹具写在本文件里（两节、第 2 段带加粗与链接），不用跑样例。用法：node tools/check_renderer_inplace.cjs [renderer/index.html]
 //   需要 playwright（不在包的依赖里，只给施工方本机用）。
 // 手写夹具：两节；s1 三段（第 2 段带加粗与链接），s2 一段
@@ -46,6 +46,7 @@ const res = []; const ok = (n, c, x) => res.push(`${c ? "过" : "败"} ${n}${c ?
   const errs = []; p.on("pageerror", (e) => errs.push(String(e)));
   await p.setContent(`<iframe id="f" style="width:1080px;height:480px;border:0"></iframe><script>window.msgs=[];addEventListener("message",e=>window.msgs.push(e.data));
     window.send=(fx)=>{const ab=new TextEncoder().encode(JSON.stringify(fx.view)).buffer;document.getElementById("f").contentWindow.postMessage({type:"mengos.render",contract:"0.1",view:"full",theme:"light",chrome:"host",object:fx.object,files:[{path:"v.json",role:"document.view",bytes:ab}],formats:[]},"*",[ab]);};
+    window.marks=(steps,upto)=>document.getElementById("f").contentWindow.postMessage({type:"mengos.marks",contract:"0.1",steps,upto},"*");
     document.getElementById("f").srcdoc=${JSON.stringify(html).replace(/<\//g, "<\\/")};</script>`);
   await p.waitForFunction(() => window.msgs.some((m) => m.type === "mengos.ready"));
   const ready = await p.evaluate(() => window.msgs.find((m) => m.type === "mengos.ready"));
@@ -101,6 +102,8 @@ const res = []; const ok = (n, c, x) => res.push(`${c ? "过" : "败"} ${n}${c ?
   await p.waitForTimeout(800); const top0 = await f.evaluate(() => document.querySelector("#main").scrollTop);
   await p.evaluate((fx) => window.send(fx), mk("第二段改短了。"));
   await p.waitForTimeout(300);
+  ok("标注不自己算：只发 render、没发 mengos.marks ⟹ 不留痕", await f.evaluate(() => !document.querySelector("#doc .tr")));
+  await p.evaluate(() => window.marks([{ step: 2, changed: ["s1.b2"], added: [], removed: [], related: [] }], 2)); await p.waitForTimeout(100);
   const st = await f.evaluate(() => ({ top: document.querySelector("#main").scrollTop, s2same: document.querySelector('#doc .sec[data-sec="s2"]') === window.__mark,
     p2: document.querySelector('#doc .sec[data-sec="s1"] > :nth-child(3)').textContent, tr: [...document.querySelectorAll("#doc .tr")].map((e) => e.textContent), chg: document.querySelectorAll("#doc .chg").length }));
   ok("原地更新：没改的节是原来那个元素、滚动不动", st.s2same && st.top === top0, { st, top0 });
@@ -118,12 +121,47 @@ const res = []; const ok = (n, c, x) => res.push(`${c ? "过" : "败"} ${n}${c ?
   await f.evaluate(() => { const t = document.querySelector('#doc .sec[data-sec="c"] > :nth-child(8)'); const m = document.querySelector("#main"); m.scrollTop += t.getBoundingClientRect().top - m.getBoundingClientRect().top - 40; });
   await p.waitForTimeout(800);
   const t0 = await tops();
-  await p.evaluate((fx) => window.send(fx), mkB(true)); await p.waitForTimeout(800);
+  await p.evaluate((fx) => window.send(fx), mkB(true));
+  await p.evaluate(() => window.marks([{ step: 3, changed: ["c.b3", "c.b7", "c.b12", "c.b15"], added: [], removed: [], related: [] }], 3)); await p.waitForTimeout(800);
   const t1 = await tops();
   const bTr = await f.evaluate(() => [...document.querySelectorAll("#doc .tr")].length);
   ok("B 组：上一级节在屏外", !t0.pIn, t0);
   ok("B 组：上一级节标题字数变了、下一级 4 段改了，视口里的段不跳（元素位置差 ≤ 1px）", Math.abs(t1.chg - t0.chg) <= 1 && Math.abs((t1.keep - t0.keep) - (t1.h7 - t0.h7)) <= 1, { t0, t1 });
   ok("B 组：4 段都留痕", bTr === 4, bTr);
+  // 多次修改的标注（施工方 12-03 走查 A、C、E1、E2；引擎按内容对齐算好、宿主转来，渲染器只画）
+  const P = ["甲段：项目背景与范围。", "乙段：工期安排共九十天。", "丙段：质量与验收标准。", "丁段：安全文明施工要求。", "戊段：质保期两年。"];
+  const one = (paras) => mkN([{ id: "e", level: 1, heading: "总则", paras }]);
+  const look = () => f.evaluate(() => { const ks = [...document.querySelectorAll('#doc .sec[data-sec="e"] > *')];
+    return ks.map((el) => [el.textContent.slice(0, 2), ["tr", "add", "rm", "rel", "chg"].filter((c) => el.classList.contains(c)).join("+"), el.title || ""]); });
+  async function step(paras, marks, upto) { await p.evaluate((fx) => window.send(fx), one(paras)); await p.evaluate(([m, u]) => window.marks(m, u), [marks, upto]); await p.waitForTimeout(250); return look(); }
+  await p.evaluate((fx) => window.send(fx), one(P)); await p.waitForTimeout(300);
+  let L = await step([P[0], "乙段：工期安排共九十天，其中雨季顺延十天。", ...P.slice(2)], [{ step: 2, changed: ["e.b2"], added: [], removed: [], related: [] }], 2);
+  ok("A：同段改了 ⟹ 只这一段“改”", JSON.stringify(L.map((x) => x[1].replace("+chg", ""))) === JSON.stringify(["", "", "tr", "", "", ""]), L);
+  L = await step([P[0], "乙1", "乙2", "乙3", ...P.slice(2)], [{ step: 3, changed: ["e.b2"], added: ["e.b3", "e.b4"], removed: [], related: [] }], 3);
+  ok("C：一段改成三段 ⟹ 1 段“改”、2 段“加”，后面的不标", JSON.stringify(L.map((x) => x[1].replace("+chg", ""))) === JSON.stringify(["", "", "tr", "tr+add", "tr+add", "", "", ""]), L);
+  await p.evaluate((fx) => window.send(fx), one(P)); await p.waitForTimeout(200);
+  L = await step([P[0], "新段：增加环保措施。", P[1], P[2], P[3]], [{ step: 4, changed: [], added: ["e.b2"], removed: [{ section: "e", after: "e.b5", n: 1 }], related: ["e.b4"] }], 4);
+  ok("E1：中间加一段 ⟹ 只它“加”；末尾删一段 ⟹ 末块下沿“删”；挪了编号的段不标", JSON.stringify(L.map((x) => x[1].replace("+chg", ""))) === JSON.stringify(["", "", "tr+add", "", "rel", "rm"]), L);
+  ok("E1：悬停句（删、引用了）", L[5][2] === "这里删了 1 段" && L[4][2] === "第 3 次修改引用了这一段", L);
+  await p.evaluate((fx) => window.send(fx), one(P)); await p.waitForTimeout(200);
+  L = await step([P[0], P[2], P[3], P[4], "新段：附质保承诺书。"], [{ step: 5, changed: [], added: ["e.b5"], removed: [{ section: "e", after: "e.b1", n: 1 }], related: [] }], 5);
+  ok("E2：中间删一段 ⟹ 前一块下沿“删”；末尾加一段 ⟹ 只它“加”", JSON.stringify(L.map((x) => x[1].replace("+chg", ""))) === JSON.stringify(["", "rm", "", "", "", "tr+add"]), L);
+  await p.evaluate((fx) => window.send(fx), one(P)); await p.waitForTimeout(200);
+  L = await step(P.slice(2), [{ step: 6, changed: [], added: [], removed: [{ section: "e", after: null, n: 2 }], related: [] }], 6);
+  ok("节首删两段 ⟹ 节标题下沿“删”", L[0][1] === "rm" && L[0][2] === "这里删了 2 段" && L.slice(1).every((x) => !x[1]), L);
+  // 闪：新一步到了闪一次；同一步重发（记录后到）只重画、不再闪
+  L = await step([P[0], "乙段改。", ...P.slice(2)], [{ step: 7, changed: ["e.b2"], added: [], removed: [], related: [] }], 7);
+  const flash1 = L[2][1].includes("chg");
+  await p.waitForTimeout(1700);
+  await p.evaluate(() => window.marks([{ step: 7, changed: ["e.b2"], added: [], removed: [], related: [] }], 7)); await p.waitForTimeout(100);
+  L = await look();
+  ok("新一步闪一次；同一步重发不再闪", flash1 && L[2][1] === "tr", { flash1, L });
+  // 只画 upto 那一步；空的 steps ⟹ 清掉
+  await p.evaluate(() => window.marks([{ step: 6, changed: ["e.b1"], added: [], removed: [], related: [] }, { step: 7, changed: ["e.b3"], added: [], removed: [], related: [] }], 7)); await p.waitForTimeout(100);
+  L = await look();
+  ok("只画 upto 那一步", L[1][1] === "" && L[3][1] === "tr", L);
+  await p.evaluate(() => window.marks([], undefined)); await p.waitForTimeout(100);
+  ok("空的 steps ⟹ 标注清掉", (await look()).every((x) => !x[1]));
   ok("无页面报错", errs.length === 0, errs);
   console.log(res.join("\n")); await b.close(); process.exit(res.some((x) => x.startsWith("败")) ? 1 : 0);
 })();

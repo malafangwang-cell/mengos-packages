@@ -121,5 +121,13 @@ def test_words_are_drawn_and_flicker_while_busy():
 def test_in_place_rerender_is_declared_and_keeps_unchanged_sections():
     assert 'post({ type: "mengos.ready", views: ["full", "embed"], rerender: "in_place" });' in PAGE
     assert "headOf(old) !== headOf(v) || secIds(old) !== secIds(v)) return false;" in PAGE
-    assert "if (was) { state.view = v; markChanged(was); return; }" in PAGE
+    assert "if (was) { state.view = v; paint(); return; }" in PAGE
     assert ".doc .sec > .tr::before" in PAGE and '.doc .sec > .chg' in PAGE
+
+
+def test_change_marks_come_from_the_host_not_computed_here():
+    # 改动标注照宿主转来的 mengos.marks 画（渲染器契约可选消息；引擎按内容对齐算好），本渲染器不按块哈希自己比
+    assert 'if (m.type === "mengos.marks") onMarks(m);' in PAGE
+    assert "markChanged" not in PAGE and "b.hash" not in PAGE
+    assert "const st = steps.find((x) => x && x.step === m.upto);" in PAGE      # 只画 upto 那一步
+    assert '.doc .sec > .tr.add::before { content: "加"; }' in PAGE and 'content: "删"' in PAGE and ".doc .sec > .rel::after" in PAGE
