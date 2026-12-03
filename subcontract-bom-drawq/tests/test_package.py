@@ -72,3 +72,23 @@ def test_branches_no_numbers_no_constants():
     for b in M["model"]["branches"]:
         assert re.fullmatch(re.escape(b["param"]) + r"\.[a-z]", b["id"]) and set(b) == {"param", "id", "query"}
         assert not re.search(r"\d|%|\$", b["query"]), b["id"]
+
+
+def test_branches_no_block_names():
+    """S5-3 验收 4（12-03 用户批 P12）：包内 query 不用 `blocks` 的 `name=`、`like=`（块名不进包）。
+    按行拆步，只看原语为 blocks 的步；`dims name=` 是按名取尺寸，合法。"""
+    for b in M["model"]["branches"]:
+        for line in b["query"].split("\n"):
+            step = line.split(":", 1)[1].split() if ":" in line else line.split()
+            if step and step[0] == "blocks":
+                keys = {t.split("=", 1)[0] for t in step[1:] if "=" in t}
+                assert not keys & {"name", "like"}, (b["id"], line)
+
+
+def test_branches_param_distribution():
+    """S5-3 branches 清单（12-03 用户批 P12）：列数 3、层段数 2、下立柱高 2、上立柱高 2、合计排数 1；立柱根数不带读法。"""
+    got = {}
+    for b in M["model"]["branches"]:
+        got[b["param"]] = got.get(b["param"], 0) + 1
+    assert got == {"列数": 3, "层段数": 2, "下立柱高": 2, "上立柱高": 2, "合计排数": 1}
+    assert "立柱根数" not in got
