@@ -40,9 +40,28 @@ const results = []; const ok = (n, c) => results.push(`${c ? "过" : "败"} ${n}
   ok("解开的格照常可选", !!(await last("mengos.select")));
   await clear(); await td(0, 2).click();
   ok("没写的列照常可选", !!(await last("mengos.select")));
-  // 人填（mengos.marks，单张表写法表 id 记作 _sa；栏键是列的 key，这张表中文标题由工具编成 c1…c3）：只画 upto 那一步的 human
+    // 2.7.2 请求里的列名：没写 key 的列用标题（视图编的 c1…c3 不进请求），写了 key 的用 key
+  await clear(); await td(1, 2).click();
+  const s1 = await last("mengos.select");
+  ok("选格的请求用标题作列名", s1 && JSON.stringify(s1.cells) === JSON.stringify([["r2", "数量"]]) && s1.handles[0].endsWith("/r2/数量"));
+  await clear(); await td(1, 4).click();
+  const s2 = await last("mengos.select");
+  ok("写了 key 的列用 key", s2 && JSON.stringify(s2.cells) === JSON.stringify([["r2", "spare"]]));
+  ok("请求里没有 c1…c3", !JSON.stringify([s1, s2]).match(/"c\d"|\/c\d"/));
+  // 2.7.2 B6/J2：公式列的格直接拒 J2；格公式的格才问 B6，点“改”带 confirm_formula
+  await clear(); await td(0, 3).dblclick(); await p.waitForTimeout(200);
+  const j2 = await last("mengos.select_denied");
+  ok("公式列的格直接改 ⟹ 拒，带 J2", j2 && j2.message === "这一格是算出来的，目前不能直接改。" && (await f.locator("#grid td.ed").count()) === 0);
+  ok("公式列的格不弹 B6", !(await f.locator("#tip [data-ask]").count()) || await f.locator("#tip").isHidden());
+  await clear(); await td(0, 4).dblclick(); await p.waitForTimeout(200);
+  ok("格公式的格弹 B6", (await f.locator("#tip").textContent()).includes("这一格是算出来的，改了就不再跟着算。要改吗？"));
+  await f.locator('#tip [data-ask="y"]').click(); await p.waitForTimeout(200);
+  await f.locator("#cellin").fill("7"); await f.locator("#cellin").press("Enter");
+  const ed = await last("mengos.edit");
+  ok("点“改”后交出 confirm_formula，列名用 key", ed && ed.confirm_formula === true && JSON.stringify(ed.cells) === JSON.stringify([{ row: "r1", col: "spare", value: 7 }]));
+  // 人填（mengos.marks，单张表写法表 id 记作 _sa；栏键写入参里的名字，key 或标题有一个对上就算）：只画 upto 那一步的 human
   await p.evaluate(() => { const f = document.getElementById("f").contentWindow;
-    f.postMessage({ type: "mengos.marks", upto: 2, steps: [{ step: 1, human: [{ at: "_sa/r1/c3", kind: "human", value: 9 }] }, { step: 2, human: [{ at: "_sa/r2/c3", kind: "human", value: 3, who: "u", when: "2026-12-03" }] }] }, "*"); });
+    f.postMessage({ type: "mengos.marks", upto: 2, steps: [{ step: 1, human: [{ at: "_sa/r1/c3", kind: "human", value: 9 }] }, { step: 2, human: [{ at: "_sa/r2/数量", kind: "human", value: 3, who: "u", when: "2026-12-03" }] }] }, "*"); });
   await p.waitForTimeout(200);
   ok("人填的格带 hm 与“人填”", (await td(1, 2).getAttribute("class")).split(" ").includes("hm") && (await td(1, 2).locator(".hmt").textContent()) === "人填");
   ok("只画 upto 那一步", !(await td(0, 2).getAttribute("class")).split(" ").includes("hm"));

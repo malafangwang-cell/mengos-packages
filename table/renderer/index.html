@@ -481,19 +481,21 @@ const DENY = {
 st.sel = null; st.pins = new Set(); st.busyH = new Set(); st.drag = null; st.editable = false; st.editing = null; st.pending = null;
 const sheetId = (s, si) => s.id || "#" + si;
 const rowId = (s, r) => (s.ids && s.ids[r]) || "#" + (s.src ? s.src[r] : r);
+// 2.7.2（架构线 17 第十节）：发给引擎的列名用工具入参里有的名字（视图的 ref：有 key 用 key，没有用标题）；视图给没写 key 的列编的 c1、c2 不进请求。
+const colRef = (s, j) => s.columns[j].ref || s.columns[j].key;
 function handlesOf(sel) {
   const s = st.view.sheets[sel.sheet], sid = sheetId(s, sel.sheet);
-  if (sel.kind === "cells") return [...sel.cells].map((k) => { const [r, j] = k.split(",").map(Number); return `cell:${sid}/${rowId(s, r)}/${s.columns[j].key}`; });
+  if (sel.kind === "cells") return [...sel.cells].map((k) => { const [r, j] = k.split(",").map(Number); return `cell:${sid}/${rowId(s, r)}/${colRef(s, j)}`; });
   if (sel.kind === "rows") return [...sel.rows].map((r) => `row:${sid}/${rowId(s, r)}`);
-  if (sel.kind === "column_def") return [`col:${sid}/${s.columns[sel.col].key}`];
-  return [`fx:${sid}/${s.columns[sel.col].key}`];
+  if (sel.kind === "column_def") return [`col:${sid}/${colRef(s, sel.col)}`];
+  return [`fx:${sid}/${colRef(s, sel.col)}`];
 }
 function selCls(type, a, b) {
   const v = st.view, s = v && v.sheets[st.sheet];
   if (!s || type === "tot") return "";              // 合计不可选 (2.3.1 r10 改)
   const sid = sheetId(s, st.sheet);
-  const h = type === "cell" ? `cell:${sid}/${rowId(s, a)}/${s.columns[b].key}` : type === "row" ? `row:${sid}/${rowId(s, a)}`
-    : `col:${sid}/${s.columns[a].key}`;
+  const h = type === "cell" ? `cell:${sid}/${rowId(s, a)}/${colRef(s, b)}` : type === "row" ? `row:${sid}/${rowId(s, a)}`
+    : `col:${sid}/${colRef(s, a)}`;
   const mine = st.sel && st.sel.sheet === st.sheet && handlesOf(st.sel).includes(h);
   const rowSel = type === "cell" && (st.pins.has(`row:${sid}/${rowId(s, a)}`) || (st.sel && st.sel.sheet === st.sheet && st.sel.kind === "rows" && st.sel.rows.has(a)));
   const colSel = type === "cell" && st.sel && st.sel.sheet === st.sheet && st.sel.kind === "formula" && st.sel.col === b;
@@ -513,9 +515,9 @@ function emit(sel, el, additive) {
   const hs = sel ? handlesOf(sel) : [];
   const s = sel && st.view.sheets[sel.sheet];
   const extra = !sel ? {} : { kind: sel.kind, sheet_id: sheetId(s, sel.sheet), label: labelOf(sel),
-    ...(sel.kind === "cells" ? { cells: [...sel.cells].map((k) => { const [r, j] = k.split(",").map(Number); return [rowId(s, r), s.columns[j].key]; }) } : {}),
+    ...(sel.kind === "cells" ? { cells: [...sel.cells].map((k) => { const [r, j] = k.split(",").map(Number); return [rowId(s, r), colRef(s, j)]; }) } : {}),
     ...(sel.kind === "rows" ? { rows: [...sel.rows].map((r) => rowId(s, r)) } : {}),
-    ...(sel.kind === "column_def" || sel.kind === "formula" ? { col: s.columns[sel.col].key } : {}) };
+    ...(sel.kind === "column_def" || sel.kind === "formula" ? { col: colRef(s, sel.col) } : {}) };
   post({ type: "mengos.select", handle_id: hs[0] || null, handles: hs, ...extra, anchor: anchorOf(el), ...(additive ? { additive: true } : {}) });
 }
 // 加选：同一张表、同一种才并；列定义、合计定义一次一处
@@ -686,8 +688,10 @@ addEventListener("resize", () => { if (st.view && !$("#shell").hidden) stickLeft
 //   不能选、不能直接改，点了发 mengos.select_denied why_not:"locked"，带下面那句通用提示。只是样式，不是安全措施（局部修改由引擎另把一道）。
 // 直接改：宿主给了 direct_edit 才开。双击一格（或选中后按 Enter）改值，Enter 交、Esc 放弃；交出去发 mengos.edit，能不能改以引擎为准，
 //   宿主回 mengos.edit_result（成了宿主会用新的一步重发 mengos.render；没成在格旁显示宿主转来的那句）。
-//   算出来的格先问一句（逐字批 B6），点“改”才带 confirm_formula 交。编号、组头、小计、合并行、派生表的格照旧不能改。
+//   格公式的格（输入列里写了 {$expr}，视图 exprs）先问一句（逐字批 B6），点“改”才带 confirm_formula 交；
+//   公式列的格（列上写了 formula）不问，直接拒，带定稿句 J2（2.7.2 改错：2.7.1 把这两种弄反了）。编号、组头、小计、合并行、派生表的格照旧不能改。
 const B6 = "这一格是算出来的，改了就不再跟着算。要改吗？";
+const J2 = "这一格是算出来的，目前不能直接改。";
 const RO_TEXT = "这一格设为不可更改，不能选，也不能直接改。";   // 负责人 2026-12-03 23:08 定稿（一期/10 己节 F4-3）
 function roCells(s) {
   if (!s._ro) s._ro = new Set((s.cell_styles || []).filter(([, , k]) => (s.styles || [])[k] && s.styles[k].editable === false).map(([r, j]) => r + "," + j));
@@ -708,8 +712,9 @@ function onMarks(m) {
 function isHuman(si, r, j) {
   if (!st.human.length || !st.view) return false;
   const s = st.view.sheets[si], sid = sheetId(s, si), single = st.view.sheets.length === 1;
-  const tail = "/" + rowId(s, r) + "/" + s.columns[j].key;
-  return st.human.some((at) => at === sid + tail || (single && at === MARK_SINGLE_SHEET + tail));
+  const c = s.columns[j], head = "/" + rowId(s, r) + "/";
+  const tails = [...new Set([colRef(s, j), c.key, c.title])].map((n) => head + n);   // key 或标题有一个对上就算
+  return st.human.some((at) => tails.some((t) => at === sid + t || (single && at === MARK_SINGLE_SHEET + t)));
 }
 function denyLocked(message, el) { hidePick(); hideTip(); post({ type: "mengos.select_denied", why_not: "locked", message, anchor: anchorOf(el) }); }
 function cellEl(p) { return document.querySelector(`#grid td[data-r="${p.r}"][data-c="${p.j}"]`); }
@@ -734,9 +739,11 @@ function startEdit(r, j, confirmFormula) {
   if (s.row_kind === "derived" || s.derive) return deny("derived", td);
   if (s.layout && !s.src) return deny("no_row_source", td);
   if (kinds[j] === "numbering") return deny("numbering", td);
-  if (kinds[j] === "formula" && !confirmFormula) { st.ask = { r, j }; return showTip(B6, td, '<button data-ask="y">改</button><button data-ask="n">不改</button>'); }
+  if (kinds[j] === "formula") return denyLocked(J2, td);
+  const isExpr = (s.exprs || []).some(([er, ej]) => er === r && ej === j);
+  if (isExpr && !confirmFormula) { st.ask = { r, j }; return showTip(B6, td, '<button data-ask="y">改</button><button data-ask="n">不改</button>'); }
   const raw = s.keys && s.keys[r] ? s.keys[r][j] : s.rows[r][j];
-  st.editing = { sheet: st.sheet, r, j, init: raw === null || raw === undefined ? "" : String(raw), formula: kinds[j] === "formula" };
+  st.editing = { sheet: st.sheet, r, j, init: raw === null || raw === undefined ? "" : String(raw), formula: isExpr };
   hideTip(); renderSheet();
 }
 function commitEdit() {
@@ -749,7 +756,7 @@ function commitEdit() {
   const value = text === "" ? null : num !== null ? num : text;
   st.pending = { sheet: e.sheet, r: e.r, j: e.j };
   renderSheet();
-  post({ type: "mengos.edit", sheet_id: sheetId(s, e.sheet), cells: [{ row: rowId(s, e.r), col: c.key, value }], ...(e.formula ? { confirm_formula: true } : {}), anchor: anchorOf(cellEl(e)) });
+  post({ type: "mengos.edit", sheet_id: sheetId(s, e.sheet), cells: [{ row: rowId(s, e.r), col: colRef(s, e.j), value }], ...(e.formula ? { confirm_formula: true } : {}), anchor: anchorOf(cellEl(e)) });
 }
 $("#grid").addEventListener("click", (e) => {
   const b = e.target.closest("[data-ask]"); if (!b) return;

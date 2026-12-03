@@ -477,6 +477,8 @@ def test_whole_mode_output_unchanged_since_1_0_1(case, tmp_path):
             for sh in v["sheets"]:
                 for k in NEW_VIEW_FIELDS_210:
                     sh.pop(k, None)
+                for c in sh.get("columns", []):
+                    c.pop("ref", None)          # 2.7.2：列上新增 ref（入参里的列名，只在和 key 不同时写出）
             assert sha(render.dumps(v)) == case["file_sha256"][f["path"]], f["path"]
         elif f["format"] == "xlsx":
             want = WX["cases"][case["id"]]
