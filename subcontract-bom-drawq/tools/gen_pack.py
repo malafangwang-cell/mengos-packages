@@ -75,7 +75,7 @@ def build_norms(extra: dict) -> list:
 
 
 # impl: S5-3, 承立法草案 S5-3（norms、checks 同源；subcontract-bom 0.6.x 一字不改）；D-2：专有条文接在共用条文之后
-def build_manifest(base: dict, model: dict, content_hash: str, own_norms: list) -> dict:
+def build_manifest(base: dict, model: dict, content_hash: str, own_norms: list, ref_only: list | None = None) -> dict:
     out = {}
     for k, v in base.items():
         out[k] = {"package": PACKAGE, "version": VERSION, "content_hash": content_hash}.get(k, v)
@@ -83,6 +83,8 @@ def build_manifest(base: dict, model: dict, content_hash: str, own_norms: list) 
             out[k] = list(v) + list(own_norms)
         if k == "checks":
             out["model"] = model
+    if ref_only:                                      # E-2（E2-7）：本包的只收引用声明，接在 model 之后
+        out["ref_only"] = list(ref_only)
     return out
 
 
@@ -93,7 +95,7 @@ if __name__ == "__main__":
     tables = json.loads((BASE / "design" / "tables.json").read_text(encoding="utf-8"))
     extra = json.loads((ROOT / "design" / "model.json").read_text(encoding="utf-8"))
     own = json.loads((ROOT / "design" / "reading_tables.json").read_text(encoding="utf-8"))
-    m = build_manifest(apply_shared_edits(base, own), build_model(tables, extra), old.get("content_hash", ""), build_norms(own))
+    m = build_manifest(apply_shared_edits(base, own), build_model(tables, extra), old.get("content_hash", ""), build_norms(own), own.get("ref_only"))
     mp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print("norms", len(m["norms"]), "checks", len(m["checks"][0]["expect"]), "params", len(m["model"]["params"]),
           "relations", len(m["model"]["relations"]), "branches", len(m["model"]["branches"]))

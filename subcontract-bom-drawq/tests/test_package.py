@@ -42,7 +42,7 @@ def test_shared_norms_and_checks_identical_to_base():
 
 def test_manifest_is_generated():
     """清单就是生成器的产物（改 tables.json、model.json 或 0.6.x 条文后没重跑生成器 ⟹ 红）。"""
-    want = gen_pack.build_manifest(gen_pack.apply_shared_edits(B, RT), gen_pack.build_model(T, X), M["content_hash"], gen_pack.build_norms(RT))
+    want = gen_pack.build_manifest(gen_pack.apply_shared_edits(B, RT), gen_pack.build_model(T, X), M["content_hash"], gen_pack.build_norms(RT), RT.get("ref_only"))
     assert json.dumps(want, ensure_ascii=False, indent=2) == json.dumps(M, ensure_ascii=False, indent=2)
 
 
@@ -168,3 +168,9 @@ def test_templates_take_receipt_rows_as_is():
     t = model.normalize({"title": "读数", "sheets": [{"id": r["id"], "name": r["table"], "columns": _cols(r), "rows": v2}]}, build=True)
     assert len(t.sheets[0].rows) == 2 and not t.warnings
     assert model.unfilled(t) == ["读数表/丙高/读数 未填"]
+
+
+def test_e2_ref_only_readings_rows():
+    """E-2（E2-7，12-03 立法者签）：只声明读数表 rows 只收引用（超级线没有人补表）；at 的表 id 段与模板、RD1 的表 id 一致。"""
+    assert M["ref_only"] == [{"tool": "table.build", "at": "/table/sheets/readings/rows"}]
+    assert _tpl("readings")["id"] == "readings" and "表 id 写 readings，" in M["norms"][NB]
