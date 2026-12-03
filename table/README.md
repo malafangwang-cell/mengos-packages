@@ -1,4 +1,6 @@
-# table 2.7.0 — 表格交付物包
+# table 2.7.1 — 表格交付物包
+
+> 2.7.1（mengosv2 设计 1.2 一期 TB-2；渲染器契约 0.3，架构线 17 号第七节第 7 条）：只改渲染器，工具、执行体、给模型看的文字、lock 都不变（renderer/ 不在 lock 内，TL-25）。渲染器声明契约 `0.3`，宿主回哪一版按哪一版画（0.1、0.2 的宿主照旧只读）。0.3 下：① 宿主在 `mengos.render` 里给 `locks`（每项是引擎 `direct_edit` 行 `by-id-rows` 的定位 `{sheet_id?, rows?, cells?}` 加一句 `message`），引用来的格底色淡一档、左缘一道细线，悬停与点击都只给那一句（点了发 `mengos.select_denied`，`why_not: "locked"`，`message` 原样），不能选、不能改；② 宿主给 `direct_edit: true` 时可直接改：双击一格（或选中一格后按 Enter）原地改，Enter 交、Esc 放弃，交出去发 `mengos.edit {sheet_id, cells:[{row, col, value}], confirm_formula?}`，能不能改以引擎为准；宿主回 `mengos.edit_result {ok, message?}`，没成在格旁显示宿主转来的那一句，成了宿主用新的一步重发 `mengos.render`。算出来的格先问一句（逐字批 B6 定稿句），点“改”才带 `confirm_formula` 交。编号、组头、小计、合并行、派生表的格照旧不能改（同选区的拒因）。新给人看的字：B6 两个按钮“改”“不改”（占位，送负责人逐字定）。
 
 > 2.7.0（mengosv2 EG-7 操作由包声明，规格 17 T-6，架构线格式件 17 §二，架构线 2026-12-03 20:42 定三包各带操作表、随 EG-7 同次上线）：在 table 2.6.9 上只给包清单加 `operations` 段（操作表）。三行：`local_edit`（`table.build`，`tooled`，`by-id-rows`，`requires` `table-pro`）、`direct_edit`（`table.build`，`by-id-rows`）、`refetch`（`table.build`）。`direct_edit`、`refetch` 两行供 EG-8（人直接改、重取，不调模型）；只有 `local_edit` 行挂 Pro 门槛（负责人 2026-12-03 20:32 定）。`requires_hint` 是 mengosv2 原 pro-gate 的提示句原样搬来，一字不改。`lock.py` 照安装器 `recomputeToolsLock` 把 `operations` 追加进 lock（登记资产之后，⟨"(operations)"\0 规范 JSON\0⟩），lock `0cf8a99ef9bac49b` → `7350a5b6257cfecf`；去掉这一段算回 0cf8a99ef9bac49b。执行体与给模型看的文字都没改，登记资产只换 lock 值；lock 变，须重新认证与人签。在册条目由装包流程按本清单生成，不手填。验收在 `tests/test_operations.py`。
 
