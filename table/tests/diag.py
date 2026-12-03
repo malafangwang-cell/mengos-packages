@@ -81,3 +81,28 @@ def card_265_edits():
             (MR.CARD_K3_BUILD + MR.CARD_S4_UNFILLED + "。", "产出台与 Excel 重算一致；个别取整或比较的边界值可能不一致时会告警，点名到格。"),
             (MR.CARD_K4_RECALC, "个别边界值不一致时告警（excel_float）"),
             (MR.CARD_K5_EXPR, "核对项里‘应等于’后面的算式可以原样写进来。")]
+
+
+def card_272_edits():
+    """2.7.2 卡上改字（TB-3 单格引用写法、TB-4 样式 editable 两句）：[(新, 旧)]，用来把卡还原成 2.7.1 的原句、比对更早的钉值。"""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+    import make_registration as MR
+    return [(new, old) for old, new in reversed(MR.CARD_272)]
+
+
+def strip_272(node):
+    """2.7.2 TB-4：去掉样式 schema 里的 editable 与能力声明 style_properties 里的 editable（还原成 2.7.1 的签名形状）。"""
+    if isinstance(node, dict):
+        out = {}
+        for k, v in node.items():
+            if k == "properties" and isinstance(v, dict) and "italic" in v and "editable" in v:
+                v = {kk: vv for kk, vv in v.items() if kk != "editable"}
+            if k == "style_properties" and isinstance(v, list):
+                v = [x for x in v if x != "editable"]
+            out[k] = strip_272(v)
+        return out
+    if isinstance(node, list):
+        return [strip_272(x) for x in node]
+    return node

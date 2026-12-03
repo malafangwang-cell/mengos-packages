@@ -20,6 +20,10 @@ NUMERIC = ("integer", "number", "money", "percent")
 FNS = ("sum", "avg", "min", "max", "count", "formula", "none")
 # 2.1.0 G1：样式值只有四种属性；颜色取命名色板（Excel 色值、产出台浅色与深色主题各一套）。名字不能读成数（不进 08 PD-1e 证件账）。
 STYLE_KEYS = ("fill", "color", "bold", "italic")
+# 2.7.2 TB-4：editable（可否更改；负责人 12-03 23:04 要正向：不写即可以改，写 false 不可更改）只在静态三层收——列的默认样式、行与格的 $style；
+#   表头、合计行、条件规则的样式里写了拒
+STYLE_KEYS_STATIC = STYLE_KEYS + ("editable",)
+EDITABLE_WHERE = "editable 只写在列的默认样式和行、格的 $style 里"
 PALETTE = {   # 名字: (Excel 与浅色主题, 深色主题底色, 深色主题字色)
     "红": ("#FF0000", "#8E1B1B", "#FF7B72"), "橙": ("#FFC000", "#8A5A00", "#FFB547"),
     "黄": ("#FFFF00", "#6B6400", "#F2E35A"), "绿": ("#00B050", "#1B6B3A", "#5FD38D"),
@@ -906,7 +910,7 @@ def _column(c, where, j) -> Column:
     if a is not None and a not in ("left", "center", "right"):
         raise BadInput("align 只能是 left、center、right", f"{where}.align")
     col.align = a
-    col.style = _style(c.get("style"), f"{where}.style")
+    col.style = _style(c.get("style"), f"{where}.style", static=True)
     df = c.get("date_format")
     if df is not None and df not in DATE_FORMATS:
         raise BadInput(f"date_format 只能是 {' / '.join(DATE_FORMATS)}", f"{where}.date_format")
@@ -1199,6 +1203,35 @@ def locate(t, addr):
     return sh, hit[0], j
 
 
+# 2.7.2 TB-3（架构线 12-03 23:03 同意 A 为主、B 为辅；不改语法、不多认写法）：格公式算不出时给更准的原因（进回执 warnings）。
+#   两句是模型看得到的字，占位；重跑过 9/10 后由架构线连同数据送负责人逐字定，定稿只改这两处。
+HINT_DOT_PATH = "{dot} 指单格要写成 {slash}。"
+HINT_ROW_NAME = "{name} 不是这张表的列；它是 {sheet} 里的一行，指那一格写 {sheet}/{name}/列名。"
+_DOT3 = re.compile(r"(?<![\w./])([^\W\d][\w]*)\.([^\s.()+\-*/,=<>\"“”]+)\.([^\s.()+\-*/,=<>\"“”]+)")
+
+
+def _dot_path_hint(t, src):
+    """式里第一处“甲.乙.丙”换成“甲/乙/丙”能对上一格时，给 HINT_DOT_PATH；否则 None。"""
+    for m in _DOT3.finditer(src or ""):
+        slash = "/".join(m.groups())
+        try:
+            locate(t, slash)
+        except LocateFail:
+            continue
+        return HINT_DOT_PATH.format(dot=m.group(0), slash=slash)
+    return None
+
+
+def _row_name_hint(t, name):
+    """名字不是本表的列、却恰是某一张表里唯一一行的名字（前三列逐字同，去空白、NFKC）时，给 HINT_ROW_NAME；否则 None。"""
+    sn = squash(name)
+    if not sn:
+        return None
+    hits = [x for x in (getattr(t, "book", None) or t.sheets)
+            if sum(1 for r in x.rows if r is not None and any(isinstance(v, str) and squash(v) == sn for v in r[:3])) == 1]
+    return HINT_ROW_NAME.format(name=name, sheet=hits[0].name or hits[0].id) if len(hits) == 1 else None
+
+
 def row_name(t, sh, ri):
     """这一行的名字：前三列里的文字（有汉字的优先），要能按 locate 的认法唯一找回这一行；都不行时用行 $id，再不行写“第 N 行”。"""
     r = sh.rows[ri] if ri < len(sh.rows) else None
@@ -1253,7 +1286,8 @@ def _exprs(t):
         def resolve(name, _sh=sh):
             c = _sh.find(name)
             if c is None:
-                raise F.FormulaError(f"式里的“{name}”不是这张表的列；引用别的格写 表名/行名/列名")
+                hint = _row_name_hint(t, name)   # 2.7.2 TB-3 B2：名字是某张表里的一行
+                raise F.FormulaError(hint or f"式里的“{name}”不是这张表的列；引用别的格写 表名/行名/列名")
             if c.formula is not None or c.numbering is not None:
                 raise F.FormulaError(f"“{c.title}”是{'公式列' if c.formula else '编号列'}；格公式只引用输入列")
             return c.key
@@ -1271,7 +1305,8 @@ def _exprs(t):
             fail[loc] = ("ref", err.kind, err.addr, err.detail.n if err.detail is not None else 0)
             continue
         except F.FormulaError as err:
-            fail[loc] = ("syntax", e.src, str(err), err.fns)   # 2.6.6：fns 不在可用函数里的函数（结构化）
+            msg = _dot_path_hint(t, e.src) or str(err)   # 2.7.2 TB-3 B1：点号三段、换成斜杠对得上一格
+            fail[loc] = ("syntax", e.src, msg, err.fns)   # 2.6.6：fns 不在可用函数里的函数（结构化）
             continue
         if k != "num":
             fail[loc] = ("syntax", e.src, f"结果要是数（{'条件' if k == 'bool' else '文字'}不行）")
@@ -2017,15 +2052,19 @@ def _level_of(sh, e):
 
 
 # ---------------------------------------------------------------- 样式（G1）
-def _style(v, where):
-    """样式值 {fill?, color?, bold?, italic?} → 规范写法（颜色用色板里的中文名）；缺席或空对象 → None。"""
+def _style(v, where, static=False):
+    """样式值 {fill?, color?, bold?, italic?, editable?} → 规范写法（颜色用色板里的中文名）；缺席或空对象 → None。
+    static=True：列的默认样式、行与格的 $style（收 editable）；否则表头、合计行、条件规则（不收 editable）。"""
     if v is None:
         return None
     if not isinstance(v, dict):
         raise BadInput("样式是对象：{fill 底色, color 字色, bold 加粗, italic 斜体}", where)
-    _allowed(v, STYLE_KEYS, where)
+    keys = STYLE_KEYS_STATIC if static else STYLE_KEYS
+    if not static and "editable" in v:
+        raise BadInput(EDITABLE_WHERE, f"{where}.editable")
+    _allowed(v, keys, where)
     out = {}
-    for k in STYLE_KEYS:
+    for k in keys:
         if k not in v:
             continue
         x = v[k]
@@ -2055,7 +2094,7 @@ def _display(v, sh, where):
         raise BadInput(f"{DISPLAY_KEY} 是对象：{{row: 整行的样式, cells: {{列名: 这一格的样式}}}}", where)
     _allowed(v, ("row", "cells"), where)
     out = {}
-    row = _style(v.get("row"), f"{where}.row")
+    row = _style(v.get("row"), f"{where}.row", static=True)
     if row:
         out["row"] = row
     cells = v.get("cells")
@@ -2069,7 +2108,7 @@ def _display(v, sh, where):
                 raise BadInput(f"cells 里的“{k}”不是这张表的列", f"{where}.cells")
             if c.key in cs:
                 raise BadInput(f"cells 里“{c.title}”写了两次", f"{where}.cells")
-            st = _style(st, f"{where}.cells.{k}")
+            st = _style(st, f"{where}.cells.{k}", static=True)
             if st:
                 cs[c.key] = st
         if cs:

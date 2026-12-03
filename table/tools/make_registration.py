@@ -26,10 +26,13 @@ NAME = {"type": "string", "pattern": "^[^/\\\\.:*?\"<>|\\s]{1,64}$", "descriptio
 STYLE = {"type": "object", "additionalProperties": False, "properties": {
     "fill": {"enum": list(COLOR_NAMES)}, "color": {"enum": list(COLOR_NAMES)},
     "bold": {"type": "boolean"}, "italic": {"type": "boolean"}}}
+# 2.7.2 TB-4（负责人 2026-12-03 22:59“不可更改只是一个样式气质”，23:04 要正向属性）：样式加 editable（布尔，不写即可以改），只在静态三层——列的默认样式、行与格的 $style——收；
+#   表头、合计行、条件规则的样式不收（用 STYLE）。
+STYLE_STATIC = {**STYLE, "properties": {**STYLE["properties"], "editable": {"type": "boolean"}}}
 # 行里的保留键：本行、本格的显示设置，跟着这一行走（17 TL-30 v0.2.98，"x-mengos-display": true 声明它不是数据字段）
 DISPLAY = {"type": "object", "x-mengos-display": True, "additionalProperties": False,
            "description": "这一行的显示设置：row 整行的样式，cells {列名: 这一格的样式}；排序、插行、删行以后仍属这一行",
-           "properties": {"row": STYLE, "cells": {"type": "object", "maxProperties": 200, "additionalProperties": STYLE}}}
+           "properties": {"row": STYLE_STATIC, "cells": {"type": "object", "maxProperties": 200, "additionalProperties": STYLE_STATIC}}}
 RULE = {"oneOf": [
     {"type": "object", "required": ["when", "style"], "additionalProperties": False, "properties": {
         "when": {"type": "string", "minLength": 1, "maxLength": 500},
@@ -80,7 +83,7 @@ COLUMN = {
             "formula": {"type": "string", "minLength": 1, "maxLength": 500},
             "width": {"type": "integer", "minimum": 4, "maximum": 100},
             "align": {"enum": ["left", "center", "right"]},
-            "style": STYLE,
+            "style": STYLE_STATIC,
             "date_format": {"enum": list(DATE_FORMATS)},
             "thousands": {"type": "boolean"},
             "numbering": {"enum": list(NUMBERINGS)},
@@ -351,6 +354,20 @@ for _old, _new in CARD_269:
     TABLE_DESC = TABLE_DESC.replace(_old, _new)
 assert TABLE_DESC_BUILD.count(CARD_269_FINAL) == 1 and TABLE_DESC.count(CARD_269_FINAL) == 1
 
+# 2.7.2 TB-4：样式加 editable。进模型的两处说明，负责人 2026-12-03 23:08 定稿（“editable 同意”；一期/10 己节 F4-1、F4-2，claude/project-thread-08buap @5d27530c），一字不改。
+CARD_272_RO_STYLE = "样式 style 写 {fill 底色, color 字色, bold, italic, editable 可否更改}，"
+CARD_272_RO_WHERE = "editable 只写在列的默认样式和行、格的 $style 里；不写就是可以改；写 false 的格在表上不能选中去改，也不能直接改，格上写 true 可解开。"
+CARD_272 = [("样式 style 写 {fill 底色, color 字色, bold, italic}，", CARD_272_RO_STYLE),
+            ("样式跟着行走，排序、插行、删行都不用改行号。", "样式跟着行走，排序、插行、删行都不用改行号。" + CARD_272_RO_WHERE)]
+# 2.7.2 TB-3 A（架构线 12-03 23:03）：单格引用的写法说清楚（同表也写表名；点号只用在跨表汇总的函数里）。占位，重跑过 9/10 后送负责人逐字定。
+CARD_272_REF = ("用 表名/行名/列名 指别的格，三段用斜杠隔开，表名也可写表 id；同一张表里的格也要写表名，如 出量表/立柱/数量、读数表/列数/value；"
+                "点号 表id.列 只用在跨表汇总的函数里，指单格不用点号；同一张表里由别的格算出的格也写格公式，不写 {\"$ref\": …}，$ref 只用来引回执；")
+CARD_272.append(("用 表名/行名/列名 指别的格，", CARD_272_REF))
+for _old, _new in CARD_272:
+    assert TABLE_DESC_BUILD.count(_old) == 1 and TABLE_DESC.count(_old) == 1, _old
+    TABLE_DESC_BUILD = TABLE_DESC_BUILD.replace(_old, _new)
+    TABLE_DESC = TABLE_DESC.replace(_old, _new)
+
 
 def table_def(build=False):
     """build=True：table.build 的贡献型定义；否则核对与导出用的 1.x 定义（逐键同 1.0.1）。"""
@@ -484,7 +501,7 @@ BUILD = {
                         "merge_agg": ["sum", "formula"], "derive_agg": ["sum"],
                         "formula_operators": ["+", "-", "*", "/", ">", ">=", "<", "<=", "=", "<>"],
                         "totals": ["sum", "avg", "min", "max", "count", "formula", "none"],
-                        "style_properties": ["fill", "color", "bold", "italic"],
+                        "style_properties": ["fill", "color", "bold", "italic", "editable"],
                         "palette": list(COLOR_NAMES[:12]),
                         "rule_kinds": ["when", "scale"], "max_rules": MAX_RULES, "row_style_kinds": list(ROW_KINDS),
                         "date_formats": list(DATE_FORMATS),

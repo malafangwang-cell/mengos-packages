@@ -26,7 +26,7 @@ from contribution_ref import (MergeError, base_slot_keys, canonical_json, contri
 ROOT = Path(__file__).resolve().parents[1]
 FIX = ROOT / "tests" / "fixtures"
 CFIX = FIX / "contribution"
-REG = json.loads((ROOT / "registration.json").read_text(encoding="utf-8"))
+REG = __import__("diag").strip_272(json.loads((ROOT / "registration.json").read_text(encoding="utf-8")))   # 2.7.2：去掉 readonly 再比早先的钉值
 UNITS = {u["tool_id"]: u for u in REG["units"]}
 BUILD = UNITS["table.build"]["signature"]["input_schema"]
 CHECK = UNITS["table.check"]["signature"]["input_schema"]
@@ -367,7 +367,7 @@ def _strip_210(node):
     def text(t):
         # 2.6.5：卡上改字先还原成 2.6.4 原句（K2 在 CHECK_EXPECT_ADD 里，随它整句去掉，不在这里还原）
         import diag
-        for new, old in diag.card_269_edits() + diag.card_267_edits():   # 2.6.9 引用句定稿、2.6.7 卡上可用函数合成一处，先还原成 2.6.6 原句
+        for new, old in diag.card_272_edits() + diag.card_269_edits() + diag.card_267_edits():   # 2.6.9 引用句定稿、2.6.7 卡上可用函数合成一处，先还原成 2.6.6 原句
             t = t.replace(new, old)
         for new, old in diag.card_265_edits():
             if new not in (mr.CARD_K2_EXPECT, mr.CARD_K5_EXPR):

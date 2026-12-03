@@ -164,7 +164,7 @@ def view_style(st) -> dict:
         if k in st:
             o[k] = hex_of(st[k], "light", k)
             o[k + "_dark"] = hex_of(st[k], "dark", k)
-    for k in ("bold", "italic"):
+    for k in ("bold", "italic", "editable"):   # 2.7.2 TB-4：editable false 交渲染器画成不可更改、不可选
         if k in st:
             o[k] = st[k]
     return o

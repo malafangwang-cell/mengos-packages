@@ -8,18 +8,18 @@
 /* 版式：顶栏（标题 | 下载；宿主画外框时隐去）→ 说明行 → 表页签 → 搜索与行数 → 表格（表头与合计行固定）。只读。 */
 :root {
   --bg: #FBFBFA; --panel: #F4F4F2; --ink: #1A1A19; --ink-2: #4A4A47; --mute: #7D7D79; --line: #E4E4E1; --line-2: #EDEDEA;
-  --hover: #F0F0ED; --on: #E3E3DF; --menu: #FFFFFF; --cell: #FFFFFF; --stripe: #FAFAF8; --accent: #2F5BD3; --hit: #FFF3BF; --lock: rgba(125, 125, 121, .07); --lock-edge: rgba(125, 125, 121, .45);
+  --hover: #F0F0ED; --on: #E3E3DF; --menu: #FFFFFF; --cell: #FFFFFF; --stripe: #FAFAF8; --accent: #2F5BD3; --hit: #FFF3BF; --ro: #F1F1EE; --ro-stripe: rgba(125, 125, 121, .07); --ro-text: #8A8A85;
   --shadow: 0 10px 30px rgba(20, 20, 18, .12);
   --sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #161615; --panel: #1C1C1B; --ink: #ECECE8; --ink-2: #C8C8C3; --mute: #95958F; --line: #2E2E2C; --line-2: #262624;
-  --hover: #242422; --on: #30302D; --menu: #232321; --cell: #191918; --stripe: #1D1D1C; --accent: #8AA8FF; --hit: #4A4220; --lock: rgba(236, 236, 232, .05); --lock-edge: rgba(236, 236, 232, .3);
+  --hover: #242422; --on: #30302D; --menu: #232321; --cell: #191918; --stripe: #1D1D1C; --accent: #8AA8FF; --hit: #4A4220; --ro: #222220; --ro-stripe: rgba(236, 236, 232, .04); --ro-text: #8C8C87;
   --shadow: 0 10px 30px rgba(0, 0, 0, .45); color-scheme: dark } }
 :root[data-theme="dark"] {
   --bg: #161615; --panel: #1C1C1B; --ink: #ECECE8; --ink-2: #C8C8C3; --mute: #95958F; --line: #2E2E2C; --line-2: #262624;
-  --hover: #242422; --on: #30302D; --menu: #232321; --cell: #191918; --stripe: #1D1D1C; --accent: #8AA8FF; --hit: #4A4220; --lock: rgba(236, 236, 232, .05); --lock-edge: rgba(236, 236, 232, .3);
+  --hover: #242422; --on: #30302D; --menu: #232321; --cell: #191918; --stripe: #1D1D1C; --accent: #8AA8FF; --hit: #4A4220; --ro: #222220; --ro-stripe: rgba(236, 236, 232, .04); --ro-text: #8C8C87;
   --shadow: 0 10px 30px rgba(0, 0, 0, .45); color-scheme: dark }
 
 * { box-sizing: border-box; }
@@ -113,9 +113,9 @@ td.xp { text-decoration: underline dotted var(--mute); text-underline-offset: 3p
 td.sel, th.sel { box-shadow: inset 0 0 0 1.5px var(--zhu); }
 td.pv { box-shadow: inset 0 0 0 1px var(--zhu); background-image: linear-gradient(var(--zhu-soft), var(--zhu-soft)); }
 td.busy, th.busy { animation: tb-breath 2.4s ease-in-out infinite; }
-/* 2.7.1（渲染器契约 0.3）：引用来的格（宿主给的 locks）底色淡一档、左缘一道细线；点了只给宿主转来的那句提示，不能选、不能改 */
-td.lk { background-image: linear-gradient(var(--lock), var(--lock)); cursor: default; }
-td.lk.lk0 { box-shadow: inset 2px 0 0 var(--lock-edge); }
+/* 2.7.2（TB-4，负责人 12-03 23:01 定样子）：样式里 editable 为 false 的格——浅灰底带极淡细斜纹、字略浅、鼠标 not-allowed，不画锁；
+   点了只给一句通用提示，不能选、不能改。普通格白底不变。 */
+td.lk { background-color: var(--ro); background-image: repeating-linear-gradient(135deg, var(--ro-stripe) 0 1px, transparent 1px 6px); color: var(--ro-text); cursor: not-allowed; }
 td.ed { padding: 0 !important; }
 td.ed input { width: 100%; min-width: 64px; height: 100%; min-height: 30px; border: 0; outline: 2px solid var(--accent); outline-offset: -2px; background: var(--cell); padding: 6px 9px; font: inherit; text-align: inherit; }
 #tip { position: absolute; z-index: 7; max-width: 340px; padding: 7px 11px; font-size: 12.5px; line-height: 1.55; border-radius: 8px; background: var(--menu); box-shadow: var(--shadow), inset 0 0 0 1px var(--line); }
@@ -196,7 +196,7 @@ html.embed-view, html.embed-view body { height: auto; }
    object 是 table.build 的产出记录（含 output.files 的 path 与 role），files 是文件字节。
    完整视图：表页签 + 搜索 + 可排序表格 + 合计行；嵌入视图：标题、规模与前几行。
    下载交给宿主：发 mengos.download {format}，由宿主走派生下载。 */
-// 声明 0.3；宿主回的 mengos.render 带哪一版就按哪一版画（0.1、0.2 的宿主不给 locks、不收 mengos.edit，表照常只读）
+// 声明 0.3；宿主回的 mengos.render 带哪一版就按哪一版画（0.1、0.2 的宿主不收 mengos.edit，表照常只读）。2.7.2：不可更改的格读表的样式 editable: false，宿主不再给 locks
 let C = "0.3";
 const OURS = "0.3";
 const PAGE = 500;
@@ -329,7 +329,7 @@ function renderSheet() {
     const tip = lk ? lk : f ? `格公式：${f}` : kinds[j] === "formula" ? `公式（整列）：${c.formula_display || c.formula}` : kinds[j] === "numbering" ? "编号由工具生成" : "";
     const ed = st.editing && st.editing.sheet === st.sheet && st.editing.r === i && st.editing.j === j;
     const pend = st.pending && st.pending.sheet === st.sheet && st.pending.r === i && st.pending.j === j;
-    return `<td class="${[cls(c, j), t === "" ? "e" : "", sm.cell.get(i + "," + j) || "", f ? "xp" : "", lk ? "lk" : "", lk && j === 0 ? "lk0" : "", ed ? "ed" : "", pend ? "busy" : "", selCls("cell", i, j)].filter(Boolean).join(" ")}" data-r="${i}" data-c="${j}"${tip ? ` title="${esc(tip)}"` : ""}>${ed ? `<input id="cellin" aria-label="改这一格" value="${esc(st.editing.init)}">` : t === "" ? "" : hl(t)}</td>`;
+    return `<td class="${[cls(c, j), t === "" ? "e" : "", sm.cell.get(i + "," + j) || "", f ? "xp" : "", lk ? "lk" : "", ed ? "ed" : "", pend ? "busy" : "", selCls("cell", i, j)].filter(Boolean).join(" ")}" data-r="${i}" data-c="${j}"${tip ? ` title="${esc(tip)}"` : ""}>${ed ? `<input id="cellin" aria-label="改这一格" value="${esc(st.editing.init)}">` : t === "" ? "" : hl(t)}</td>`;
   }).join("")}</tr>`;
   const body = s.layout ? layoutBody(s, sm, new Set(idx), dataRow, cls) : shown.map((i) => dataRow(i)).join("");
   const fns = s.totals_fn || [];
@@ -475,7 +475,7 @@ const DENY = {
   kind: "一次只改一种：都是格，或都是整行；列的定义、列的公式一次改一处",
   formula_multi: "公式列只能一列一列改：一次选一列的格，就是改这一列的公式",
 };
-st.sel = null; st.pins = new Set(); st.busyH = new Set(); st.drag = null; st.locks = []; st.editable = false; st.editing = null; st.pending = null;
+st.sel = null; st.pins = new Set(); st.busyH = new Set(); st.drag = null; st.editable = false; st.editing = null; st.pending = null;
 const sheetId = (s, si) => s.id || "#" + si;
 const rowId = (s, r) => (s.ids && s.ids[r]) || "#" + (s.src ? s.src[r] : r);
 function handlesOf(sel) {
@@ -651,7 +651,6 @@ function sendHeight() { const h = Math.ceil($("#embed").getBoundingClientRect().
 function render(m) {
   C = m.contract === "0.1" || m.contract === "0.2" || m.contract === "0.3" ? m.contract : C;
   const v03 = C === OURS;
-  st.locks = v03 && Array.isArray(m.locks) ? m.locks.filter((l) => l && typeof l === "object" && typeof l.message === "string") : [];
   st.editable = v03 && m.view === "full" && m.direct_edit === true;
   st.editing = null; st.pending = null; hideTip();
   if (m.theme === "light" || m.theme === "dark") document.documentElement.dataset.theme = m.theme;
@@ -678,24 +677,20 @@ addEventListener("message", (e) => {
   if (m.type === "mengos.open" || m.type === "mengos.close" || m.type === "mengos.busy" || m.type === "mengos.edit_result") onHost(m);
 });
 addEventListener("resize", () => { if (st.view && !$("#shell").hidden) stickLeft(st.view.sheets[st.sheet].freeze_cols || 0); });
-// ---------------------------------------------------------------- 引用来的格与直接改（2.7.1；渲染器契约 0.3；设计 1.2 一期 TB-2）
-// locks 每项是“哪一块（sheet_id）、哪几行（rows）、哪几格（cells）”加一句 message（宿主按引擎的定位写法给，句子由宿主填，渲染器原样显示）：
-//   只写 sheet_id ⟹ 那张表的数据行全是引用来的；没有 sheet_id ⟹ 只有一张表时指那一张。
+// ---------------------------------------------------------------- 不可更改的格与直接改（2.7.1 直接改；2.7.2 不可更改改读样式 editable，TB-4）
+// 不可更改：表的样式里 editable 为 false 的格（不写即可以改）（列的默认样式、行与格的 $style 叠好以后的结果，在视图的 cell_styles 里）。
+//   不能选、不能直接改，点了发 mengos.select_denied why_not:"locked"，带下面那句通用提示。只是样式，不是安全措施（局部修改由引擎另把一道）。
 // 直接改：宿主给了 direct_edit 才开。双击一格（或选中后按 Enter）改值，Enter 交、Esc 放弃；交出去发 mengos.edit，能不能改以引擎为准，
 //   宿主回 mengos.edit_result（成了宿主会用新的一步重发 mengos.render；没成在格旁显示宿主转来的那句）。
 //   算出来的格先问一句（逐字批 B6），点“改”才带 confirm_formula 交。编号、组头、小计、合并行、派生表的格照旧不能改。
 const B6 = "这一格是算出来的，改了就不再跟着算。要改吗？";
-function lockHit(l, si, r, j) {
-  const s = st.view.sheets[si];
-  if (l.sheet_id !== undefined ? l.sheet_id !== sheetId(s, si) : st.view.sheets.length !== 1) return false;
-  const rid = rowId(s, r);
-  if (Array.isArray(l.cells)) return j !== undefined && l.cells.some((c) => Array.isArray(c) && c[0] === rid && c[1] === s.columns[j].key);
-  if (Array.isArray(l.rows)) return l.rows.includes(rid);
-  return true;
+const RO_TEXT = "这一格设为不可更改，不能选，也不能直接改。";   // 负责人 2026-12-03 23:08 定稿（一期/10 己节 F4-3）
+function roCells(s) {
+  if (!s._ro) s._ro = new Set((s.cell_styles || []).filter(([, , k]) => (s.styles || [])[k] && s.styles[k].editable === false).map(([r, j]) => r + "," + j));
+  return s._ro;
 }
-function lockOf(si, r, j) { if (!st.locks.length || !st.view) return null; const l = st.locks.find((x) => lockHit(x, si, r, j)); return l ? l.message : null; }
-function rowLock(si, r) { if (!st.locks.length || !st.view) return null; const l = st.locks.find((x) => !Array.isArray(x.cells) && lockHit(x, si, r)); if (l) return l.message;
-  const s = st.view.sheets[si]; for (let j = 0; j < s.columns.length; j++) { const m = lockOf(si, r, j); if (m) return m; } return null; }
+function lockOf(si, r, j) { if (!st.view) return null; const s = st.view.sheets[si]; return s && roCells(s).has(r + "," + j) ? RO_TEXT : null; }
+function rowLock(si, r) { if (!st.view) return null; const s = st.view.sheets[si]; for (let j = 0; j < s.columns.length; j++) { const m = lockOf(si, r, j); if (m) return m; } return null; }
 function denyLocked(message, el) { hidePick(); hideTip(); post({ type: "mengos.select_denied", why_not: "locked", message, anchor: anchorOf(el) }); }
 function cellEl(p) { return document.querySelector(`#grid td[data-r="${p.r}"][data-c="${p.j}"]`); }
 function showTip(text, el, buttons) {

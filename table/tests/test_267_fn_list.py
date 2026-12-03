@@ -22,7 +22,7 @@ import make_registration as MR  # noqa: E402
 from test_265_contract import FORBIDDEN, allow_fn_list  # noqa: E402
 from test_266_unfilled import CASES, _cg, build  # noqa: E402
 
-REG = json.loads((ROOT / "registration.json").read_text(encoding="utf-8"))
+REG = __import__("diag").strip_272(json.loads((ROOT / "registration.json").read_text(encoding="utf-8")))   # 2.7.2：去掉 readonly 再比早先的钉值
 UNITS = {u["tool_id"]: u for u in REG["units"]}
 TABLE_ORDER = [*F.FUNCS, *F.AGG, *F.XFUNCS]          # 函数表的次序
 FULL = "、".join(TABLE_ORDER)
@@ -144,6 +144,6 @@ def test_neg_card_edits_only_function_list():
     pinned = {"table.build": "08a89e50162572e6", "table.check": "66319ce1ff41672f", "table.export": "66319ce1ff41672f"}
     for tid, h in pinned.items():
         d = _table_desc(tid)
-        for new, old in diag.card_269_edits() + diag.card_267_edits():   # 2.6.9 引用句定稿先还原
+        for new, old in diag.card_272_edits() + diag.card_269_edits() + diag.card_267_edits():   # 2.6.9 引用句定稿先还原
             d = d.replace(new, old)
         assert hashlib.sha256(d.encode()).hexdigest()[:16] == h, tid

@@ -11,7 +11,7 @@ import checker
 import table_tool
 
 ROOT = Path(__file__).resolve().parent.parent
-REG = json.loads((ROOT / "registration.json").read_text(encoding="utf-8"))
+REG = __import__("diag").strip_272(json.loads((ROOT / "registration.json").read_text(encoding="utf-8")))   # 2.7.2：去掉 readonly 再比早先的钉值
 UNITS = {u["tool_id"]: u for u in REG["units"]}
 COLS = [{"key": "name", "title": "名称"}, {"key": "qty", "title": "数量", "type": "number"}, {"key": "kind", "title": "类别"}]
 
@@ -120,7 +120,7 @@ def _undo_265(s):
     """把 2.6.5 卡上的改字还原成 2.6.4 的原句（K1–K5），去掉接进入参说明的 S2–S5（tests/diag.py）。"""
     import diag
     j = lambda t: json.dumps(t, ensure_ascii=False)[1:-1]
-    for new, old in diag.card_269_edits() + diag.card_267_edits() + diag.card_265_edits():   # 2.6.9 引用句定稿、2.6.7 卡上可用函数合成一处，先还原
+    for new, old in diag.card_272_edits() + diag.card_269_edits() + diag.card_267_edits() + diag.card_265_edits():   # 2.6.9 引用句定稿、2.6.7 卡上可用函数合成一处，先还原
         s = s.replace(j(new), j(old))
     return s
 

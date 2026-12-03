@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import make_registration as MR  # noqa: E402
 
-REG = json.loads((ROOT / "registration.json").read_text(encoding="utf-8"))
+REG = __import__("diag").strip_272(json.loads((ROOT / "registration.json").read_text(encoding="utf-8")))   # 2.7.2：去掉 readonly 再比早先的钉值
 UNITS = {u["tool_id"]: u for u in REG["units"]}
 TIDS = ("table.build", "table.check", "table.export")
 
@@ -47,7 +47,10 @@ def test_final_sentence_once_on_each_card_old_sentence_gone():
 
 def test_only_this_sentence_changed_since_268():
     for tid, h in PINNED_268.items():
-        d = _desc(tid).replace(FINAL, OLD)
+        d = _desc(tid)
+        for new, old in __import__("diag").card_272_edits():   # 2.7.2 卡上改字先还原
+            d = d.replace(new, old)
+        d = d.replace(FINAL, OLD)
         assert hashlib.sha256(d.encode()).hexdigest()[:16] == h, tid
 
 
