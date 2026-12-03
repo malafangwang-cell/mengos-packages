@@ -352,3 +352,10 @@ def test_ld_d1_human_template_takes_1_0_and_1_1_rows(rows):
     assert [r[0] for r in t.sheets[0].rows] == ["庚长", "戊深"] and t.sheets[0].rows[0][3] == Decimal(1200)
     if "who" in rows[0]:
         assert t.sheets[0].rows[0][4:6] == ["u1", "2026-12-03T10:00:00Z"]
+
+
+def test_e2_ref_only_declared_on_template_sheet_ids():
+    """E-2（E2-7，12-03 立法者签）：读数表、人补表两张表的 rows 只收引用；at 的表 id 段与 tables.json 模板、Q1、Q2 的表 id 一致。"""
+    assert M["ref_only"] == [{"tool": "table.build", "at": f"/table/sheets/{sid}/rows"} for sid in ("readings", "human")]
+    for code, sid in (("Q1", "readings"), ("Q2", "human")):
+        assert SHEETS[sid]["id"] == sid and f"表 id 写 {sid}，" in NORM[code]
