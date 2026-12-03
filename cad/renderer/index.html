@@ -233,13 +233,16 @@ tr.hole:hover td, tr.hole.sel td { background: var(--chip); }
 
 <script>
 // 渲染器契约 v0.1：脚本一就绪就发 mengos.ready；数据到了再画。三维库加载失败不影响其他面板。
-window.__mg = { msg: null, onRender: null };
+window.__mg = { msg: null, onRender: null, marks: null };
 addEventListener("message", (e) => {
   const m = e.data;
   if (!m || typeof m !== "object" || m.contract !== "0.1") return;
   if (m.type === "mengos.render") { if (m.chrome === "host") document.documentElement.dataset.chrome = "host"; window.__mg.msg = m; if (window.__mg.onRender) window.__mg.onRender(m); }
   if (m.type === "mengos.theme" && (m.theme === "light" || m.theme === "dark")) document.documentElement.dataset.theme = m.theme;
   // 局部修改：open、close、busy（r9.2 L11 私有扩展）；marks 自 2026-12-03 并入渲染器契约 v0.2（可选消息）
+  // 主脚本是 module，文档解析完才跑；宿主收到 mengos.ready 就在同一毫秒发 render 与 marks，这时 onHost 还没挂上。
+  //   marks 与 render 一样先存最后一条，主脚本就绪时补交（施工方 12-03 第二轮：原先只存 render，marks 丢了）
+  if (m.type === "mengos.marks") window.__mg.marks = m;
   if (["mengos.open", "mengos.close", "mengos.busy", "mengos.marks"].includes(m.type)) {
     if (window.__mg.onHost) window.__mg.onHost(m);
   }
@@ -4720,6 +4723,8 @@ window.__mg.onHost = (m) => {
   if (m.type === "mengos.marks") state.marks = { steps: Array.isArray(m.steps) ? m.steps : [], upto: Number.isInteger(m.upto) ? m.upto : undefined };
   if (state.part) onHost(m);
 };
+window.__mg.marksNow = () => state.marks;           // 只读，给走查看标注有没有收下
+if (window.__mg.marks) window.__mg.onHost(window.__mg.marks);   // 先于主脚本到的那条标注
 if (window.__mg.msg) onRender(window.__mg.msg);
 </script>
 </body>

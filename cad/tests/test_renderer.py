@@ -99,3 +99,13 @@ def test_marks_kept_until_the_part_loads_and_only_current_step_flashes():
     flash = own[own.index("function flashMarks()"):]
     flash = flash[:flash.index("\nfunction ")]
     assert "state.flashed === key" in flash and "reducedMotion()" in flash
+
+
+def test_marks_arriving_before_the_module_script_are_buffered():
+    # 施工方 12-03 第二轮：主脚本是 module，文档解析完才跑；宿主收到 ready 就同一毫秒发 render 与 marks。
+    # 早到的那段脚本须像 render 一样把 marks 存下，主脚本就绪时补交（运行走查见 tools/check_renderer_marks.cjs）
+    early = PAGE[PAGE.index("<script>"):PAGE.index("</script>")]
+    assert 'if (m.type === "mengos.marks") window.__mg.marks = m;' in early
+    own = _own_code()
+    assert "if (window.__mg.marks) window.__mg.onHost(window.__mg.marks);" in own
+    assert own.index("window.__mg.onHost = (m) =>") < own.index("if (window.__mg.marks) window.__mg.onHost(window.__mg.marks);")
