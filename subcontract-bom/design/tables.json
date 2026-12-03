@@ -585,8 +585,7 @@
      {
       "key": "value",
       "title": "读数",
-      "type": "number",
-      "required": true
+      "type": "number"
      }
     ]
    },

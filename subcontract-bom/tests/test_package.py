@@ -273,15 +273,15 @@ def test_r21_tier_check_one_piece_upright_not_evaluable():
 K3_READINGS_ROW_KEYS = ["$id", "name", "how", "state", "where", "value"]     # K-3 4.1
 K3_HUMAN_ROW_KEYS = ["$id", "name", "action", "reason", "value", "who", "when"]  # K-3 5.2；1.1.0 加 who、when（导出格式 1.1.0 增补，时间字段 12-03 用户定名 when）
 A_2_1 = {
-    "Q1": "[形态] （Q1）读数表：表 id 写 readings，表名“读数表”，列依次为 name（量名）、how（读法）、state（来历）、where（出处）、value（读数），列的 key 照这五个英文名写；value 列必填。行是取数回执里 readings.rows 那一整块",
+    "Q1": "[形态] （Q1）读数表：表 id 写 readings，表名“读数表”，列依次为 name（量名）、how（读法）、state（来历）、where（出处）、value（读数），列的 key 照这五个英文名写。行是取数回执里 readings.rows 那一整块",
     "Q2": "[形态] （Q2）人补表：表 id 写 human，表名“人补表”，列依次为 name（量名）、action（怎么补的）、reason（原因）、value（数）、who（谁补的）、when（补的时间），列的 key 照这六个英文名写；各列都不必填。行是取数回执里 human.rows 那一整块",                                                                    # 送审稿 A 部分，2.1 线建议句（码号 Qn = A(n-2)）
     "Q3": "[约束] （Q3）读数表、人补表的数只许整块引用取数工具的回执，不得逐格填写，不得改写。",
     "Q4": "[约束] （Q4）出表的数量只许用式子引用读数表的格。",
     "Q5": "[定义] （Q5）取数回执人补块（human）里的行，是人在读图器里补的或判的，不是从图上读出的；只有人填了数的行带数。",
     "Q6": "[定义] （Q6）读数表有待办：取数回执的未填项清单不为空。",
     "Q7": "[约束] （Q7）读数表有待办时，缺的量不得自行估算或从别处抄；问发起人，或留空并写进问题表。",
-    "Q8": "[定义] （Q8）读数表过期：导出的读数表所对的图纸与本任务的图纸不是同一份。过期的读数表不用，告知发起人重新导出。",
-    "Q9": "[约束] （Q9）量清单里的量，只用取数回执的读数表与人补表；不得再用别的工具单独取同一个量。",
+    "Q8": "[定义] （Q8）读数表过期：人在读图器里做的决定是在另一版解析库下做的，取数工具整次不出数。这时告知发起人去读图器卡上清掉过期的补注。",
+    "Q9": "[约束] （Q9）量清单由人在读图器卡上写；清单里的量只用取数回执的读数表与人补表，不得再用别的工具单独取同一个量。",
     "Q10": "[约束] （Q10）量清单里没有的量，才用取数、计数工具单独取。",
 }
 SHEETS = {s["id"]: s for s in json.loads((ROOT / "design" / "tables.json").read_text(encoding="utf-8"))["reading_sheets"]["sheets"]}
@@ -300,13 +300,14 @@ def test_ld_d1_template_columns_equal_receipt_block_keys():
     assert (r["block"], h["block"]) == ("readings.rows", "human.rows")
     assert ["$id"] + [c["key"] for c in r["columns"]] == K3_READINGS_ROW_KEYS
     assert ["$id"] + [c["key"] for c in h["columns"]] == K3_HUMAN_ROW_KEYS
-    assert [c["key"] for c in r["columns"] if c.get("required")] == ["value"]
+    # 只收引用的表列不写 required（17 第三节第 6 条、T-11；架构线 12-03 裁 Q1 去“value 列必填”，H7）
+    assert [c["key"] for c in r["columns"] if c.get("required")] == []
     assert [c["key"] for c in h["columns"] if c.get("required")] == []
 
 
 def test_ld_d1_template_norms_say_the_same_as_tables_json():
     """条文 Q1、Q2 与 tables.json 的模板是同一份内容：表名、列的次序、key、中文标题、必填。"""
-    for code, sid, req in (("Q1", "readings", "value 列必填"), ("Q2", "human", "各列都不必填")):
+    for code, sid, req in (("Q1", "readings", "列的 key 照这五个英文名写。"), ("Q2", "human", "各列都不必填")):
         sh, n = SHEETS[sid], NORM[code]
         assert n.startswith(f"[形态] （{code}）{sh['name']}：表 id 写 {sh['id']}，表名“{sh['name']}”，列依次为 ")
         assert "、".join(f"{c['key']}（{c['title']}）" for c in sh["columns"]) in n
@@ -327,7 +328,7 @@ def _template_sheet(sid, rows):
 @needs_table
 def test_ld_d1_template_takes_receipt_rows_as_is():
     """K-3 10.4 第 1–4、7 条的表格一侧（引擎整块代入之后表格收到的就是这些行）：
-    回执两块原样作模板两张表的行，成表、不多出列；未填项只有读数表 todo 那一格；出表的式子引读数表、人补表的格算得出。"""
+    回执两块原样作模板两张表的行，成表、不多出列；读数表 todo 那一格不进表格未填项（列不写 required，缺项只在读图器那头报，T-11、H7）；出表的式子引读数表、人补表的格算得出。"""
     import model
     out = {"id": "out", "name": "出表", "columns": [{"title": "名", "type": "text"}, {"title": "数", "type": "number"}],
            "rows": [{"名": "甲", "数": {"$expr": "读数表/q1/value * 2"}}, {"名": "乙", "数": {"$expr": "读数表/甲长/读数 + 人补表/庚长/数"}}]}
@@ -337,7 +338,7 @@ def test_ld_d1_template_takes_receipt_rows_as_is():
     assert [r[0] for r in by["读数表"]] == ["甲长", "丙高"] and by["读数表"][0][4] == Decimal(2400)
     assert [r[0] for r in by["人补表"]] == ["庚长", "戊深"] and by["人补表"][0][3] == Decimal(1200)
     assert [r[1] for r in by["出表"]] == [Decimal(4800), Decimal(3600)]
-    assert model.unfilled(t) == ["读数表/丙高/读数 未填"]
+    assert model.unfilled(t) == []
 
 
 V4_HUMAN_110 = [{**r, "who": "u1", "when": "2026-12-03T10:00:00Z"} for r in V4_HUMAN]           # 1.1.0：人补行带 who、when（值虚构）
