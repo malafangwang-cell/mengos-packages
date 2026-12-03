@@ -605,20 +605,68 @@ function sendHeight() { const h = Math.ceil($("#embed").getBoundingClientRect().
    改了的块（块哈希与上一步不同或新出现）先朱色描边闪，再留痕迹（交互标准 R1、R5）。别的情况照旧整篇重排。 */
 const secIds = (v) => v.sections.map((x) => x.id).concat((v.appendix || []).map((x) => "ap:" + x.id)).join("\n");
 const headOf = (v) => JSON.stringify([v.title, v.subtitle, v.meta]);
+/* 2.4.3 节内只换变了的那几块：节元素本身留着（content-visibility 记住的实高跟着它，屏外的节不会按估算高度重新占位、把画面顶跳），
+   没变的块也是原来的元素。新旧两份节 HTML 各拆成顶层元素，按 outerHTML 求最长公共子序列：对上的留原元素，其余换成新元素。 */
+const kidsOf = (html) => { const t = document.createElement("template"); t.innerHTML = html; const sec = t.content.firstElementChild; return sec ? sec : null; };
+function patchSection(el, oldHtml, newHtml) {
+  const nu = kidsOf(newHtml), od = oldHtml && kidsOf(oldHtml);
+  const live = [...el.children], to = new Map();   // 原元素 ⟹ 换上后的对应元素（对上的是它自己，换掉的按位置对到同一空当里的新元素）
+  if (!nu) return to;
+  const fresh = [...nu.children];
+  if (!od || od.children.length !== live.length) { live.forEach((x, i) => to.set(x, fresh[Math.min(i, fresh.length - 1)])); el.replaceChildren(...fresh); }
+  else {
+    const a = [...od.children].map((x) => x.outerHTML), b = fresh.map((x) => x.outerHTML);
+    const n = a.length, m = b.length, L = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    const pairs = [];        // 对上的 [i, j]
+    for (let i = 0, j = 0; i < n && j < m;) { if (a[i] === b[j]) { pairs.push([i, j]); i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++; }
+    const keep = new Map(pairs.map(([i, j]) => [j, live[i]]));
+    const out = fresh.map((x, j) => keep.get(j) || x);
+    let pi = -1, pj = -1;
+    for (const [ni, nj] of pairs.concat([[n, m]])) {
+      for (let i = pi + 1; i < ni; i++) { const g = pj + 1 + (i - pi - 1); to.set(live[i], out[g < nj ? g : Math.min(nj, m - 1)]); }
+      if (ni < n) to.set(live[ni], live[ni]);
+      [pi, pj] = [ni, nj];
+    }
+    el.replaceChildren(...out);
+  }
+  for (const k of ["id", "data-sec", "style"]) if (nu.getAttribute(k) !== el.getAttribute(k)) el.setAttribute(k, nu.getAttribute(k));
+  return to;
+}
+/* 换内容前记下视口里第一块（节的顶层元素）离视口顶的距离；换完把同一块（或换上来的对应块）拉回原处。
+   不靠浏览器自带的滚动锚定：那一块本身被换掉时它不补偿，上面的段变长就把画面顶下去（施工方 12-03 B 组）。 */
+function viewAnchor() {
+  const main = $("#main"); if (!main) return null;
+  const top = main.getBoundingClientRect().top;
+  for (const sec of document.querySelectorAll("#doc .sec")) {
+    const r = sec.getBoundingClientRect(); if (r.bottom <= top) continue;
+    for (const c of sec.children) { const rc = c.getBoundingClientRect(); if (rc.bottom > top) return { el: c, y: rc.top - top }; }
+    return { el: sec, y: r.top - top };
+  }
+  return null;
+}
+function restoreAnchor(an, moved) {
+  if (!an) return;
+  const main = $("#main"), el = an.el.isConnected ? an.el : moved.get(an.el);
+  if (!el || !el.isConnected) return;
+  const d = el.getBoundingClientRect().top - main.getBoundingClientRect().top - an.y;
+  if (Math.abs(d) >= 0.5) main.scrollTop += d;
+}
 function patchFull(old, v, oldBlocks, pending) {
   if (!old || !v || headOf(old) !== headOf(v) || secIds(old) !== secIds(v)) return false;
   const was = new Map(oldBlocks.map((b) => [b.id, b.hash]));
   const items = v.sections.map((s) => ({ anchor: s.anchor, src: s, ap: false })).concat((v.appendix || []).map((ap) => ({ anchor: ap.anchor, src: ap, ap: true })));
   const prev = new Map(old.sections.map((s) => [s.id, s]).concat((old.appendix || []).map((ap) => ["ap:" + ap.id, ap])));
   const queued = new Set(pending.map((x) => x.anchor));
+  const an = viewAnchor(), moved = new Map();
   for (const it of items) {
     const o = prev.get(it.ap ? "ap:" + it.src.id : it.src.id);
     if (o && JSON.stringify(o) === JSON.stringify(it.src)) continue;
     if (queued.has(o ? o.anchor : it.anchor)) continue;            // 还没排进正文的节，下面随队列换新
     const el = secEl(it.src.id); if (!el) continue;
-    el.insertAdjacentHTML("afterend", it.ap ? apOf(it.src) : secOf(it.src));
-    const nu = el.nextElementSibling; el.remove(); job.io?.observe(nu);
+    for (const [k, v] of patchSection(el, o ? (it.ap ? apOf(o) : secOf(o)) : null, it.ap ? apOf(it.src) : secOf(it.src))) moved.set(k, v);
   }
+  restoreAnchor(an, moved);
   job.queue = items.filter((x) => queued.has(x.anchor));
   if (job.queue.length) pump(job.token);
   if (JSON.stringify(old.toc) !== JSON.stringify(v.toc)) {          // 节标题改了：目录跟着换，不动正文

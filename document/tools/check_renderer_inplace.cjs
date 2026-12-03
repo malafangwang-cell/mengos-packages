@@ -15,6 +15,29 @@ function mk(p2) {
   return { object: { kind: "produce-record", tool: "doc.build", args: { doc: { title: "样例", sections: [{ id: "s1", heading: "背景", body: body1 }, { id: "s2", heading: "结尾", body: body2 }] } }, output: { blocks, files: [{ role: "document.view", path: "v.json" }] } }, view };
 }
 
+// 通用夹具：secs = [{ id, level, heading, paras: [文字…] }]
+function mkN(secs) {
+  const cp = (s) => Array.from(s).length;
+  const md = (t) => "<p>" + t + "</p>";
+  const blocks = [];
+  for (const s of secs) { let off = 0; s.paras.forEach((t, i) => { blocks.push({ id: `${s.id}.b${i + 1}`, kind: "paragraph", section: s.id, start: off, end: off + cp(t), hash: "h" + t }); off += cp(t) + 2; }); }
+  const view = { title: "样例", toc: secs.map((s) => ({ level: s.level, anchor: "a-" + s.id, id: s.id, display: s.heading })),
+    sections: secs.map((s) => ({ id: s.id, anchor: "a-" + s.id, level: s.level, display: s.heading, heading: s.heading, html: s.paras.map(md).join("") })) };
+  return { object: { kind: "produce-record", tool: "doc.build", args: { doc: { title: "样例", sections: secs.map((s) => ({ id: s.id, heading: s.heading, body: s.paras.join("\n\n") })) } }, output: { blocks, files: [{ role: "document.view", path: "v.json" }] } }, view };
+}
+// B 组（施工方 12-03 走查）：上一级节在屏幕外、标题带累计字数；下一级节里不相邻的 4 段改了，字数跟着变
+function mkB(edited) {
+  const para = (i) => `第 ${i + 1} 段。` + "这一段写现场条件与施工安排，".repeat(6 + (i % 3) * 4);
+  const child = Array.from({ length: 16 }, (_, i) => para(i));
+  if (edited) for (const i of [2, 6, 11, 14]) child[i] = child[i] + "补一句：按甲方要求调整。".repeat(5);
+  const count = child.join("").length;
+  return mkN([
+    { id: "p", level: 1, heading: `总述（共 ${count} 字）`, paras: Array.from({ length: 8 }, (_, i) => `总述第 ${i + 1} 段。` + "概述项目范围与目标，".repeat(12)) },
+    { id: "c", level: 2, heading: "现场条件", paras: child },
+    { id: "z", level: 1, heading: "附", paras: ["结尾。".repeat(300)] },
+  ]);
+}
+
 const { chromium } = require(process.env.PLAYWRIGHT || "playwright"); const fs = require("fs"), path = require("path");
 const html = fs.readFileSync(process.argv[2] || path.join(__dirname, "..", "renderer", "index.html"), "utf8");
 const res = []; const ok = (n, c, x) => res.push(`${c ? "过" : "败"} ${n}${c ? "" : " " + JSON.stringify(x)}`);
@@ -86,6 +109,21 @@ const res = []; const ok = (n, c, x) => res.push(`${c ? "过" : "败"} ${n}${c ?
   const fx3 = mk("x"); fx3.view.sections.pop(); fx3.view.toc.pop(); fx3.object.output.blocks.pop(); fx3.object.args.doc.sections.pop();
   await p.evaluate((fx) => window.send(fx), fx3); await p.waitForTimeout(300);
   ok("节变了照旧整篇重排、无痕迹", await f.evaluate(() => !document.querySelector('#doc .sec[data-sec="s2"]') && !document.querySelector("#doc .tr")));
+  // B 组：画面跳动用元素位置测（视口顶上那段＝改了的第 7 段、它下面没改的第 9 段相对视口的 top），不看滚动数值。
+  //   视口顶上那段原地不动；第 9 段只随第 7 段自己变长而下移（下移量 = 第 7 段增高量），上面屏外的变化一概不顶动画面
+  await p.evaluate((fx) => window.send(fx), mkB(false)); await p.waitForTimeout(300);
+  const tops = () => f.evaluate(() => { const m = document.querySelector("#main").getBoundingClientRect().top; const q = (n) => document.querySelector(`#doc .sec[data-sec="c"] > :nth-child(${n + 1})`);
+    return { keep: Math.round(q(9).getBoundingClientRect().top - m), chg: Math.round(q(7).getBoundingClientRect().top - m), h7: Math.round(q(7).getBoundingClientRect().height), scroll: document.querySelector("#main").scrollTop,
+      pIn: (() => { const r = document.querySelector('#doc .sec[data-sec="p"]').getBoundingClientRect(); return r.bottom > m; })() }; });
+  await f.evaluate(() => { const t = document.querySelector('#doc .sec[data-sec="c"] > :nth-child(8)'); const m = document.querySelector("#main"); m.scrollTop += t.getBoundingClientRect().top - m.getBoundingClientRect().top - 40; });
+  await p.waitForTimeout(800);
+  const t0 = await tops();
+  await p.evaluate((fx) => window.send(fx), mkB(true)); await p.waitForTimeout(800);
+  const t1 = await tops();
+  const bTr = await f.evaluate(() => [...document.querySelectorAll("#doc .tr")].length);
+  ok("B 组：上一级节在屏外", !t0.pIn, t0);
+  ok("B 组：上一级节标题字数变了、下一级 4 段改了，视口里的段不跳（元素位置差 ≤ 1px）", Math.abs(t1.chg - t0.chg) <= 1 && Math.abs((t1.keep - t0.keep) - (t1.h7 - t0.h7)) <= 1, { t0, t1 });
+  ok("B 组：4 段都留痕", bTr === 4, bTr);
   ok("无页面报错", errs.length === 0, errs);
   console.log(res.join("\n")); await b.close(); process.exit(res.some((x) => x.startsWith("败")) ? 1 : 0);
 })();
