@@ -40,6 +40,13 @@ const results = []; const ok = (n, c) => results.push(`${c ? "过" : "败"} ${n}
   ok("解开的格照常可选", !!(await last("mengos.select")));
   await clear(); await td(0, 2).click();
   ok("没写的列照常可选", !!(await last("mengos.select")));
+  // 人填（mengos.marks，单张表写法表 id 记作 _sa；栏键是列的 key，这张表中文标题由工具编成 c1…c3）：只画 upto 那一步的 human
+  await p.evaluate(() => { const f = document.getElementById("f").contentWindow;
+    f.postMessage({ type: "mengos.marks", upto: 2, steps: [{ step: 1, human: [{ at: "_sa/r1/c3", kind: "human", value: 9 }] }, { step: 2, human: [{ at: "_sa/r2/c3", kind: "human", value: 3, who: "u", when: "2026-12-03" }] }] }, "*"); });
+  await p.waitForTimeout(200);
+  ok("人填的格带 hm 与“人填”", (await td(1, 2).getAttribute("class")).split(" ").includes("hm") && (await td(1, 2).locator(".hmt").textContent()) === "人填");
+  ok("只画 upto 那一步", !(await td(0, 2).getAttribute("class")).split(" ").includes("hm"));
+  ok("人填的格左边一道线", (await td(1, 2).evaluate((e) => getComputedStyle(e).boxShadow)).includes("inset"));
   ok("无页面错误", errs.length === 0);
   await b.close();
   console.log(results.join("\n")); console.log(errs.join("\n"));

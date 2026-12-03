@@ -5,7 +5,8 @@
 >   算不出时回执 warnings 给准原因：点号三段换成斜杠能对上一格 ⟹ `HINT_DOT_PATH`；名字不是本表的列、却是某张表里唯一一行 ⟹ `HINT_ROW_NAME`。其余照旧。
 > - **TB-4 样式加 `editable`（可否更改）**（负责人 22:59“不可更改只是一个样式气质”，23:04 要正向属性）：布尔，不写即可以改；只在列的默认样式、行与格的 `$style` 三层收（叠法照旧，格上写 true 可解开列上的 false），表头、合计行、条件规则里写了拒。视图照样带出；Excel 不保护、说明区不写。
 >   渲染器（以 2.7.1 为底）不可更改的格画成浅灰底、极淡细斜纹、字略浅、鼠标 not-allowed（负责人 23:01 定样子，不画锁），不能选、不能直接改，点了发 `mengos.select_denied` why_not `locked` 带通用提示句（定稿）；宿主给的 `locks` 撤掉。表格工具不另拒（架构线 23:01 定：拦在渲染器与引擎两处现成入口）。
-> - registration 改了，lock 变，须重新认证与人签。验收 `tests/test_272.py`（含一例与读图器无关的报价表“合同单价”列）；浏览器走查 `tools/check_renderer_editable.cjs`（夹具 `tools/make_editable_fixture.py`），11 项全过。
+> - **人填**（架构线 12-03 23:15 定走 `mengos.marks`，不进样式、不进契约 0.3）：渲染器认宿主转来的 `mengos.marks`（外壳与长文相同 `{steps:[{step, …}], upto}`，表格每步 `{changed, followed, human:[{at:"表id/行id/栏键", kind:"human", …}]}`，单张表写法表 id 为 `_sa`），只画 upto 那一步的 human：格左边一道细蓝线，右上角小字“人填”（C2 定稿字）。changed、followed 一期不画。
+> - registration 改了，lock 变，须重新认证与人签。验收 `tests/test_272.py`（含一例与读图器无关的报价表“合同单价”列）；浏览器走查 `tools/check_renderer_editable.cjs`（夹具 `tools/make_editable_fixture.py`），14 项全过（含人填三项）。
 
 > 2.7.1（mengosv2 设计 1.2 一期 TB-2；渲染器契约 0.3，架构线 17 号第七节第 7 条）：只改渲染器，工具、执行体、给模型看的文字、lock 都不变（renderer/ 不在 lock 内，TL-25）。渲染器声明契约 `0.3`，宿主回哪一版按哪一版画（0.1、0.2 的宿主照旧只读）。0.3 下：① 宿主在 `mengos.render` 里给 `locks`（每项是引擎 `direct_edit` 行 `by-id-rows` 的定位 `{sheet_id?, rows?, cells?}` 加一句 `message`），引用来的格底色淡一档、左缘一道细线，悬停与点击都只给那一句（点了发 `mengos.select_denied`，`why_not: "locked"`，`message` 原样），不能选、不能改；② 宿主给 `direct_edit: true` 时可直接改：双击一格（或选中一格后按 Enter）原地改，Enter 交、Esc 放弃，交出去发 `mengos.edit {sheet_id, cells:[{row, col, value}], confirm_formula?}`，能不能改以引擎为准；宿主回 `mengos.edit_result {ok, message?}`，没成在格旁显示宿主转来的那一句，成了宿主用新的一步重发 `mengos.render`。算出来的格先问一句（逐字批 B6 定稿句），点“改”才带 `confirm_formula` 交。编号、组头、小计、合并行、派生表的格照旧不能改（同选区的拒因）。新给人看的字：B6 两个按钮“改”“不改”（占位，送负责人逐字定）。
 

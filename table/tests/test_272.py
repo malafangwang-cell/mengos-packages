@@ -159,3 +159,11 @@ def test_renderer_reads_style_not_host_locks():
     assert "m.locks" not in html and "lockHit" not in html
     assert 'const RO_TEXT = "这一格设为不可更改，不能选，也不能直接改。"' in html
     assert "cursor: not-allowed" in html
+
+
+def test_renderer_draws_human_from_marks():
+    """人填走 mengos.marks（架构线 12-03 23:15 定，不进样式、不进契约 0.3）：只画 upto 那一步的 human，字是 C2 定稿“人填”。"""
+    html = (ROOT / "renderer" / "index.html").read_text(encoding="utf-8")
+    assert 'if (m.type === "mengos.marks") onMarks(m);' in html
+    assert 'const HUMAN_TEXT = "人填";' in html
+    assert 'x.step === m.upto' in html and 'h.kind === "human"' in html

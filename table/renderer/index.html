@@ -8,18 +8,18 @@
 /* 版式：顶栏（标题 | 下载；宿主画外框时隐去）→ 说明行 → 表页签 → 搜索与行数 → 表格（表头与合计行固定）。只读。 */
 :root {
   --bg: #FBFBFA; --panel: #F4F4F2; --ink: #1A1A19; --ink-2: #4A4A47; --mute: #7D7D79; --line: #E4E4E1; --line-2: #EDEDEA;
-  --hover: #F0F0ED; --on: #E3E3DF; --menu: #FFFFFF; --cell: #FFFFFF; --stripe: #FAFAF8; --accent: #2F5BD3; --hit: #FFF3BF; --ro: #F1F1EE; --ro-stripe: rgba(125, 125, 121, .07); --ro-text: #8A8A85;
+  --hover: #F0F0ED; --on: #E3E3DF; --menu: #FFFFFF; --cell: #FFFFFF; --stripe: #FAFAF8; --accent: #2F5BD3; --hit: #FFF3BF; --ro: #F1F1EE; --ro-stripe: rgba(125, 125, 121, .07); --ro-text: #8A8A85; --human: #3B6FE0;
   --shadow: 0 10px 30px rgba(20, 20, 18, .12);
   --sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #161615; --panel: #1C1C1B; --ink: #ECECE8; --ink-2: #C8C8C3; --mute: #95958F; --line: #2E2E2C; --line-2: #262624;
-  --hover: #242422; --on: #30302D; --menu: #232321; --cell: #191918; --stripe: #1D1D1C; --accent: #8AA8FF; --hit: #4A4220; --ro: #222220; --ro-stripe: rgba(236, 236, 232, .04); --ro-text: #8C8C87;
+  --hover: #242422; --on: #30302D; --menu: #232321; --cell: #191918; --stripe: #1D1D1C; --accent: #8AA8FF; --hit: #4A4220; --ro: #222220; --ro-stripe: rgba(236, 236, 232, .04); --ro-text: #8C8C87; --human: #7EA2FF;
   --shadow: 0 10px 30px rgba(0, 0, 0, .45); color-scheme: dark } }
 :root[data-theme="dark"] {
   --bg: #161615; --panel: #1C1C1B; --ink: #ECECE8; --ink-2: #C8C8C3; --mute: #95958F; --line: #2E2E2C; --line-2: #262624;
-  --hover: #242422; --on: #30302D; --menu: #232321; --cell: #191918; --stripe: #1D1D1C; --accent: #8AA8FF; --hit: #4A4220; --ro: #222220; --ro-stripe: rgba(236, 236, 232, .04); --ro-text: #8C8C87;
+  --hover: #242422; --on: #30302D; --menu: #232321; --cell: #191918; --stripe: #1D1D1C; --accent: #8AA8FF; --hit: #4A4220; --ro: #222220; --ro-stripe: rgba(236, 236, 232, .04); --ro-text: #8C8C87; --human: #7EA2FF;
   --shadow: 0 10px 30px rgba(0, 0, 0, .45); color-scheme: dark }
 
 * { box-sizing: border-box; }
@@ -115,6 +115,9 @@ td.pv { box-shadow: inset 0 0 0 1px var(--zhu); background-image: linear-gradien
 td.busy, th.busy { animation: tb-breath 2.4s ease-in-out infinite; }
 /* 2.7.2（TB-4，负责人 12-03 23:01 定样子）：样式里 editable 为 false 的格——浅灰底带极淡细斜纹、字略浅、鼠标 not-allowed，不画锁；
    点了只给一句通用提示，不能选、不能改。普通格白底不变。 */
+/* 2.7.2：人填的格（宿主转来的 mengos.marks 里 upto 那一步的 human）左边一道细蓝线，格里右上角小字“人填”（负责人 23:01；字为 C2 定稿） */
+td.hm { box-shadow: inset 2px 0 0 var(--human); }
+td .hmt { float: right; margin-left: 6px; font-size: 10px; line-height: 16px; color: var(--human); font-weight: 400; font-style: normal; }
 td.lk { background-color: var(--ro); background-image: repeating-linear-gradient(135deg, var(--ro-stripe) 0 1px, transparent 1px 6px); color: var(--ro-text); cursor: not-allowed; }
 td.ed { padding: 0 !important; }
 td.ed input { width: 100%; min-width: 64px; height: 100%; min-height: 30px; border: 0; outline: 2px solid var(--accent); outline-offset: -2px; background: var(--cell); padding: 6px 9px; font: inherit; text-align: inherit; }
@@ -232,7 +235,7 @@ function styleMaps(s, si) {
   const head = s.header_style === undefined ? "" : `us${si}-${s.header_style}`;
   return { cell, tot, head };
 }
-const st = { view: null, sheet: 0, sort: null, q: "", shown: PAGE, formats: [], fold: new Set(), open: new Set() };
+const st = { view: null, sheet: 0, sort: null, q: "", shown: PAGE, formats: [], fold: new Set(), open: new Set(), human: [] };
 
 function viewOf(m) {
   const out = (m.object && m.object.output) || {};
@@ -325,11 +328,11 @@ function renderSheet() {
   const lkOf = (i, j) => lockOf(st.sheet, i, j);
   const dataRow = (i, extra, idxHtml) => `<tr${extra || ""}><td class="${["idx", selCls("row", i)].filter(Boolean).join(" ")}" data-row="${i}">${idxHtml || i + 1}</td>${s.columns.map((c, j) => {
     const t = s.rows[i][j], f = xp.get(i + "," + j);
-    const lk = lkOf(i, j);
+    const lk = lkOf(i, j), hm = isHuman(st.sheet, i, j);
     const tip = lk ? lk : f ? `格公式：${f}` : kinds[j] === "formula" ? `公式（整列）：${c.formula_display || c.formula}` : kinds[j] === "numbering" ? "编号由工具生成" : "";
     const ed = st.editing && st.editing.sheet === st.sheet && st.editing.r === i && st.editing.j === j;
     const pend = st.pending && st.pending.sheet === st.sheet && st.pending.r === i && st.pending.j === j;
-    return `<td class="${[cls(c, j), t === "" ? "e" : "", sm.cell.get(i + "," + j) || "", f ? "xp" : "", lk ? "lk" : "", ed ? "ed" : "", pend ? "busy" : "", selCls("cell", i, j)].filter(Boolean).join(" ")}" data-r="${i}" data-c="${j}"${tip ? ` title="${esc(tip)}"` : ""}>${ed ? `<input id="cellin" aria-label="改这一格" value="${esc(st.editing.init)}">` : t === "" ? "" : hl(t)}</td>`;
+    return `<td class="${[cls(c, j), t === "" ? "e" : "", sm.cell.get(i + "," + j) || "", f ? "xp" : "", lk ? "lk" : "", hm ? "hm" : "", ed ? "ed" : "", pend ? "busy" : "", selCls("cell", i, j)].filter(Boolean).join(" ")}" data-r="${i}" data-c="${j}"${tip ? ` title="${esc(tip)}"` : ""}>${ed ? `<input id="cellin" aria-label="改这一格" value="${esc(st.editing.init)}">` : (hm ? `<span class="hmt">${HUMAN_TEXT}</span>` : "") + (t === "" ? "" : hl(t))}</td>`;
   }).join("")}</tr>`;
   const body = s.layout ? layoutBody(s, sm, new Set(idx), dataRow, cls) : shown.map((i) => dataRow(i)).join("");
   const fns = s.totals_fn || [];
@@ -652,7 +655,7 @@ function render(m) {
   C = m.contract === "0.1" || m.contract === "0.2" || m.contract === "0.3" ? m.contract : C;
   const v03 = C === OURS;
   st.editable = v03 && m.view === "full" && m.direct_edit === true;
-  st.editing = null; st.pending = null; hideTip();
+  st.editing = null; st.pending = null; st.human = []; hideTip();   // 新一步的人填由宿主随后发 mengos.marks
   if (m.theme === "light" || m.theme === "dark") document.documentElement.dataset.theme = m.theme;
   if (m.chrome === "host") document.documentElement.dataset.chrome = "host";
   st.formats = Array.isArray(m.formats) ? m.formats : [];
@@ -674,6 +677,7 @@ addEventListener("message", (e) => {
   const m = e.data || {};
   if (m.type === "mengos.render") { try { render(m); } catch (err) { post({ type: "mengos.error", message: "table 渲染器：" + (err && err.message || err) }); } }
   if (m.type === "mengos.theme" && (m.theme === "light" || m.theme === "dark")) document.documentElement.dataset.theme = m.theme;
+  if (m.type === "mengos.marks") onMarks(m);
   if (m.type === "mengos.open" || m.type === "mengos.close" || m.type === "mengos.busy" || m.type === "mengos.edit_result") onHost(m);
 });
 addEventListener("resize", () => { if (st.view && !$("#shell").hidden) stickLeft(st.view.sheets[st.sheet].freeze_cols || 0); });
@@ -691,6 +695,21 @@ function roCells(s) {
 }
 function lockOf(si, r, j) { if (!st.view) return null; const s = st.view.sheets[si]; return s && roCells(s).has(r + "," + j) ? RO_TEXT : null; }
 function rowLock(si, r) { if (!st.view) return null; const s = st.view.sheets[si]; for (let j = 0; j < s.columns.length; j++) { const m = lockOf(si, r, j); if (m) return m; } return null; }
+// mengos.marks（渲染器契约可选消息，与长文同一外壳）：{steps:[{step, …}], upto}。表格每步 {changed, followed, human:[{at:"表id/行id/栏键", kind:"human", value, who, when}]}。
+//   本渲染器只画 upto 那一步的 human（引擎已把前几步还在的人填带进这一步，值被改掉的已去掉）；changed、followed 一期不画。单张表写法表 id 记作 _sa。
+const HUMAN_TEXT = "人填";   // C2 定稿字（一期/10）
+function onMarks(m) {
+  const steps = Array.isArray(m.steps) ? m.steps : [];
+  const one = steps.find((x) => x && x.step === m.upto);
+  st.human = one && Array.isArray(one.human) ? one.human.filter((h) => h && h.kind === "human" && typeof h.at === "string").map((h) => h.at) : [];
+  if (st.view && !$("#shell").hidden) renderSheet();
+}
+function isHuman(si, r, j) {
+  if (!st.human.length || !st.view) return false;
+  const s = st.view.sheets[si], sid = sheetId(s, si), single = st.view.sheets.length === 1;
+  const tail = "/" + rowId(s, r) + "/" + s.columns[j].key;
+  return st.human.some((at) => at === sid + tail || (single && at === "_sa" + tail));
+}
 function denyLocked(message, el) { hidePick(); hideTip(); post({ type: "mengos.select_denied", why_not: "locked", message, anchor: anchorOf(el) }); }
 function cellEl(p) { return document.querySelector(`#grid td[data-r="${p.r}"][data-c="${p.j}"]`); }
 function showTip(text, el, buttons) {
