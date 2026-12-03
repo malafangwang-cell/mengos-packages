@@ -600,7 +600,7 @@ function onHost(m) {
 let lastH = 0;
 function sendHeight() { const h = Math.ceil($("#embed").getBoundingClientRect().height); if (h && h !== lastH) { lastH = h; post({ type: "mengos.resize", height: h }); } }
 
-/* 2.4.3 原地更新（渲染器契约 mengos.ready 的 rerender: "in_place"，草案待签）：宿主在同一件产出换步时向本实例再发 mengos.render。
+/* 2.4.3 原地更新（渲染器契约 mengos.ready 的 rerender: "in_place"）：宿主在同一件产出换步时向本实例再发 mengos.render。
    上一次是完整视图、这一次也是，标题与各节（含附录）的 id 与次序都没变 ⟹ 只换内容变了的节，不清空正文、不动滚动位置；
    改了的块（块哈希与上一步不同或新出现）先朱色描边闪，再留痕迹（交互标准 R1、R5）。别的情况照旧整篇重排。 */
 const secIds = (v) => v.sections.map((x) => x.id).concat((v.appendix || []).map((x) => "ap:" + x.id)).join("\n");

@@ -9,7 +9,7 @@
     "doc.check": "核对长文档交付要求",
     "doc.export": "导出长文档文件"
   },
-  "content_hash": "67a820cfd5b6f41d31628c10fd19bc02ab146ab40177f2939e64356a76104210",
+  "content_hash": "d39a604dd4521ed1310a772c23d6ac960a40c6156a146c3234ddef0c867bc3f3",
   "types": [
     {
       "name": "document",
