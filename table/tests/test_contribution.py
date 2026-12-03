@@ -367,7 +367,7 @@ def _strip_210(node):
     def text(t):
         # 2.6.5：卡上改字先还原成 2.6.4 原句（K2 在 CHECK_EXPECT_ADD 里，随它整句去掉，不在这里还原）
         import diag
-        for new, old in diag.card_267_edits():   # 2.6.7：卡上可用函数合成一处，先还原成 2.6.6 原句
+        for new, old in diag.card_269_edits() + diag.card_267_edits():   # 2.6.9 引用句定稿、2.6.7 卡上可用函数合成一处，先还原成 2.6.6 原句
             t = t.replace(new, old)
         for new, old in diag.card_265_edits():
             if new not in (mr.CARD_K2_EXPECT, mr.CARD_K5_EXPR):

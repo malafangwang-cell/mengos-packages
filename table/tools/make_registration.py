@@ -335,6 +335,21 @@ for _old, _new in CARD_267:
     TABLE_DESC = TABLE_DESC.replace(_old, _new)
 ADD_263[0] = ADD_263[0].replace(CARD_267[3][0], CARD_267[3][1])
 assert TABLE_DESC_BUILD.count(CARD_FN) == 1 and TABLE_DESC.count(CARD_FN) == 1
+# ═══ 2.6.9 表格卡引用说明句定稿（K-0 第五轮复跑新乙首写 10/10；用户 2026-12-03 定稿，逐字，标点也算；
+#   mengosv2 claude/pm-handoff pm-handoff/pm/cards/表格卡末句定稿-交表格工具线.md；改句只改这里）═══
+#   原 2.3.3 P5 B1 句（REF_ADD[0]）整句换成定稿句：整张表的行取自回执里一整块行时 rows 整个写一条整块引用（引擎 LD-E1 整块代入），
+#   零散单格才逐格写；几张表一起写在 sheets 里一次交出。build、check、export 三份一起改（各一处）。$count 说明与字段描述里的单值 $ref 不动。
+CARD_269_FINAL = ("整张表的行取自某张回执里的一整块行（例如取数回执的 readings.rows）时，rows 整个写成一条 {\"$ref\": \"回执id#/readings/rows\"}，"
+                  "由系统按回执整块搬入，不逐行抄写，也不逐格写引用：回执id 照输入材料里那张回执的 id 原样写；"
+                  "路径从回执顶层起照键名逐层写，每层前面写一个 /，所以路径以 / 开头；数组写序号（从 0 起）。"
+                  "只有零散的单格取自回执时，才在那一格写 {\"$ref\": \"回执id#路径\"} 代替它。"
+                  "要一起交的几张表（例如读数表与出量表），都写在 sheets 里，一次交出，不要只交其中一张。")
+CARD_269 = [(REF_ADD[0], CARD_269_FINAL)]   # (旧, 新)；diag.card_269_edits() 反过来用，把卡还原成 2.6.8 比对更早的钉值
+for _old, _new in CARD_269:
+    assert TABLE_DESC_BUILD.count(_old) == 1 and TABLE_DESC.count(_old) == 1, _old
+    TABLE_DESC_BUILD = TABLE_DESC_BUILD.replace(_old, _new)
+    TABLE_DESC = TABLE_DESC.replace(_old, _new)
+assert TABLE_DESC_BUILD.count(CARD_269_FINAL) == 1 and TABLE_DESC.count(CARD_269_FINAL) == 1
 
 
 def table_def(build=False):

@@ -60,6 +60,15 @@ def card_267_edits():
     return [(new, old) for old, new in reversed(MR.CARD_267)]
 
 
+def card_269_edits():
+    """2.6.9 表格卡引用说明句定稿（用户 2026-12-03，逐字）：[(新, 旧)]，用来把卡还原成 2.6.8 的原句、比对更早的钉值。"""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+    import make_registration as MR
+    return [(new, old) for old, new in reversed(MR.CARD_269)]
+
+
 def card_265_edits():
     """2.6.5 卡上改字（工程设计 §3.1 K1–K5、§3.2 S 句进入参说明）：[(新, 旧)]，用来把卡还原成 2.6.4 的原句、比对更早的钉值。"""
     import sys
