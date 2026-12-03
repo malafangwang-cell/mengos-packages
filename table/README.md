@@ -1,4 +1,6 @@
-# table 2.6.9 — 表格交付物包
+# table 2.7.0 — 表格交付物包
+
+> 2.7.0（mengosv2 EG-7 操作由包声明，规格 17 T-6，架构线格式件 17 §二，架构线 2026-12-03 20:42 定三包各带操作表、随 EG-7 同次上线）：在 table 2.6.9 上只给包清单加 `operations` 段（操作表）。三行：`local_edit`（`table.build`，`tooled`，`by-id-rows`，`requires` `table-pro`）、`direct_edit`（`table.build`，`by-id-rows`）、`refetch`（`table.build`）。`direct_edit`、`refetch` 两行供 EG-8（人直接改、重取，不调模型）；只有 `local_edit` 行挂 Pro 门槛（负责人 2026-12-03 20:32 定）。`requires_hint` 是 mengosv2 原 pro-gate 的提示句原样搬来，一字不改。`lock.py` 照安装器 `recomputeToolsLock` 把 `operations` 追加进 lock（登记资产之后，⟨"(operations)"\0 规范 JSON\0⟩），lock `0cf8a99ef9bac49b` → `7350a5b6257cfecf`；去掉这一段算回 0cf8a99ef9bac49b。执行体与给模型看的文字都没改，登记资产只换 lock 值；lock 变，须重新认证与人签。在册条目由装包流程按本清单生成，不手填。验收在 `tests/test_operations.py`。
 
 > 2.6.9（K-0 第五轮复跑新乙首写 10/10，用户 2026-12-03 定稿；交接卡 mengosv2 claude/pm-handoff `pm-handoff/pm/cards/表格卡末句定稿-交表格工具线.md`）：表格卡上的引用说明句换成定稿句。
 > 原 2.3.3 那句“格里的值取自某张回执时，写 {"$ref": "回执id#路径"} 代替它：……”整句换成：整张表的行取自回执里一整块行（如取数回执的 readings.rows）时，rows 整个写成一条
