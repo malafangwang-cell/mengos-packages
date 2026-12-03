@@ -54,7 +54,7 @@ def test_content_hash_is_current():
 
 
 def test_checks_r19():
-    assert len(CHECKS) == 79                       # r22：83 − 10（口径待客户定的数量行不生成）+ 2（G8 读数自检）+ 4（T0 的算式进算式表）
+    assert len(CHECKS) == 81                       # r22：83 − 10（口径待客户定的数量行不生成）+ 2（G8 读数自检）+ 4（T0 的算式进算式表）；0.7.0 E-2：+ 2（读数表在不在、人补表注释行）
     for row in ("列数", "横梁层数", "托盘区一每格每层托盘数", "托盘区二排数", "托盘区一双深位组数", "托盘区二巷道数", "合计排数", "合计双深位组数", "合计巷道数"):
         assert any(c.startswith(f"cell 排布事实/{row}/值 = ") for c in CHECKS), row
     assert any(c.startswith("cell 排布事实/托盘区一排数/值 = floor(排布事实/托盘区一排数/值)") for c in CHECKS)
@@ -359,3 +359,19 @@ def test_e2_ref_only_declared_on_template_sheet_ids():
     assert M["ref_only"] == [{"tool": "table.build", "at": f"/table/sheets/{sid}/rows"} for sid in ("readings", "human")]
     for code, sid in (("Q1", "readings"), ("Q2", "human")):
         assert SHEETS[sid]["id"] == sid and f"表 id 写 {sid}，" in NORM[code]
+
+
+def test_e2_checks_lines():
+    """E-2 E2-6（12-03 用户定写法）：核对项末尾两行——读数表在不在用 table.check 的 rows 写法；人补表那条要看回执，作注释行（table.check 跳过，留人工审批）。"""
+    assert CHECKS[-2:] == ["rows sheet=readings min=0", "# 取数回执的 human.rows 不为空时，工作簿里有 id 为 human 的表。"]
+
+
+@needs_table
+def test_e2_readings_check_runs_in_table_check():
+    """读数表那条在 table.check 里核得出：有 id 为 readings 的表 ⟹ 过；没有 ⟹ 不过；注释行不报错。"""
+    import model, checker
+    expect = "\n".join(CHECKS[-2:])
+    has = model.normalize({"title": "D1", "sheets": [_template_sheet("readings", V2_READINGS)]})
+    other = model.normalize({"title": "D1", "sheets": [{**_template_sheet("readings", V2_READINGS), "id": "r2", "name": "读数"}]})
+    assert [c["verdict"] for c in checker.run_checks(has, expect)[0] if c.get("kind") == "rows"] == ["pass"]
+    assert [c["verdict"] for c in checker.run_checks(other, expect)[0] if c.get("kind") == "rows"] == ["fail"]
