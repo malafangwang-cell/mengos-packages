@@ -270,7 +270,7 @@ def test_r21_tier_check_one_piece_upright_not_evaluable():
 # 依据：K-3 取数回执约定（1.0.0-草 4）四章、五章；送审稿《读图器落地》A1–A8、A16。
 # Q3–Q10 逐字取 K-4 定稿句（K4-01..K4-05、K4-06..K4-08 的 2.1 线句，2026-12-03 用户回“照建议”）；Q5 为 K4-03 建议句（换掉送审稿 A3 原句）。Q1、Q2 为本卡起草，不在 K-4 批里，仍待逐字确认。
 K3_READINGS_ROW_KEYS = ["$id", "name", "how", "state", "where", "value"]     # K-3 4.1
-K3_HUMAN_ROW_KEYS = ["$id", "name", "action", "reason", "value"]              # K-3 5.2
+K3_HUMAN_ROW_KEYS = ["$id", "name", "action", "reason", "value", "who", "when"]  # K-3 5.2；1.1.0 加 who、when（导出格式 1.1.0 增补，时间字段 12-03 用户定名 when）
 A_2_1 = {                                                                    # 送审稿 A 部分，2.1 线建议句（码号 Qn = A(n-2)）
     "Q3": "[约束] （Q3）读数表、人补表的数只许整块引用取数工具的回执，不得逐格填写，不得改写。",
     "Q4": "[约束] （Q4）出表的数量只许用式子引用读数表的格。",
@@ -303,7 +303,7 @@ def test_ld_d1_template_columns_equal_receipt_block_keys():
 
 def test_ld_d1_template_norms_say_the_same_as_tables_json():
     """条文 Q1、Q2 与 tables.json 的模板是同一份内容：表名、列的次序、key、中文标题、必填。"""
-    for code, sid, req in (("Q1", "readings", "value 列必填"), ("Q2", "human", "value 列不必填")):
+    for code, sid, req in (("Q1", "readings", "value 列必填"), ("Q2", "human", "各列都不必填")):
         sh, n = SHEETS[sid], NORM[code]
         assert n.startswith(f"[形态] （{code}）{sh['name']}：表名“{sh['name']}”，列依次为 ")
         assert "、".join(f"{c['key']}（{c['title']}）" for c in sh["columns"]) in n
@@ -335,3 +335,18 @@ def test_ld_d1_template_takes_receipt_rows_as_is():
     assert [r[0] for r in by["人补表"]] == ["庚长", "戊深"] and by["人补表"][0][3] == Decimal(1200)
     assert [r[1] for r in by["出表"]] == [Decimal(4800), Decimal(3600)]
     assert model.unfilled(t) == ["读数表/丙高/读数 未填"]
+
+
+V4_HUMAN_110 = [{**r, "who": "u1", "when": "2026-12-03T10:00:00Z"} for r in V4_HUMAN]           # 1.1.0：人补行带 who、when（值虚构）
+
+
+@needs_table
+@pytest.mark.parametrize("rows", [V4_HUMAN, V4_HUMAN_110], ids=["1.0.0", "1.1.0"])
+def test_ld_d1_human_template_takes_1_0_and_1_1_rows(rows):
+    """人补表加 who、when 两列后：1.1.0 的人补行原样成表、不多出列；1.0.0 的行没有这两个键，两格留空，也不进未填项。"""
+    import model
+    t = model.normalize({"title": "D1", "sheets": [_template_sheet("human", rows)]})
+    assert not t.warnings and model.unfilled(t) == []
+    assert [r[0] for r in t.sheets[0].rows] == ["庚长", "戊深"] and t.sheets[0].rows[0][3] == Decimal(1200)
+    if "who" in rows[0]:
+        assert t.sheets[0].rows[0][4:6] == ["u1", "2026-12-03T10:00:00Z"]
