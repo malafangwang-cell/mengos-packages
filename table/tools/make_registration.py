@@ -379,6 +379,16 @@ for _old, _new in CARD_273:
     assert TABLE_DESC_BUILD.count(_old) == 1 and TABLE_DESC.count(_old) == 1, _old
     TABLE_DESC_BUILD = TABLE_DESC_BUILD.replace(_old, _new)
     TABLE_DESC = TABLE_DESC.replace(_old, _new)
+# 2.7.3 草（架构线 32 号第五节，12-04 00:5x 实验句，未批）：整份交表时 id 写在哪——把 build 卡上分岔的那一句写全，条件只说一次。
+#   占位：施工方同一份请求只换这一句跑 20 次，过线后按实际跑的原句送负责人逐字。只在 build 卡上（check、export 的卡没有 id）。
+CARD_273_SHEETS_OLD = ("单张表直接写 columns 与 rows；几张表写 sheets，每张 {id, name 表名（最多 31 个字符）, columns, rows, totals, caption, note}，"
+                       "id 必填（字母、数字、下划线，供后续修改时定位这张表）。")
+CARD_273_SHEETS = ("只有一张表、而且这张表不需要 id 时，直接在 table 里写 columns 与 rows；有几张表，或者表要有 id（例如规范给表定了表 id），哪怕只有一张，"
+                   "也一律写 sheets，每张 {id, name 表名（最多 31 个字符）, columns, rows, totals, caption, note}，id 必填（字母、数字、下划线，供后续修改时定位这张表）。"
+                   "id 只写在 sheets 里的每张表上，table 顶层不写 id。")
+assert TABLE_DESC_BUILD.count(CARD_273_SHEETS_OLD) == 1 and CARD_273_SHEETS_OLD not in TABLE_DESC
+TABLE_DESC_BUILD = TABLE_DESC_BUILD.replace(CARD_273_SHEETS_OLD, CARD_273_SHEETS)
+CARD_273.append((CARD_273_SHEETS_OLD, CARD_273_SHEETS))     # diag.card_272_edits() 反过来用（在 check、export 卡上是空操作）
 
 
 def table_def(build=False):

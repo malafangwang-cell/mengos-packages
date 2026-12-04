@@ -121,3 +121,23 @@ def test_ref_no_match_judged_on_whole_formula(tmp_path):
 def test_ref_no_match_single_summary_unchanged(tmp_path):
     out = _bz(tmp_path, "sumifs(fb02.qty, fb02.name, name, fb02.spec, spec)")
     assert _nomatch(tmp_path, out) == ["“复核数量”的跨表汇总在第 2 行、第 4 行一行也对不上（结果为 0）；请核对两张表的写法是否一致"]
+
+
+def test_sheets_id_sentence_placeholder_only_on_build_card():
+    import json
+    sys.path.insert(0, str(ROOT / "tools"))
+    import make_registration as MR
+    reg = json.loads((ROOT / "registration.json").read_text(encoding="utf-8"))
+    desc = {u["tool_id"]: u["signature"]["input_schema"]["properties"]["table"]["description"] for u in reg["units"]
+            if "table" in u["signature"]["input_schema"].get("properties", {})}
+    assert desc["table.build"].count(MR.CARD_273_SHEETS) == 1 and MR.CARD_273_SHEETS_OLD not in desc["table.build"]
+    assert all(MR.CARD_273_SHEETS not in d for t, d in desc.items() if t != "table.build")
+
+
+def test_top_level_id_still_rejected_and_title_rule(tmp_path):
+    """工具行为不变（32 号：顶层不收 id）；不带 base 时 title 必填（model.py 读 table.title 必填，拒收原句“必填”，where table.title）。"""
+    one = {"columns": ["名"], "rows": [["1"]]}
+    r = table_tool.run({"tool": "table.build", "payload": {"table": {"title": "t", "id": "a", **one}}, "workdir": str(tmp_path)})
+    assert r["error"]["where"] == "table.id" and r["error"]["message"].startswith("不认识的字段：id")
+    r = table_tool.run({"tool": "table.build", "payload": {"table": {"sheets": [{"id": "a", "name": "x", **one}]}}, "workdir": str(tmp_path)})
+    assert r["error"] == {"code": "BAD_INPUT", "message": "必填", "where": "table.title"}
