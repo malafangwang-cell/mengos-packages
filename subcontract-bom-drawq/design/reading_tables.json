@@ -1,57 +1,14 @@
 {
   "说明": "超级线专有的规范条目（读图器落地 D-2）：读数表模板与七句规范句，由 tools/gen_pack.py 接在 subcontract-bom 共用条文之后。模板的列 key 与取数回执 drawq.readings 的读数块逐字相同（K-3 取数回执约定 第 4 稿 4.1；LD-T2 分支 claude/sr-ld-t2-drawq-batch 的登记草稿）。RD2–RD8 按 K-4 定稿（2026-12-03 用户回“照建议”，K4-01、02、04、05、06、07、08 的超级线句），带 \"final\": true，不加占位标记；RD1 读数表模板句 12-03 用户逐字定稿，与 subcontract-bom 0.7.0 的 Q1 同句（编号写 RD1），也带 \"final\": true。超级线没有人补表（LD-T2 人补块恒空），人补表模板 12-03 用户裁定删去。shared_edits 是对共用条文的改动（12-03 用户裁定 D13 与 subcontract-bom 0.7.0 同改一处），生成器按 old 逐字替换，找不到就报错。条文号 RD1–RD8 为施工暂排。 ref_only 是 E-2 只收引用声明（E2-7，12-03 立法者签），生成器原样写进清单（接在 model 之后），不进模型、计入 lock。 checks：E-2 E2-6 的核对项（12-03 用户定写法，table.check 认的 rows 写法），生成器接在共用核对项末尾。 tool_inputs：E11（EG-12，17 TL-31 tool_inputs 稿，负责人 12-03 22:19 批开工）的代调入参声明，调 drawq.readings 时 reads 由引擎照本清单 model.branches 填（fields 工具字段:包字段），生成器原样写进清单（接在 ref_only 之后），计入 lock；0.3.0 只加这一段。",
   "pending": "【逐字待定（K-4）】",
-  "templates": [
-    {
-      "clause": "RD1",
-      "table": "读数表",
-      "id": "readings",
-      "block": "readings.rows",
-      "columns": [
-        {
-          "key": "name",
-          "title": "量名",
-          "type": "text"
-        },
-        {
-          "key": "how",
-          "title": "读法",
-          "type": "text"
-        },
-        {
-          "key": "state",
-          "title": "来历",
-          "type": "text"
-        },
-        {
-          "key": "where",
-          "title": "出处",
-          "type": "text"
-        },
-        {
-          "key": "value",
-          "title": "读数",
-          "type": "number",
-          "required": true
-        }
-      ],
-      "final": true
-    }
-  ],
+  "templates": [],
   "norms": [
-    {
-      "clause": "RD2",
-      "kind": "约束",
-      "source": "K4-01 超级线句（原送审稿 A1）",
-      "final": true,
-      "text": "读数表的数只许整块引用取数工具的回执，不得逐格填写，不得改写。"
-    },
     {
       "clause": "RD3",
       "kind": "约束",
-      "source": "K4-02（原送审稿 A2）；0.4.11-step1 照架构线 48 号第 12 条（实验句）",
+      "source": "K4-02（原送审稿 A2）；0.4.11-step1 照架构线 48 号第 12 条（实验句）；0.4.17-step2 照架构线 48 号第 19 条截短（实验句，第二步起不交读数表）",
       "final": true,
-      "text": "出表的数量只许引用取数回执的读数，或用式子引用读数表的格。"
+      "text": "出表的数量只许引用取数回执的读数。"
     },
     {
       "clause": "RD4",
@@ -124,12 +81,6 @@
     "placeholder": "〈例〉",
     "说明": "48 号第 11 条（丙）：读出量清单里量清单管得到的项名后加“（行 N）”，N = 该量第一条读法在 model.branches 里的下标，即 drawq.readings 回执 readings.rows 的下标；例子由生成器照真的一对填"
   },
-  "ref_only": [
-    {
-      "tool": "table.build",
-      "at": "/table/sheets/readings/rows"
-    }
-  ],
   "checks_head": [
     "optional 颜色1 备注 单重/面积 总重 单重kg 总重kg 产品编号 sheet=*",
     "unique 项名 sheet=*"
@@ -138,9 +89,7 @@
     "排布事实",
     "总清单"
   ],
-  "checks": [
-    "rows sheet=readings min=0"
-  ],
+  "checks": [],
   "tool_inputs": [
     {
       "tool": "drawq.readings",
@@ -158,5 +107,6 @@
     "tools": [
       "drawq.readings"
     ]
-  }
+  },
+  "说明_0.4.17": "0.4.17-step2（架构线 47 号第十八节、48 号第 18、19 条，实验）：第二步起不交读数表——删 RD1 模板、RD2、ref_only 与读数表核对，RD3 截短；RD4–RD7、D13 不动"
 }

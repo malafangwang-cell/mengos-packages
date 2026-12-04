@@ -24,7 +24,7 @@ F1 = next(n for n in B["norms"] if "（F1）" in n)
 
 
 def test_identity():
-    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.4.16-step2", "beta", ["table"])
+    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.4.17-step2", "beta", ["table"])
     assert M["tools"] == [] and M["types"] == [] and M["tools_lock"] == {"covers": []}
 
 
@@ -35,7 +35,7 @@ def test_shared_norms_and_checks_identical_to_base():
     # 0.4.6-step1（分步做第一步）：共用核对项只留核排布事实表的
     keep = [x for x in B["checks"][0]["expect"] if x.split()[1].split("/")[0] in RT["checks_sheets"]]
     assert RT["checks_sheets"] == ["排布事实", "总清单"] and len(keep) == 25 + 54
-    assert M["checks"] == [{**B["checks"][0], "expect": RT["checks_head"] + keep + ["rows sheet=readings min=0"]}]
+    assert M["checks"] == [{**B["checks"][0], "expect": RT["checks_head"] + keep}]
     for k in ("for", "title", "summary", "publisher", "scope", "uses_platform_types"):
         assert M[k] == B[k], k
     diff = [i for i, (a, b) in enumerate(zip(M["norms"][:NB], B["norms"])) if a != b]
@@ -136,6 +136,7 @@ def _tpl(tid):
     return next(t for t in RT["templates"] if t["id"] == tid)
 
 
+@pytest.mark.skip(reason="0.4.17-step2：第二步起不交读数表（47 号第十八节），读数表模板与 ref_only 已删")
 def test_reading_template_columns_verbatim_receipt_block():
     """D-2 ①：读数表的列 key 与 readings.rows 的键（去 $id）逐字相同、次序相同；value 必填。超级线没有人补表模板（12-03 裁定）。"""
     assert [t["id"] for t in RT["templates"]] == ["readings"]
@@ -149,12 +150,12 @@ def test_reading_template_columns_verbatim_receipt_block():
 def test_own_norms():
     """D-2 ③④：专有条文共 8 条，条文号 RD1–RD8 不与共用条文撞号；每条合条目体例；RD1 模板句（12-03 定稿）与 RD2–RD8（K-4 定稿句）都不带占位。"""
     own = M["norms"][NB:]
-    assert len(own) == 8
+    assert len(own) == 6   # 0.4.17-step2：第二步起不交读数表，RD1、RD2 删去（47 号第十八节）
     shared_ids = set(re.findall(r"^\[[^\]]+\] （([^）]+)）", "\n".join(B["norms"]), re.M))
     for i, n in enumerate(own, 1):
         assert NORM_FORM.fullmatch(n) and PENDING not in n, n
         assert f"RD{i}" not in shared_ids
-    assert own[1:] == K4
+    assert own[0] == "[约束] （RD3）出表的数量只许引用取数回执的读数。" and own[1:] == K4[2:]   # 0.4.17-step2：RD1、RD2 删，RD3 截短
 
 
 _TABLE = next((p for p in ([Path(os.environ["MENGOS_TABLE_SRC"])] if os.environ.get("MENGOS_TABLE_SRC") else [])
@@ -166,6 +167,7 @@ def _cols(t):
 
 
 @pytest.mark.skipif(_TABLE is None, reason="没有表格包源码（MENGOS_TABLE_SRC 或 ../table）")
+@pytest.mark.skip(reason="0.4.17-step2：第二步起不交读数表（47 号第十八节），读数表模板与 ref_only 已删")
 def test_templates_take_receipt_rows_as_is():
     """K-3 10.4 第 1、7 条的模板一侧：读数块原样作 rows（K-3 V2 的形状，名字虚构），成表、无多余列告警；读数表未填项恰为 todo 那一格。"""
     sys.path.insert(0, str(_TABLE))
@@ -179,6 +181,7 @@ def test_templates_take_receipt_rows_as_is():
     assert model.unfilled(t) == ["读数表/丙高/读数 未填"]
 
 
+@pytest.mark.skip(reason="0.4.17-step2：第二步起不交读数表（47 号第十八节），读数表模板与 ref_only 已删")
 def test_e2_ref_only_readings_rows():
     """E-2（E2-7，12-03 立法者签）：只声明读数表 rows 只收引用（超级线没有人补表）；at 的表 id 段与模板、RD1 的表 id 一致。"""
     assert M["ref_only"] == [{"tool": "table.build", "at": "/table/sheets/readings/rows"}]
@@ -189,7 +192,7 @@ def test_e11_tool_inputs_reads_from_branches():
     """E11（17 TL-31 tool_inputs）：只这一段；from 指得到 model.branches，fields 三个包字段每条读法都有。"""
     assert M["tool_inputs"] == [{"tool": "drawq.readings", "at": "/reads", "from": "/model/branches",
                                  "fields": {"key": "id", "name": "param", "query": "query"}}]
-    assert list(M)[-2] == "tool_inputs" and list(M)[-3] == "ref_only"
+    assert list(M)[-2] == "tool_inputs" and list(M)[-3] == "model"   # 0.4.17-step2 不带 ref_only
     for b in M["model"]["branches"]:
         assert all(k in b for k in ("id", "param", "query")) and "$" not in b["query"]
 
@@ -226,3 +229,11 @@ def test_d13_row_marks_equal_receipt_row_index():
     assert ex and ex.group(2) == ex.group(3) and br[int(ex.group(2))]["param"] == ex.group(1)
     assert "从 0" not in d13 and "从0" not in d13
     assert M["tool_inputs"] == [{"tool": "drawq.readings", "at": "/reads", "from": "/model/branches", "fields": {"key": "id", "name": "param", "query": "query"}}]
+
+
+def test_0417_step2_no_readings_sheet():
+    """0.4.17-step2（47 号第十八节、48 号第 18、19 条，实验）：不交读数表——没有模板、RD1、RD2、ref_only、读数表核对；RD3 截短。"""
+    assert RT["templates"] == [] and "ref_only" not in M
+    assert not any("（RD1）" in n or "（RD2）" in n for n in M["norms"])
+    assert "[约束] （RD3）出表的数量只许引用取数回执的读数。" in M["norms"]
+    assert not any("readings" in x for x in M["checks"][0]["expect"])
