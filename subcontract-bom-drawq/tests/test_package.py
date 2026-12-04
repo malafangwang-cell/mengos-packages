@@ -24,7 +24,7 @@ F1 = next(n for n in B["norms"] if "（F1）" in n)
 
 
 def test_identity():
-    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.4.10-step1", "beta", ["table"])
+    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.4.11-step1", "beta", ["table"])
     assert M["tools"] == [] and M["types"] == [] and M["tools_lock"] == {"covers": []}
 
 
@@ -122,7 +122,7 @@ RD1 = ("[形态] （RD1）读数表：表 id 写 readings，表名“读数表�
        "列的 key 照这五个英文名写；value 列必填。行是取数回执里 readings.rows 那一整块")   # 12-03 用户定稿；0.4.10-step1 撤回 48 号第 6 条   # 12-03 用户定稿，与 subcontract-bom 0.7.0 Q1 同句
 K4 = [
     "[约束] （RD2）读数表的数只许整块引用取数工具的回执，不得逐格填写，不得改写。",
-    "[约束] （RD3）出表的数量只许用式子引用读数表的格。",
+    "[约束] （RD3）出表的数量只许引用取数回执的读数，或用式子引用读数表的格。",   # 48 号第 12 条（实验句）
     "[定义] （RD4）读数表有待办：取数回执的未填项清单不为空。",
     "[约束] （RD5）读数表有待办时，缺的量不得自行估算或从别处抄；问发起人，或留空并写进问题表。",
     "[定义] （RD6）读数表过期：导出的读数表所对的图纸与本任务的图纸不是同一份。过期的读数表不用，告知发起人重新导出。",
