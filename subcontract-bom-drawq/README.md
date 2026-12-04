@@ -36,6 +36,11 @@ python3 -I -m pytest -q subcontract-bom-drawq/tests
 - 清单 `tool_inputs` 只一段：调 `drawq.readings` 时，入参 `reads` 由引擎照本清单 `model.branches` 填（`fields`：工具的 key、name、query 取读法的 id、param、query）。任务里选了本包才填；所选域包声明不全的，drawq.readings 不进任务工具表（E11）。
 - 进 lock，排在 ref_only 之后。装包时 drawq 已在册才核 `at`（须是 drawq.readings 入参上标了 `x-mengos-package-input` 的那一位），`from` 指的 `model` 段要 2.2 线认 `model` 的装包器。改文字只改 `design/reading_tables.json` 再重生成。
 
+## 控制台（S-C1，0.4.0）
+
+- 清单 `console` 一段：`{"id": "drawq-console", "tools": ["drawq.readings"]}`。任务里用到 drawq.readings 时，任务页右栏出超级线读图器那张卡（只看，一期不做指认）。
+- 装包时核登记：`drawq-console` 须在控制台登记里（身份服务 MENGOS_ID_OIDC_CLIENTS，kind 为 tool），否则整包拒装；指到管理类控制台也拒装。
+
 ## 本版没有的
 
 - 立柱根数只声明参数、不带读法：S2 验证过的两条读法都要写客户图上的块名，块名不进包（S5-3，12-03 用户批 P12）。读法由读图器在本图指认生成（S7-5）。
