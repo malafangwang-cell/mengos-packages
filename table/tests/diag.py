@@ -89,7 +89,7 @@ def card_272_edits():
     from pathlib import Path
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
     import make_registration as MR
-    return [(new, old) for old, new in reversed(MR.CARD_272)]
+    return [(new, old) for old, new in reversed(MR.CARD_273)] + [(new, old) for old, new in reversed(MR.CARD_272)]   # 2.7.3 的卡上改字一并还原
 
 
 def strip_272(node):

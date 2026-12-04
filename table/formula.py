@@ -74,12 +74,36 @@ class DivZero(Exception):
     pass
 
 
+# 2.7.3（负责人 2026-12-04 00:18 定 28 号第 7 件甲）：× ÷ 与全角括号是 * / ( ) 的同义符号，格公式、列公式都收；
+#   双引号里的文字不换。× ÷ 换成两边带空格的 * /，免得 a÷b÷c 被读成“表/行/列”的指格。别的写法（√、²、全角逗号、全角比较符）不收。
+#   换只在读式时做：表模型、视图照存原式；Excel 导出由式树生成，照旧是标准写法。
+# 2.7.3 占位（模型看得到的字，随 D-1 改稿真题面跑过后送负责人逐字定）：不认识的字符一句，原句“只能用列名、数字、+ - * / 和括号、比较 > >= < <= = <>、双引号里的文字，函数有 …”。
+HINT_BAD_CHAR = ("公式里有不认识的字符：{near}（只能用列名、数字、+ - * /（× ÷ 也收）和括号（全角括号也收）、比较 > >= < <= = <>、"
+                 "双引号里的文字，函数有 {fns}；√ 写 sqrt(x)，平方写 x*x，逗号用半角）")
+SYNONYMS = {"×": " * ", "÷": " / ", "（": "(", "）": ")"}
+
+
+def _synonyms(s):
+    out, q = [], None
+    for ch in s:
+        if q:
+            out.append(ch)
+            if ch == q:
+                q = None
+        elif ch == '"' or ch == "“":
+            q = '"' if ch == '"' else "”"
+            out.append(ch)
+        else:
+            out.append(SYNONYMS.get(ch, ch))
+    return "".join(out)
+
+
 def tokenize(src: str):
     if not isinstance(src, str) or not src.strip():
         raise FormulaError("公式不能为空")
     if len(src) > MAX_LEN:
         raise FormulaError(f"公式超过 {MAX_LEN} 个字符")
-    s = src.strip()
+    s = _synonyms(src.strip())
     if s.startswith("="):
         s = s[1:]
     out, i = [], 0
@@ -94,8 +118,7 @@ def tokenize(src: str):
             continue
         m = TOKEN.match(s, i)
         if not m or m.end() == i:
-            raise FormulaError(f"公式里有不认识的字符：{s[i:i + 10]!r}（只能用列名、数字、+ - * / 和括号、比较 > >= < <= = <>、"
-                               f"双引号里的文字，函数有 {FN_LIST}）")
+            raise FormulaError(HINT_BAD_CHAR.format(near=repr(s[i:i + 10]), fns=FN_LIST))
         kind = m.lastgroup
         out.append((kind, m.group(kind)))
         i = m.end()

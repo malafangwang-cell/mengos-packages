@@ -368,6 +368,15 @@ for _old, _new in CARD_272:
     TABLE_DESC_BUILD = TABLE_DESC_BUILD.replace(_old, _new)
     TABLE_DESC = TABLE_DESC.replace(_old, _new)
 
+# 2.7.3（负责人 2026-12-04 00:18 定 28 号第 7 件甲）：× ÷ 与全角括号当同义符号收，卡上写法句跟着改。
+#   占位：随 D-1 改稿在真题面上跑过，再按实际跑的原句送负责人逐字定（架构线 12-04 00:19）。
+CARD_273_OPS = "同一行里数值列的 + - * / 与括号（写 × ÷ 和全角括号也照收）"
+CARD_273 = [("同一行里数值列的 + - * / 与括号", CARD_273_OPS)]
+for _old, _new in CARD_273:
+    assert TABLE_DESC_BUILD.count(_old) == 1 and TABLE_DESC.count(_old) == 1, _old
+    TABLE_DESC_BUILD = TABLE_DESC_BUILD.replace(_old, _new)
+    TABLE_DESC = TABLE_DESC.replace(_old, _new)
+
 
 def table_def(build=False):
     """build=True：table.build 的贡献型定义；否则核对与导出用的 1.x 定义（逐键同 1.0.1）。"""
