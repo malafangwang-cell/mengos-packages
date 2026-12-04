@@ -3,3 +3,6 @@
 **/prompts/
 # 归档含提示词原文，不得放进本仓库工作区
 *.zip
+# Python 编译缓存：换机器、换版本就不同，不得进包（会被算进 content_hash）
+__pycache__/
+*.pyc
