@@ -31,6 +31,11 @@ python3 -I -m pytest -q subcontract-bom-drawq/tests
 - 共用条文 D13 改一处：读出量括号里“值取自取值、计数的回执”改为“值格用出表式子引用读数表的格”，消除与 RD7 的冲突（12-03 用户裁定，与 subcontract-bom 0.7.0 同一句）。改法写在 `reading_tables.json` 的 `shared_edits`，生成器逐字替换，找不到就报错。
 - “只收引用”今天只是规范句：引擎只认工具自己 input_schema 的 `x-mengos-ref-only`，域包追加声明的通道（E-2）暂缓；表格工具入参也承不住这一声明（rows 的 schema 各表共用）。本包不带也不改任何工具声明。
 
+## 代调入参（E11，0.3.0）
+
+- 清单 `tool_inputs` 只一段：调 `drawq.readings` 时，入参 `reads` 由引擎照本清单 `model.branches` 填（`fields`：工具的 key、name、query 取读法的 id、param、query）。任务里选了本包才填；所选域包声明不全的，drawq.readings 不进任务工具表（E11）。
+- 进 lock，排在 ref_only 之后。装包时 drawq 已在册才核 `at`（须是 drawq.readings 入参上标了 `x-mengos-package-input` 的那一位），`from` 指的 `model` 段要 2.2 线认 `model` 的装包器。改文字只改 `design/reading_tables.json` 再重生成。
+
 ## 本版没有的
 
 - 立柱根数只声明参数、不带读法：S2 验证过的两条读法都要写客户图上的块名，块名不进包（S5-3，12-03 用户批 P12）。读法由读图器在本图指认生成（S7-5）。
