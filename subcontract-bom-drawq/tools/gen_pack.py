@@ -15,7 +15,7 @@ from pathlib import Path
 # impl: S5-3, 承立法草案 S5-3 包名（待裁 L 已裁：subcontract-bom-drawq）——包名只在这里定义一次
 PACKAGE = "subcontract-bom-drawq"
 # impl: S5-3, 承立法草案 S5-3 版本；D-2 加专有条文 ⟹ 0.2.0；E11 加 tool_inputs ⟹ 0.3.0；S-C1 加 console ⟹ 0.4.0
-VERSION = "0.4.3"   # 0.4.3：核对清单最前面加缺表核对与可整列为空的列（架构线 44 号第八节二、第十三节三）
+VERSION = "0.4.4-exp47"   # 实验版（47 号候选句 D13、G1，没批，不入册不推）；0.4.3： 0.4.3：核对清单最前面加缺表核对与可整列为空的列（架构线 44 号第八节二、第十三节三）
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT.parent / "subcontract-bom"          # 同源：0.6.x 的清单与 tables.json，只读
