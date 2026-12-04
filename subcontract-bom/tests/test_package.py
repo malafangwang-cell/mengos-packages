@@ -29,7 +29,7 @@ if _TABLE is not None:
 
 def test_norms_r19():
     """r19：D13、G2、G3、G5、G6 改写（推算量写成格公式），R7.0 的数量格改写成格公式；共 94 条，条文里不再有排布计算工具与 $calc。"""
-    assert len(M["norms"]) == 103 and M["for"] == ["table"]           # r22：去掉 R9.2、T0，加生成的 F1；0.7.0（LD-D1）：加 Q1–Q10
+    assert len(M["norms"]) == 104 and M["for"] == ["table"]           # 0.8.0 D-1 改稿：加总则 F0；r22：去掉 R9.2、T0，加生成的 F1；0.7.0（LD-D1）：加 Q1–Q10
     assert CODES.index("R7.0") + 1 == CODES.index("R7.1")
     for n in M["norms"]:
         assert "排布计算" not in n and "rack.layout" not in n and "$calc" not in n
@@ -55,7 +55,7 @@ def test_content_hash_is_current():
 
 
 def test_checks_r19():
-    assert len(CHECKS) == 82                       # r22：83 − 10（口径待客户定的数量行不生成）+ 2（G8 读数自检）+ 4（T0 的算式进算式表）；0.7.0 E-2：+ 3（读数表至少 1 行、人补表 who/when 可整列为空、人补表注释行）
+    assert len(CHECKS) == 96                       # 0.8.0 D-1 改稿（28 号）：+ 14（新增推算量各一条算式核对）；r22：83 − 10（口径待客户定的数量行不生成）+ 2（G8 读数自检）+ 4（T0 的算式进算式表）；0.7.0 E-2：+ 3（读数表至少 1 行、人补表 who/when 可整列为空、人补表注释行）
     for row in ("列数", "横梁层数", "托盘区一每格每层托盘数", "托盘区二排数", "托盘区一双深位组数", "托盘区二巷道数", "合计排数", "合计双深位组数", "合计巷道数"):
         assert any(c.startswith(f"cell 排布事实/{row}/值 = ") for c in CHECKS), row
     assert any(c.startswith("cell 排布事实/托盘区一排数/值 = floor(排布事实/托盘区一排数/值)") for c in CHECKS)
@@ -178,6 +178,26 @@ def test_a3_formula_table_equals_rack_layout_golden(case):
         assert got.get(name) == Decimal(v), (case["id"], name, got.get(name), v)
 
 
+NEW_ROWS_28 = ("每片斜撑根数", "设水平交叉拉杆的横梁层数", "背交叉面数", "背交叉对数", "背交叉竖向格数", "背交叉节点层数",
+               "托盘区一横撑长度", "托盘区二横撑长度", "托盘区一斜撑长度", "托盘区二斜撑长度",
+               "托盘区一水平交叉拉杆长度", "托盘区二水平交叉拉杆长度", "背交叉斜拉杆长度", "背交叉水平拉杆长度")
+
+
+def test_d1_28_f0_and_names():
+    """28 号 7 件落地：总则 F0 写全三样；新增行在 D13、F1 里都有；T、K、G 条文的叫法统一成项名。"""
+    f0, d13, f1 = NORM["F0"], NORM["D13"], NORM["F1"]
+    assert "算式照原样写，不改写、不拆括号，只把名字换成格引用" in f0 and "写成 排布事实/名字/值" in f0 and "引本表的格也写表名" in f0
+    for n in NEW_ROWS_28:
+        assert f"{n} = " in f1, n
+        assert n in d13 or n.replace("托盘区一", "").replace("托盘区二", "") in d13, n
+    assert "合用背交叉面数、单独背交叉面数" in d13 and "背交叉面数，以及每个托盘区的托盘数" not in d13
+    assert "合计巷道数 × 2" in NORM["T7"] and "合计巷道数 − 1" in NORM["G7"] and "合计双深位组数 ×" in NORM["T3.3"]
+    assert "双边、双中背交叉连接件乘合用背交叉面数" in NORM["T3.2"] and "对应的背交叉面数" not in NORM["T3.2"]
+    assert "合计排数 × 设水平交叉拉杆的列数 × 设水平交叉拉杆的横梁层数 × 2" in NORM["T2.1"]
+    for code in ("T1.3", "T2.2", "T3.2"):
+        assert "√" not in NORM[code] and "²" not in NORM[code], code   # 算式只在 F1 一处
+
+
 @needs_table
 def test_a5_new_fact_checks_pass_on_golden_table():
     import model
@@ -186,7 +206,8 @@ def test_a5_new_fact_checks_pass_on_golden_table():
     t = model.normalize(_table(case["payload"]["from_drawing"]))
     # r21 的层段数读数核对要层间距、立柱高，rack.layout 的金样里没有这几项（它的验收见 test_r21_*）
     fact_checks = [c for c in CHECKS if c.startswith("cell 排布事实/") and "架深" not in c and "立柱总高" not in c and "设水平交叉拉杆" not in c
-                   and not c.startswith(("cell 排布事实/立柱片总数/", "cell 排布事实/托盘区一立柱片数/", "cell 排布事实/托盘区二立柱片数/"))]   # r22 新进算式表的几项不是原 rack.layout 的输出，金样里没有
+                   and not c.startswith(("cell 排布事实/立柱片总数/", "cell 排布事实/托盘区一立柱片数/", "cell 排布事实/托盘区二立柱片数/"))   # r22 新进算式表的几项不是原 rack.layout 的输出，金样里没有
+                   and not any(c.startswith(f"cell 排布事实/{n}/") for n in NEW_ROWS_28)]   # 0.8.0 D-1 改稿新增的行同理
     res, _ = run_checks(t, "\n".join(fact_checks))
     bad = [c for c in res if c["line"] > 0 and c["verdict"] != "pass"]
     assert not bad, bad
@@ -276,7 +297,7 @@ A_2_1 = {
     "Q1": "[形态] （Q1）读数表：表 id 写 readings，表名“读数表”，列依次为 name（量名）、how（读法）、state（来历）、where（出处）、value（读数），列的 key 照这五个英文名写。行是取数回执里 readings.rows 那一整块",
     "Q2": "[形态] （Q2）人补表：表 id 写 human，表名“人补表”，列依次为 name（量名）、action（怎么补的）、reason（原因）、value（数）、who（谁补的）、when（补的时间），列的 key 照这六个英文名写；各列都不必填。行是取数回执里 human.rows 那一整块",                                                                    # 送审稿 A 部分，2.1 线建议句（码号 Qn = A(n-2)）
     "Q3": "[约束] （Q3）读数表、人补表的数只许整块引用取数工具的回执，不得逐格填写，不得改写。",
-    "Q4": "[约束] （Q4）出表的数量只许用式子引用读数表的格。",
+    "Q4": "[约束] （Q4）读出量只许引用读数表的格（写法见 F0），不得照读数手填。",
     "Q5": "[定义] （Q5）取数回执人补块（human）里的行，是人在读图器里补的或判的，不是从图上读出的；只有人填了数的行带数。",
     "Q6": "[定义] （Q6）读数表有待办：取数回执的未填项清单不为空。",
     "Q7": "[约束] （Q7）读数表有待办时，缺的量不得自行估算或从别处抄；问发起人，或留空并写进问题表。",
@@ -289,7 +310,7 @@ SHEETS = {s["id"]: s for s in json.loads((ROOT / "design" / "tables.json").read_
 
 def test_ld_d1_q_norms_placed_after_r93_in_order():
     i = CODES.index("R9.3")
-    assert CODES[i + 1:i + 11] == [f"Q{k}" for k in range(1, 11)] and CODES[i + 11] == "D13"
+    assert CODES[i + 1:i + 11] == [f"Q{k}" for k in range(1, 11)] and CODES[i + 11:i + 14] == ["F0", "D13", "F1"]   # 0.8.0：总则 F0 在 D13 前
     for code, text in A_2_1.items():
         assert NORM[code] == text, code
 

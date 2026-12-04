@@ -36,8 +36,8 @@ checks += T["reading_sheets"]["checks"]             # E-2 E2-6：读数表在不
 
 f1 = "[约束] （F1）立库货架排布事实表里的推算量，各按下面的算式得出（算式里的名字指排布事实表里同名那一行的值）：" + "；".join(
     f"{f['cell'].split('/')[1]} = {short(f['formula'])}" for f in T["facts_formulas"])
-norms = [n for n in M["norms"] if "（F1）" not in n]
-i = next(k for k, n in enumerate(norms) if "（D13）" in n)
+norms = [n for n in M["norms"] if not n.split("]", 1)[1].startswith(" （F1）")]
+i = next(k for k, n in enumerate(norms) if n.split("]", 1)[1].startswith(" （D13）"))   # 只认 D13 本条（F0 里也提到 D13）
 norms.insert(i + 1, f1)
 M["norms"] = norms
 M["checks"] = [{"for": "table", "expect": checks}]
