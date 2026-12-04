@@ -371,7 +371,10 @@ for _old, _new in CARD_272:
 # 2.7.3（负责人 2026-12-04 00:18 定 28 号第 7 件甲）：× ÷ 与全角括号当同义符号收，卡上写法句跟着改。
 #   占位：随 D-1 改稿在真题面上跑过，再按实际跑的原句送负责人逐字定（架构线 12-04 00:19）。
 CARD_273_OPS = "同一行里数值列的 + - * / 与括号（写 × ÷ 和全角括号也照收）"
-CARD_273 = [("同一行里数值列的 + - * / 与括号", CARD_273_OPS)]
+# 2.7.3 草（架构线 12-04 00:25 问 D-1 标准件表复核）：sumifs 多条件求和。占位，随 D-1 改稿真题面跑过后送定。
+CARD_273_SUMIFS = ("countif(表id.条件列, 本行的列)、"
+                   "sumifs(表id.求和列, 表id.条件列, 本行的列, 表id.条件列, 本行的列)（几个条件都对上的行相加，最多 4 对；跨几张表就逐张相加）、")
+CARD_273 = [("同一行里数值列的 + - * / 与括号", CARD_273_OPS), ("countif(表id.条件列, 本行的列)、", CARD_273_SUMIFS)]
 for _old, _new in CARD_273:
     assert TABLE_DESC_BUILD.count(_old) == 1 and TABLE_DESC.count(_old) == 1, _old
     TABLE_DESC_BUILD = TABLE_DESC_BUILD.replace(_old, _new)

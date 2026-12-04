@@ -122,7 +122,7 @@ def _undo_265(s):
     j = lambda t: json.dumps(t, ensure_ascii=False)[1:-1]
     for new, old in diag.card_272_edits() + diag.card_269_edits() + diag.card_267_edits() + diag.card_265_edits():   # 2.6.9 引用句定稿、2.6.7 卡上可用函数合成一处，先还原
         s = s.replace(j(new), j(old))
-    return s
+    return diag.strip_273(s).replace('"countif", "sumifs"]', '"countif"]')   # 2.7.3 草：最后去掉函数清单里的 sumifs
 
 
 def test_tool_card_text_unchanged_only_output_schema_gains_na():

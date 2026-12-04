@@ -1777,7 +1777,7 @@ def _subtotal_spec(v, sh, where):
             raise BadInput("小计的 fn 只能是 sum、avg、min、max、count、formula", f"{w}.fn")
         if fn not in ("count",) and c.type not in NUMERIC:
             raise BadInput(f"“{c.title}”不是数值列，只能 count", f"{w}.fn")
-        if fn == "formula" and (c.formula is None or F.uses(c.node, ("agg", "xagg", "sumif", "countif"))):
+        if fn == "formula" and (c.formula is None or F.uses(c.node, ("agg", "xagg", "sumif", "countif", "sumifs"))):
             raise BadInput(f"“{c.title}”不能按公式小计（不是公式列，或公式看整列、看别的表）", f"{w}.fn")
         if c.key in seen:
             raise BadInput(f"“{c.title}”的小计写了两次", w)
@@ -1816,7 +1816,7 @@ def _merge_spec(v, sh, where):
             raise BadInput("agg 只能是 sum（各行相加）或 formula（合并后按本列公式重算）", f"{where}.agg")
         if how == "formula" and c.formula is None:
             raise BadInput(f"“{c.title}”不是公式列，不能按公式重算；输入列写 sum", f"{where}.agg")
-        if how == "formula" and F.uses(c.node, ("agg", "xagg", "sumif", "countif")):
+        if how == "formula" and F.uses(c.node, ("agg", "xagg", "sumif", "countif", "sumifs")):
             raise BadInput(f"“{c.title}”的公式看整列或别的表，合并行上不能重算", f"{where}.agg")
         if how == "sum" and c.type not in NUMERIC:
             raise BadInput(f"“{c.title}”不是数值列，不能相加", f"{where}.agg")

@@ -191,7 +191,7 @@ def to_xlsx(t: Table) -> bytes:
         styled = any(sh.displays) or any(c.style for c in sh.columns)
 
         def agg_of(name, k, _i=None, _key=None):
-            if name in ("xagg", "sumif", "countif"):
+            if name in ("xagg", "sumif", "countif", "sumifs"):
                 return _xsheet(t, plans, k, _key)
             col = xl_col_to_name(col_of[k])
             last = f"${col}${nrow + 1}" if name == "total" else f"${col}{_i + 1}"
@@ -307,6 +307,16 @@ def _xsheet(t, plans, node, key):
     """跨表汇总（G10）的 Excel 写法：等值匹配的 SUMPRODUCT（不用 SUMIF：它把 * ? ~ 当通配符、把 > = 开头的文字当比较式）。"""
     tag = node[0]
     ref = node[2] if tag == "xagg" else node[1]
+    if tag == "sumifs":                            # 2.7.3 草：多条件同样写等值匹配的 SUMPRODUCT（不用 SUMIFS，理由同上）
+        o = next(x for x in t.sheets if x.id == ref[0])
+        segs = _segments(plans[id(o)]["pos"].values())
+        if not segs:
+            return "0"
+        pre = _qname(o.name) + "!"
+        jof = lambda key: next(k for k, c in enumerate(o.columns) if c.key == key)
+        sums = _col_ranges(pre, jof(ref[1]), segs)
+        conds = [_col_ranges(pre, jof(c[1]), segs) for c, _ in node[2]]
+        return "+".join("SUMPRODUCT(" + ",".join(f"--({cr[i]}={k})" for cr, k in zip(conds, key)) + f",{q})" for i, q in enumerate(sums))
     o = next(x for x in t.sheets if x.id == ref[0])
     pos = plans[id(o)]["pos"]
     segs = _segments(pos.values())
@@ -398,7 +408,7 @@ def _write_layout_sheet(wb, ws, t, sh, plans, fmt, f_head, lang):
                 f = fmt("cell", nums[j], c.align, _marked_style(t, sh, ri, j, static_style(sh, ri, j) if styled else None))
 
                 def agg_of(name, k, key=None, _r=r):
-                    if name in ("xagg", "sumif", "countif"):
+                    if name in ("xagg", "sumif", "countif", "sumifs"):
                         return _xsheet(t, plans, k, key)
                     segs = data_segs if name == "total" else [(a, min(b, _r)) for a, b in data_segs if a <= _r]
                     return "SUM(" + ",".join(_col_ranges("", col_of[k], segs)) + ")"     # cumsum：本行及以上的数据行

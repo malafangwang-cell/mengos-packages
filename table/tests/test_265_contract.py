@@ -300,7 +300,7 @@ def test_9_neg_function_set_and_expr_params_unchanged():
     assert '"x-mengos-expr-params": {"round": [2], "roundup": [2], "rounddown": [2], "ceiling": [2], "floor": [2]}' in s
     assert b["capability"]["constraints"]["formula_functions"] == [
         "round", "abs", "min", "max", "sqrt", "roundup", "rounddown", "ceiling", "floor",
-        "and", "or", "not", "if", "total", "cumsum", "sumif", "countif"]
+        "and", "or", "not", "if", "total", "cumsum", "sumif", "countif", "sumifs"]   # 2.7.3 草：加 sumifs（架构线 12-04 00:27 审）
     assert "ceil(" not in s
 
 

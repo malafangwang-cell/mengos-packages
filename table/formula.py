@@ -27,7 +27,7 @@ FUNCS = {"round": (1, 2), "abs": (1, 1), "min": (2, 8), "max": (2, 8), "sqrt": (
          "roundup": (1, 2), "rounddown": (1, 2), "ceiling": (1, 2), "floor": (1, 2),
          "and": (2, 8), "or": (2, 8), "not": (1, 1), "if": (3, 3)}
 AGG = ("total", "cumsum")
-XFUNCS = ("sumif", "countif")
+XFUNCS = ("sumif", "countif", "sumifs")   # 2.7.3 草：sumifs（多条件，Excel SUMIFS 的参数次序）
 EXCEL_FUNC = {"round": "ROUND", "abs": "ABS", "sqrt": "SQRT", "min": "MIN", "max": "MAX", "roundup": "ROUNDUP", "rounddown": "ROUNDDOWN",
               "ceiling": "CEILING", "floor": "FLOOR", "and": "AND", "or": "OR", "not": "NOT", "if": "IF"}
 DISCONTINUOUS = ("roundup", "rounddown", "ceiling", "floor")
@@ -57,6 +57,7 @@ class RefError(Exception):
         super().__init__(addr)
         self.kind, self.addr, self.detail, self.loc = kind, addr, detail, loc
 MAX_LEN = 500
+SUMIFS_MAX = 4
 MAX_DEPTH = 40
 SIG = 15
 
@@ -207,7 +208,7 @@ class _Parser:
             sid, _, rid = body.rpartition("/")
             return ("cref", self.resolve_ref(sid or None, rid, col))
         if k == "qid":
-            raise FormulaError(f"{v}：表id.列 只能写在 sumif、countif、total 的参数里")
+            raise FormulaError(f"{v}：表id.列 只能写在 sumif、sumifs、countif、total 的参数里")
         if k == "id":
             self.take()
             if self.peek() == ("op", "("):
@@ -226,6 +227,8 @@ class _Parser:
                         raise FormulaError(f"{name} 的参数是一列的名字，例如 {name}(金额)")
                     self.take("op", ")")
                     return ("agg", name, self.resolve(vv))
+                if name == "sumifs":
+                    return self._sumifs()
                 if name in XFUNCS:
                     self.take("op", "(")
                     cond = self._qarg(name)
@@ -265,10 +268,28 @@ class _Parser:
         raise FormulaError("公式不完整" if k is None else f"公式这里不能是 {v}")
 
 
+    def _sumifs(self):
+        """2.7.3 草：sumifs(表id.求和列, 表id.条件列, 值, …)，条件 1–SUMIFS_MAX 对，各列在同一张表，逐对等值匹配都成立的行相加。"""
+        self.take("op", "(")
+        tot = self._qarg("sumifs")
+        pairs = []
+        while self.peek() == ("op", ","):
+            self.take()
+            cond = self._qarg("sumifs")
+            self.take("op", ",")
+            pairs.append((cond, self.expr()))
+        self.take("op", ")")
+        if not 1 <= len(pairs) <= SUMIFS_MAX:
+            raise FormulaError(f"sumifs 写 sumifs(表id.求和列, 表id.条件列, 值, …)，条件 1–{SUMIFS_MAX} 对")
+        if any(c[0] != tot[0] for c, _ in pairs):
+            raise FormulaError("sumifs 的条件列与求和列要在同一张表")
+        return ("sumifs", tot, tuple(pairs))
+
     def _qarg(self, name):
         kk, vv = self.peek()
         if kk != "qid":
-            raise FormulaError(f"{name} 的这个参数写 表id.列，例如 {name}(detail.科目, 科目{', detail.金额' if name == 'sumif' else ''})")
+            raise FormulaError(f"{name} 的这个参数写 表id.列，例如 sumifs(detail.金额, detail.科目, 科目, detail.规格, 规格)" if name == "sumifs" else
+                               f"{name} 的这个参数写 表id.列，例如 {name}(detail.科目, 科目{', detail.金额' if name == 'sumif' else ''})")
         self.take()
         return self._q(vv)
 
@@ -321,7 +342,7 @@ def sheet_refs(node, acc=None):
     tag = node[0]
     if tag == "xagg":
         acc.add(node[2][0])
-    elif tag in ("sumif", "countif"):
+    elif tag in ("sumif", "countif", "sumifs"):
         acc.add(node[1][0])
     for k in _kids(node):
         sheet_refs(k, acc)
@@ -338,6 +359,8 @@ def _kids(node):
         return list(node[2])
     if tag in ("sumif", "countif"):
         return [node[2]]
+    if tag == "sumifs":
+        return [k for _, k in node[2]]
     return []
 
 
@@ -361,6 +384,9 @@ def refs(node, acc=None, rows=None):
             refs(a, acc, rows)
     elif tag in ("sumif", "countif"):
         refs(node[2], acc, rows)
+    elif tag == "sumifs":
+        for _, k in node[2]:
+            refs(k, acc, rows)
     return acc
 
 
@@ -387,7 +413,7 @@ def live_refs(node):
         return {node[1]}
     if tag in ("agg",):
         return {node[2]}
-    if tag in ("xagg", "sumif", "countif", "cref", "pref"):
+    if tag in ("xagg", "sumif", "countif", "sumifs", "cref", "pref"):
         return {"<ext>"}
     if tag == "bin" and node[1] == "*" and any(x[0] == "num" and x[1] == 0 for x in (node[2], node[3])):
         return set()
@@ -436,6 +462,15 @@ def kind_of(node, kinds, where="公式"):
             raise FormulaError(f"{tag} 的条件列与本行的值要同一类")
         if tag == "sumif" and kinds[node[3]] != "num":
             raise FormulaError("sumif 的求和列要是数值列")
+        return "num"
+    if tag == "sumifs":
+        for cond, key in node[2]:
+            k = _lit_as(kind_of(key, kinds), "text")
+            ck = kinds[cond]
+            if ck == "num" and k != "num" or ck != "num" and k == "num":
+                raise FormulaError("sumifs 的条件列与对应的值要同一类")
+        if kinds[node[1]] != "num":
+            raise FormulaError("sumifs 的求和列要是数值列")
         return "num"
     if tag == "neg":
         _need_num(kind_of(node[1], kinds), "取负")
@@ -546,6 +581,22 @@ def _xsum(ext, cond, key, tot):
     return s if tot is not None else Decimal(n)
 
 
+def _xsums(ext, tot, pairs):
+    """2.7.3 草：多条件等值匹配求和；任一个值是空 ⟹ 算不出（同 sumif）。"""
+    if any(k is None for _, k in pairs):
+        return None
+    wants = [(ext.column(c), match_key(k)) for c, k in pairs]
+    sv = ext.column(tot)
+    s, n = Decimal(0), 0
+    for i in range(len(sv)):
+        if all(cv[i] is not None and match_key(cv[i]) == w for cv, w in wants):
+            n += 1
+            if isinstance(sv[i], Decimal):
+                s += sv[i]
+    ext.matched(n)
+    return s
+
+
 def _ev(node, row, cols, ri, ext=None):
     tag = node[0]
     if tag == "cref":
@@ -557,6 +608,8 @@ def _ev(node, row, cols, ri, ext=None):
     if tag in ("sumif", "countif"):
         k = _ev(node[2], row, cols, ri, ext)
         return _xsum(ext, node[1], k, node[3] if tag == "sumif" else None)
+    if tag == "sumifs":
+        return _xsums(ext, node[1], [(c, _ev(k, row, cols, ri, ext)) for c, k in node[2]])
     if tag == "num":
         return node[1]
     if tag == "str":
@@ -670,7 +723,7 @@ def _flt(v):
 
 def _fv(node, row, cols, ri, hit, ext=None):
     tag = node[0]
-    if tag in ("cref", "pref", "xagg", "sumif", "countif"):
+    if tag in ("cref", "pref", "xagg", "sumif", "countif", "sumifs"):
         with localcontext() as c:
             c.prec = 34
             return _flt(_ev(node, {k: (Decimal(repr(v)) if isinstance(v, float) else v) for k, v in row.items()}, cols, ri, ext))
@@ -756,6 +809,8 @@ def to_excel(node, cell_of, kinds=None, agg_of=None):
         return agg_of(node[1], node[2])
     if tag in ("cref", "pref"):
         return cell_of(node[1])
+    if tag == "sumifs":
+        return agg_of(tag, node, [to_excel(k, cell_of, kinds, agg_of) for _, k in node[2]])
     if tag in ("xagg", "sumif", "countif"):
         key = to_excel(node[2], cell_of, kinds, agg_of) if tag != "xagg" else None
         return agg_of(tag, node, key)

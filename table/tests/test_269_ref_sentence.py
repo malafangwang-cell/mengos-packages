@@ -51,6 +51,7 @@ def test_only_this_sentence_changed_since_268():
         for new, old in __import__("diag").card_272_edits():   # 2.7.2 卡上改字先还原
             d = d.replace(new, old)
         d = d.replace(FINAL, OLD)
+        d = __import__("diag").strip_273(d)                     # 2.7.3 草：函数清单多 sumifs，去掉
         assert hashlib.sha256(d.encode()).hexdigest()[:16] == h, tid
 
 

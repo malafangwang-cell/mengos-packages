@@ -1,10 +1,10 @@
 """2.6.5（mengosv2 17 TL-4c 回执即模型所见）测试用的取数帮手：诊断与解释不在 output 里了，到产出文件里取。
-
 · table.build、table.export：原 output.warnings 全文在 <名>.diagnostics.json（files 里 role table.diagnostics；没有告警时不写）。
 · table.check：带全字段的逐条结果（reason、expected、actual、problems、message、self……）在 check-report.json
   （files 里 role table.check.report；只在给了 workdir 时写）。
 旧用例里断言 warnings 或 checks 诊断字段的，改为经这里取。"""
 import json
+import re
 import tempfile
 from pathlib import Path
 
@@ -22,7 +22,7 @@ def _file(out, workdir, role):
 def warnings(out, workdir):
     """build、export 的告警全文（2.6.4 的 output.warnings）；没有诊断文件 ⟹ []。"""
     d = _file(out, workdir, DIAG_ROLE)
-    return [] if d is None else d["warnings"]
+    return [] if d is None else strip_273(d["warnings"])   # 2.7.3 草：函数清单多 sumifs，去掉比旧金样
 
 
 def table_files(out):
@@ -90,6 +90,20 @@ def card_272_edits():
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
     import make_registration as MR
     return [(new, old) for old, new in reversed(MR.CARD_273)] + [(new, old) for old, new in reversed(MR.CARD_272)]   # 2.7.3 的卡上改字一并还原
+
+
+_SUMIFS_IN_LIST = re.compile(r"、sumifs(?!\()")
+
+
+def strip_273(v):
+    """2.7.3 草：可用函数清单（报错原文、卡上清单、formula_functions）多了 sumifs；去掉它比早先的钉值。"""
+    if isinstance(v, str):
+        return _SUMIFS_IN_LIST.sub("", v)
+    if isinstance(v, list):
+        return [strip_273(x) for x in v if x != "sumifs"]
+    if isinstance(v, dict):
+        return {k: strip_273(x) for k, x in v.items()}
+    return v
 
 
 def strip_272(node):

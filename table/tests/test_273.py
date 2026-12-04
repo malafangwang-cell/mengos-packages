@@ -52,3 +52,54 @@ def test_placeholders_present():
     import make_registration as MR
     assert "× ÷" in MR.CARD_273_OPS
     assert "× ÷ 也收" in F.HINT_BAD_CHAR
+
+
+# ---- sumifs（架构线 12-04 00:27 审：最多 4 对条件、单表、等值匹配，跨表逐张相加；导出照 sumif 出 SUMPRODUCT）
+def _bz(tmp_path, formula, formats=None):
+    fb = lambda i, rows: {"id": f"fb0{i}", "name": f"分部{i}", "columns": [{"key": "name", "title": "名称"}, {"key": "spec", "title": "规格/型号"},
+                                                                     {"key": "qty", "title": "数量", "type": "integer"}], "rows": rows}
+    T = {"title": "标准件", "sheets": [fb(1, [["螺栓", "M8*30", 4], ["螺栓", "M10", 2], ["垫片", "M8*30", 9]]), fb(2, [["螺栓", "M8*30", 6], ["螺母", "M8", 3]]),
+                                    {"id": "bz", "name": "标准件表", "columns": [{"key": "name", "title": "名称"}, {"key": "spec", "title": "规格/型号"},
+                                                                             {"key": "chk", "title": "复核数量", "type": "integer", "formula": formula}],
+                                     "rows": [["螺栓", "M8*30", None], ["螺栓", "M10", None], ["螺母", "M8", None], ["螺钉", "M5", None]]}]}
+    r = table_tool.run({"tool": "table.build", "payload": {"table": T, "formats": formats or []}, "workdir": str(tmp_path)})
+    assert r.get("ok"), r
+    return r["output"]
+
+
+SUMIFS_2 = "sumifs(fb01.qty, fb01.name, name, fb01.spec, spec) + sumifs(fb02.qty, fb02.name, name, fb02.spec, spec)"
+
+
+def _col(tmp_path, out, sheet="标准件表", j=2):
+    import json
+    v = json.loads((tmp_path / next(f["path"] for f in out["files"] if f["path"].endswith(".view.json"))).read_text(encoding="utf-8"))
+    return [r[j] for r in next(s for s in v["sheets"] if s["name"] == sheet)["rows"]]
+
+
+def test_sumifs_two_conditions_across_sheets_by_key(tmp_path):
+    out = _bz(tmp_path, SUMIFS_2, ["xlsx"])
+    assert out["unfilled"] == []
+    assert _col(tmp_path, out) == ["10", "2", "3", "0"]     # 垫片 M8*30 不算进螺栓；没有对上的行是 0
+
+
+def test_sumifs_excel_is_exact_match_sumproduct(tmp_path):
+    import openpyxl
+    out = _bz(tmp_path, SUMIFS_2, ["xlsx"])
+    ws = openpyxl.load_workbook(tmp_path / next(f["path"] for f in out["files"] if f["path"].endswith(".xlsx")))["标准件表"]
+    f = ws["C2"].value
+    assert "SUMIFS" not in f and "SUMIF(" not in f
+    assert f.count("SUMPRODUCT(") == 2 and "--('分部1'!$A$2:$A$4=A2),--('分部1'!$B$2:$B$4=B2),'分部1'!$C$2:$C$4" in f
+
+
+def test_sumifs_titles_also_work(tmp_path):
+    out = _bz(tmp_path, "sumifs(fb01.数量, fb01.名称, 名称) ")
+    assert _col(tmp_path, out) == ["6", "6", "0", "0"]
+
+
+@pytest.mark.parametrize("formula", ["sumifs(fb01.qty)", "sumifs(fb01.qty, fb01.name)",
+                                     "sumifs(fb01.qty, fb02.name, name)",
+                                     "sumifs(fb01.qty, fb01.name, name, fb01.spec, spec, fb01.name, name, fb01.spec, spec, fb01.name, name)",
+                                     "sumifs(fb01.name, fb01.name, name)", "sumifs(fb01.qty, fb01.qty, name)"])
+def test_sumifs_rejected_forms(tmp_path, formula):
+    out = _bz(tmp_path, formula)
+    assert out["unfilled"] and "复核数量" in out["unfilled"][0]
