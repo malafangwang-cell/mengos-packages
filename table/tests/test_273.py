@@ -132,6 +132,7 @@ def test_sheets_id_sentence_placeholder_only_on_build_card():
             if "table" in u["signature"]["input_schema"].get("properties", {})}
     assert desc["table.build"].count(MR.CARD_273_SHEETS) == 1 and MR.CARD_273_SHEETS_OLD not in desc["table.build"]
     assert all(MR.CARD_273_SHEETS not in d for t, d in desc.items() if t != "table.build")
+    assert desc["table.build"].count("title 标题（不带 base 时必填）。") == 1 and "title 标题。" not in desc["table.build"]
 
 
 def test_top_level_id_still_rejected_and_title_rule(tmp_path):

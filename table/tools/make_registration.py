@@ -389,6 +389,11 @@ CARD_273_SHEETS = ("只有一张表、而且这张表不需要 id 时，直接�
 assert TABLE_DESC_BUILD.count(CARD_273_SHEETS_OLD) == 1 and CARD_273_SHEETS_OLD not in TABLE_DESC
 TABLE_DESC_BUILD = TABLE_DESC_BUILD.replace(CARD_273_SHEETS_OLD, CARD_273_SHEETS)
 CARD_273.append((CARD_273_SHEETS_OLD, CARD_273_SHEETS))     # diag.card_272_edits() 反过来用（在 check、export 卡上是空操作）
+# 2.7.3 草（架构线 32 号第六节，12-04 00:51）：build 卡上 title 何时必填写清（schema 只在不带 base 时要求 title）。占位，随真题面那一轮一起跑，过了再送逐字。
+CARD_273_TITLE = ("title 标题。", "title 标题（不带 base 时必填）。")
+assert TABLE_DESC_BUILD.count(CARD_273_TITLE[0]) == 1 and CARD_273_TITLE[0] not in TABLE_DESC
+TABLE_DESC_BUILD = TABLE_DESC_BUILD.replace(*CARD_273_TITLE)
+CARD_273.append(CARD_273_TITLE)
 
 
 def table_def(build=False):
