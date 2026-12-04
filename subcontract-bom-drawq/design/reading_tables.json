@@ -126,7 +126,7 @@
   ],
   "checks_head": [
     "optional 颜色1 备注 单重/面积 总重 单重kg 总重kg sheet=*",
-    "unique 项名 sheet=排布事实"
+    "unique 项名 sheet=*"
   ],
   "checks_sheets": [
     "排布事实"
