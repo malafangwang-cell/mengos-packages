@@ -24,7 +24,7 @@ F1 = next(n for n in B["norms"] if "（F1）" in n)
 
 
 def test_identity():
-    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.4.11-step1", "beta", ["table"])
+    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.4.12-step1", "beta", ["table"])
     assert M["tools"] == [] and M["types"] == [] and M["tools_lock"] == {"covers": []}
 
 
@@ -204,7 +204,8 @@ def test_head_checks_only_optional():
     e = M["checks"][0]["expect"]
     assert e[0].startswith("optional ") and e[0].endswith(" sheet=*")
     assert not any(x.startswith("rows sheet=") and "readings" not in x for x in e)
-    assert all(x.split()[1].startswith("排布事实/") for x in e[1:-1])
+    assert e[1] == "unique 项名 sheet=排布事实"           # 架构线 47 号第十节：项名重复用现成 unique 报
+    assert all(x.split()[1].startswith("排布事实/") for x in e[2:-1])
 
 
 def test_d13_row_marks_equal_receipt_row_index():

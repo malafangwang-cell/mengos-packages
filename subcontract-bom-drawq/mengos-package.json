@@ -1,11 +1,11 @@
 {
   "package": "subcontract-bom-drawq",
-  "version": "0.4.11-step1",
+  "version": "0.4.12-step1",
   "publisher": "mengos",
   "scope": "public",
   "title": "分包分解单规范",
   "summary": "规范分包分解单的产出：工作簿的表序与列、编号、拆表与合并、损耗与取整、选件与配套、交付前核对与问题表，以及开任务时须备的规格库与工程图。适用于按标准构件目录、阵列排布、以焊接结构件加紧固件为主的产品（如货架、立库）；不覆盖输送线类装配产品，不覆盖三级以上层级。",
-  "content_hash": "49b6206894722dfd6d0437dae7901c675614f6b5c294e8a167d26b4a01d1c68c",
+  "content_hash": "797a2ed1cc2715a0e4644eb0a1f41f70a1d864b470ff707dfd30f948485a97ff",
   "types": [],
   "uses_platform_types": [],
   "tools": [],
@@ -124,6 +124,7 @@
       "for": "table",
       "expect": [
         "optional 颜色1 备注 单重/面积 总重 单重kg 总重kg sheet=*",
+        "unique 项名 sheet=排布事实",
         "cell 排布事实/每排立柱片数/值 = 排布事实/列数/值 + 1",
         "cell 排布事实/列数/值 = 排布事实/总长/值 / 排布事实/列距/值",
         "cell 排布事实/横梁层数/值 = 排布事实/层段数/值 + 1",
