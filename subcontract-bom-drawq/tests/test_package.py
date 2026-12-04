@@ -24,7 +24,7 @@ F1 = next(n for n in B["norms"] if "（F1）" in n)
 
 
 def test_identity():
-    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.4.8-step1", "beta", ["table"])
+    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.4.9-step1", "beta", ["table"])
     assert M["tools"] == [] and M["types"] == [] and M["tools_lock"] == {"covers": []}
 
 
@@ -41,7 +41,7 @@ def test_shared_norms_and_checks_identical_to_base():
     diff = [i for i, (a, b) in enumerate(zip(M["norms"][:NB], B["norms"])) if a != b]
     # 48 号第 1、2 条（实验句）：D13、G1 各改一处
     assert ["（D13）" in B["norms"][diff[0]], "（G1）" in B["norms"][diff[1]], len(diff)] == [True, True, 2]
-    assert "列为项名、值，项名照下面的写法；值格只写格公式。" in M["norms"][diff[0]]
+    assert "列为项名、值，项名照下面的写法；值格写格公式或回执引用。" in M["norms"][diff[0]]
     assert "每项事实写明出处视图" not in M["norms"][diff[1]]
     assert M["norms"][NB:] == gen_pack.build_norms(RT)
 
