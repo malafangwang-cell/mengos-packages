@@ -142,3 +142,42 @@ def test_top_level_id_still_rejected_and_title_rule(tmp_path):
     assert r["error"]["where"] == "table.id" and r["error"]["message"].startswith("不认识的字段：id")
     r = table_tool.run({"tool": "table.build", "payload": {"table": {"sheets": [{"id": "a", "name": "x", **one}]}}, "workdir": str(tmp_path)})
     assert r["error"] == {"code": "BAD_INPUT", "message": "必填", "where": "table.title"}
+
+
+# ---- 同名行（架构线 42 号第五节）：所要那一格有值的都相等就取第一行有值的；不等或全空照旧 dup
+def _dup(tmp_path, b_val):
+    T = {"title": "读数", "sheets": [
+        {"id": "duqi", "name": "读数表", "columns": [{"title": "量"}, {"title": "读法"}, {"key": "value", "title": "值", "type": "number"}],
+         "rows": [["下立柱高", "a", 3], ["下立柱高", "b", b_val], ["上立柱高", "a", 2]]},
+        {"id": "out", "name": "出量表", "columns": [{"title": "名称"}, {"title": "高", "type": "number"}],
+         "rows": [{"名称": "立柱", "高": {"$expr": "读数表/下立柱高/value + 读数表/上立柱高/value"}}]}]}
+    r = table_tool.run({"tool": "table.build", "payload": {"table": T, "formats": []}, "workdir": str(tmp_path)})
+    assert r.get("ok"), r
+    return r["output"]
+
+
+@pytest.mark.parametrize("b_val,ok", [(3, True), (None, True), (4, False)])
+def test_same_name_rows_equal_values_resolve(tmp_path, b_val, ok):
+    out = _dup(tmp_path, b_val)
+    if ok:
+        assert out["unfilled"] == []
+        assert _col(tmp_path, out, "出量表", 1) == ["5"]
+    else:
+        assert out["unfilled"] == ["出量表/立柱/高 没有算出值"]
+
+
+def test_same_name_rows_all_empty_still_dup(tmp_path):
+    T = {"title": "读数", "sheets": [
+        {"id": "duqi", "name": "读数表", "columns": [{"title": "量"}, {"key": "value", "title": "值", "type": "number"}],
+         "rows": [["h", None], ["h", None]]},
+        {"id": "out", "name": "出量表", "columns": [{"title": "名称"}, {"title": "高", "type": "number"}],
+         "rows": [{"名称": "x", "高": {"$expr": "读数表/h/value + 1"}}]}]}
+    r = table_tool.run({"tool": "table.build", "payload": {"table": T, "formats": []}, "workdir": str(tmp_path)})
+    assert r["output"]["unfilled"] == ["出量表/x/高 没有算出值"]
+
+
+def test_unfilled_single_placeholder(tmp_path):
+    """架构线 42 号第六节：最上一层没有收的键，未填项补“带 base 时写成 null 去掉”（占位，送逐字批中）。"""
+    T = {"title": "t", "rows": [["1"]], "sheets": [{"id": "a", "name": "x", "columns": ["名"], "rows": [["1"]]}]}
+    r = table_tool.run({"tool": "table.build", "payload": {"table": T, "formats": []}, "workdir": str(tmp_path)})
+    assert r["output"]["unfilled"][0] == "表的最上一层的 rows 没有收：有 sheets 时这些写进各张表里；最上一层的这几个键要去掉，带 base 时把它们各写成 null"

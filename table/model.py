@@ -1197,7 +1197,12 @@ def locate(t, addr):
         hit = [ri for ri, r in enumerate(rows) if r is not None and any(isinstance(v, str) and squash(v) == rn for v in r[:3])]
         exact = True
         if len(hit) > 1:
-            raise LocateFail("dup", addr, len(hit), True)
+            # 2.7.3 草（架构线 42 号第五节）：前三列同名的几行里，所要那一格有值的都相等 ⟹ 取第一行有值的；
+            #   有值而不相等、或者全都没值，照旧 dup（drawq 读数表一个量的几种读法各占一行、名字相同）。
+            got = [ri for ri in hit if j < len(rows[ri]) and rows[ri][j] is not None]
+            if not got or len({squash(rows[ri][j]) if isinstance(rows[ri][j], str) else rows[ri][j] for ri in got}) != 1:
+                raise LocateFail("dup", addr, len(hit), True)
+            hit = got
     if not hit:
         raise LocateFail("row", addr)
     return sh, hit[0], j
@@ -2784,7 +2789,8 @@ def _ri_of_src(sh, src_row):
 #   不写原因、不写改法；原因照旧记下，进回执 warnings（unfilled_warnings），供人查，不进引擎残差。改句只改这几个常量。
 #   U1 {格} 未填　U2 表 {id或“名”} 没有数据行　U3 {格} 没有收　U4 表 {名} 第 {n} 行没有收
 #   U5 表 {id} 列 {key}（{title}）的公式没有算出值　U6 {格} 没有算出值（expr_fail_notes）　U7 表的最上一层的 {键、键} 没有收
-UNFILLED_SINGLE = "表的最上一层的 {keys} 没有收"
+# 2.7.3 草（架构线 42 号第六节，送负责人逐字批中）：补“带 base 时写成 null 去掉”。占位，批下来前不入册。原句“表的最上一层的 {keys} 没有收”。
+UNFILLED_SINGLE = "表的最上一层的 {keys} 没有收：有 sheets 时这些写进各张表里；最上一层的这几个键要去掉，带 base 时把它们各写成 null"
 UNFILLED_FORMULA = "表 {label} 列 {key}（{title}）的公式没有算出值"
 # 2.6.6（mengosv2 实验-残差口径对照 §16.4–16.5；立法者 2026-12-02 批句式）：“公式算得出”拆成子要求，逐条报未满足的那一处；
 #   不给“（可用：…）”的复述、现值、改法、原因。判定取求值器的结构化结果（FormulaError.fns、t.expr_fail 的种类），不解析原因文本。
