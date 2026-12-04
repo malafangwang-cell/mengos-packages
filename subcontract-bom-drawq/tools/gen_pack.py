@@ -1,4 +1,4 @@
-# 承: 立法草案《读图器2.2 S5至S8》S5-3（2.2 专用规范包的 model 节）+ S5-2 ⑫（17 TL-31 ⑫ 稿）· 层: T 纯规范包·生成器 + 读图器落地 D-2（读数表、人补表模板与规范句，逐字待 K-4） · 版本: subcontract-bom-drawq/0.3.1
+# 承: 立法草案《读图器2.2 S5至S8》S5-3（2.2 专用规范包的 model 节）+ S5-2 ⑫（17 TL-31 ⑫ 稿）· 层: T 纯规范包·生成器 + 读图器落地 D-2（读数表、人补表模板与规范句，逐字待 K-4） · 版本: subcontract-bom-drawq/0.4.1
 """生成本包清单 mengos-package.json：条文、核对项与 for 原样取自 subcontract-bom 的清单（它们由那个包的 tools/gen_pack.py
 从 design/tables.json 生成），model 的参数名与 F1 的关系从同一份 tables.json 生成；tables.json 里没有的 model 数据在 design/model.json。
 本包专有的条文（读数表、人补表模板与三句规范句，D-2）在 design/reading_tables.json，接在共用条文之后；共用条文一字不动。
@@ -14,8 +14,8 @@ from pathlib import Path
 
 # impl: S5-3, 承立法草案 S5-3 包名（待裁 L 已裁：subcontract-bom-drawq）——包名只在这里定义一次
 PACKAGE = "subcontract-bom-drawq"
-# impl: S5-3, 承立法草案 S5-3 版本；D-2 加专有条文 ⟹ 0.2.0；E11 加 tool_inputs ⟹ 0.3.0；R2.6 澄清（实验，不入册，供 9e0a416cb 的 B 栈装）⟹ 0.3.1
-VERSION = "0.3.1"
+# impl: S5-3, 承立法草案 S5-3 版本；D-2 加专有条文 ⟹ 0.2.0；E11 加 tool_inputs ⟹ 0.3.0；S-C1 加 console ⟹ 0.4.0；R2.6 澄清（实验，不入册）⟹ 0.4.1
+VERSION = "0.4.1"
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT.parent / "subcontract-bom"          # 同源：0.6.x 的清单与 tables.json，只读
@@ -76,7 +76,7 @@ def build_norms(extra: dict) -> list:
 
 # impl: S5-3, 承立法草案 S5-3（norms、checks 同源；subcontract-bom 0.6.x 一字不改）；D-2：专有条文接在共用条文之后
 def build_manifest(base: dict, model: dict, content_hash: str, own_norms: list, ref_only: list | None = None,
-                   own_checks: list | None = None, tool_inputs: list | None = None) -> dict:
+                   own_checks: list | None = None, tool_inputs: list | None = None, console: dict | None = None) -> dict:
     out = {}
     for k, v in base.items():
         out[k] = {"package": PACKAGE, "version": VERSION, "content_hash": content_hash}.get(k, v)
@@ -90,6 +90,8 @@ def build_manifest(base: dict, model: dict, content_hash: str, own_norms: list, 
         out["ref_only"] = list(ref_only)
     if tool_inputs:                                   # E11（EG-12，17 TL-31 tool_inputs）：调 drawq.readings 时 reads 由引擎照 model.branches 填，接在 ref_only 之后
         out["tool_inputs"] = list(tool_inputs)
+    if console:                                       # S-C1（EG-5，17 TL-31 console）：本包所用的 drawq.readings 对应超级线控制台，接在 tool_inputs 之后
+        out["console"] = dict(console)
     return out
 
 
@@ -100,7 +102,7 @@ if __name__ == "__main__":
     tables = json.loads((BASE / "design" / "tables.json").read_text(encoding="utf-8"))
     extra = json.loads((ROOT / "design" / "model.json").read_text(encoding="utf-8"))
     own = json.loads((ROOT / "design" / "reading_tables.json").read_text(encoding="utf-8"))
-    m = build_manifest(apply_shared_edits(base, own), build_model(tables, extra), old.get("content_hash", ""), build_norms(own), own.get("ref_only"), own.get("checks"), own.get("tool_inputs"))
+    m = build_manifest(apply_shared_edits(base, own), build_model(tables, extra), old.get("content_hash", ""), build_norms(own), own.get("ref_only"), own.get("checks"), own.get("tool_inputs"), own.get("console"))
     mp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print("norms", len(m["norms"]), "checks", len(m["checks"][0]["expect"]), "params", len(m["model"]["params"]),
           "relations", len(m["model"]["relations"]), "branches", len(m["model"]["branches"]))

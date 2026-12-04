@@ -129,5 +129,11 @@
         "query": "query"
       }
     }
-  ]
+  ],
+  "console": {
+    "id": "drawq-console",
+    "tools": [
+      "drawq.readings"
+    ]
+  }
 }
