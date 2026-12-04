@@ -24,14 +24,15 @@ F1 = next(n for n in B["norms"] if "（F1）" in n)
 
 
 def test_identity():
-    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.4.2", "beta", ["table"])
+    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.4.3", "beta", ["table"])
     assert M["tools"] == [] and M["types"] == [] and M["tools_lock"] == {"covers": []}
 
 
 def test_shared_norms_and_checks_identical_to_base():
     """S5-3：共用条文、核对项与 0.6.x 逐字相同；title、summary 也照原文（模型可见，不改写）。D-2 的专有条文只接在共用条文之后。
     12-03 用户裁定：共用条文只 D13 改一处，与 subcontract-bom 0.7.0 同一句（读出量的值格用出表式子引用读数表的格）。"""
-    assert M["checks"] == [{**B["checks"][0], "expect": B["checks"][0]["expect"] + ["rows sheet=readings min=0"]}]   # E-2 E2-6：末尾加读数表那条
+    # E-2 E2-6：末尾加读数表那条；44 号第八节二：最前面加缺表核对（七张分部表 min=1，标准件表、问题表 min=0）与可整列为空的列
+    assert M["checks"] == [{**B["checks"][0], "expect": RT["checks_head"] + B["checks"][0]["expect"] + ["rows sheet=readings min=0"]}]
     for k in ("for", "title", "summary", "publisher", "scope", "uses_platform_types"):
         assert M[k] == B[k], k
     diff = [i for i, (a, b) in enumerate(zip(M["norms"][:NB], B["norms"])) if a != b]
@@ -43,7 +44,7 @@ def test_shared_norms_and_checks_identical_to_base():
 
 def test_manifest_is_generated():
     """清单就是生成器的产物（改 tables.json、model.json 或 0.6.x 条文后没重跑生成器 ⟹ 红）。"""
-    want = gen_pack.build_manifest(gen_pack.apply_shared_edits(B, RT), gen_pack.build_model(T, X), M["content_hash"], gen_pack.build_norms(RT), RT.get("ref_only"), RT.get("checks"), RT.get("tool_inputs"), RT.get("console"))
+    want = gen_pack.build_manifest(gen_pack.apply_shared_edits(B, RT), gen_pack.build_model(T, X), M["content_hash"], gen_pack.build_norms(RT), RT.get("ref_only"), RT.get("checks"), RT.get("tool_inputs"), RT.get("console"), RT.get("checks_head"))
     assert json.dumps(want, ensure_ascii=False, indent=2) == json.dumps(M, ensure_ascii=False, indent=2)
 
 
@@ -191,3 +192,12 @@ def test_sc1_console_is_drawq_console():
     """S-C1（EG-5，17 TL-31 console）：只这一段，排在最后；drawq.readings 对应超级线控制台 drawq-console。"""
     assert M["console"] == {"id": "drawq-console", "tools": ["drawq.readings"]}
     assert list(M)[-1] == "console"
+
+
+def test_head_checks_missing_sheets_first():
+    """44 号第八节二：缺表核对用现成的 rows sheet=表名，排在核对清单最前面；表名照任务原文的七张分部表（带顿号的照写）。"""
+    head = M["checks"][0]["expect"][:10]
+    parts = ["01立柱", "02横梁", "03背交叉", "04吊梁、天轨", "05三脚架", "06地轨", "07撞头"]
+    assert head[:7] == [f"rows sheet={p} min=1" for p in parts]
+    assert head[7:9] == ["rows sheet=标准件表 min=0", "rows sheet=问题表 min=0"]
+    assert head[9].startswith("optional ") and head[9].endswith(" sheet=*")

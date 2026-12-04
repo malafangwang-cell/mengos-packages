@@ -15,7 +15,7 @@ from pathlib import Path
 # impl: S5-3, 承立法草案 S5-3 包名（待裁 L 已裁：subcontract-bom-drawq）——包名只在这里定义一次
 PACKAGE = "subcontract-bom-drawq"
 # impl: S5-3, 承立法草案 S5-3 版本；D-2 加专有条文 ⟹ 0.2.0；E11 加 tool_inputs ⟹ 0.3.0；S-C1 加 console ⟹ 0.4.0
-VERSION = "0.4.2"
+VERSION = "0.4.3"   # 0.4.3：核对清单最前面加缺表核对与可整列为空的列（架构线 44 号第八节二、第十三节三）
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT.parent / "subcontract-bom"          # 同源：0.6.x 的清单与 tables.json，只读
@@ -76,15 +76,16 @@ def build_norms(extra: dict) -> list:
 
 # impl: S5-3, 承立法草案 S5-3（norms、checks 同源；subcontract-bom 0.6.x 一字不改）；D-2：专有条文接在共用条文之后
 def build_manifest(base: dict, model: dict, content_hash: str, own_norms: list, ref_only: list | None = None,
-                   own_checks: list | None = None, tool_inputs: list | None = None, console: dict | None = None) -> dict:
+                   own_checks: list | None = None, tool_inputs: list | None = None, console: dict | None = None,
+                   head_checks: list | None = None) -> dict:
     out = {}
     for k, v in base.items():
         out[k] = {"package": PACKAGE, "version": VERSION, "content_hash": content_hash}.get(k, v)
         if k == "norms":
             out[k] = list(v) + list(own_norms)
         if k == "checks":
-            if own_checks:                            # E-2 E2-6：本包的核对项接在共用核对项末尾
-                out[k] = [{**v[0], "expect": list(v[0]["expect"]) + list(own_checks)}] + list(v[1:])
+            if own_checks or head_checks:             # E-2 E2-6：本包的核对项接在共用核对项末尾；44 号第八节二：缺表、可空列放最前面
+                out[k] = [{**v[0], "expect": list(head_checks or []) + list(v[0]["expect"]) + list(own_checks or [])}] + list(v[1:])
             out["model"] = model
     if ref_only:                                      # E-2（E2-7）：本包的只收引用声明，接在 model 之后
         out["ref_only"] = list(ref_only)
@@ -102,7 +103,7 @@ if __name__ == "__main__":
     tables = json.loads((BASE / "design" / "tables.json").read_text(encoding="utf-8"))
     extra = json.loads((ROOT / "design" / "model.json").read_text(encoding="utf-8"))
     own = json.loads((ROOT / "design" / "reading_tables.json").read_text(encoding="utf-8"))
-    m = build_manifest(apply_shared_edits(base, own), build_model(tables, extra), old.get("content_hash", ""), build_norms(own), own.get("ref_only"), own.get("checks"), own.get("tool_inputs"), own.get("console"))
+    m = build_manifest(apply_shared_edits(base, own), build_model(tables, extra), old.get("content_hash", ""), build_norms(own), own.get("ref_only"), own.get("checks"), own.get("tool_inputs"), own.get("console"), own.get("checks_head"))
     mp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print("norms", len(m["norms"]), "checks", len(m["checks"][0]["expect"]), "params", len(m["model"]["params"]),
           "relations", len(m["model"]["relations"]), "branches", len(m["model"]["branches"]))

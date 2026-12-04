@@ -103,6 +103,18 @@
       "at": "/table/sheets/readings/rows"
     }
   ],
+  "checks_head": [
+    "rows sheet=01立柱 min=1",
+    "rows sheet=02横梁 min=1",
+    "rows sheet=03背交叉 min=1",
+    "rows sheet=04吊梁、天轨 min=1",
+    "rows sheet=05三脚架 min=1",
+    "rows sheet=06地轨 min=1",
+    "rows sheet=07撞头 min=1",
+    "rows sheet=标准件表 min=0",
+    "rows sheet=问题表 min=0",
+    "optional 颜色1 备注 单重/面积 总重 单重kg 总重kg sheet=*"
+  ],
   "checks": [
     "rows sheet=readings min=0"
   ],
