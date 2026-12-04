@@ -24,7 +24,7 @@ F1 = next(n for n in B["norms"] if "（F1）" in n)
 
 
 def test_identity():
-    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.4.9-step1", "beta", ["table"])
+    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.4.10-step1", "beta", ["table"])
     assert M["tools"] == [] and M["types"] == [] and M["tools_lock"] == {"covers": []}
 
 
@@ -48,7 +48,7 @@ def test_shared_norms_and_checks_identical_to_base():
 
 def test_manifest_is_generated():
     """清单就是生成器的产物（改 tables.json、model.json 或 0.6.x 条文后没重跑生成器 ⟹ 红）。"""
-    want = gen_pack.build_manifest(gen_pack.apply_shared_edits(B, RT), gen_pack.build_model(T, X), M["content_hash"], gen_pack.build_norms(RT), RT.get("ref_only"), RT.get("checks"), RT.get("tool_inputs"), RT.get("console"), RT.get("checks_head"), RT.get("checks_sheets"))
+    want = gen_pack.build_manifest(gen_pack.mark_rows(gen_pack.apply_shared_edits(B, RT), RT, gen_pack.build_model(T, X)), gen_pack.build_model(T, X), M["content_hash"], gen_pack.build_norms(RT), RT.get("ref_only"), RT.get("checks"), RT.get("tool_inputs"), RT.get("console"), RT.get("checks_head"), RT.get("checks_sheets"))
     assert json.dumps(want, ensure_ascii=False, indent=2) == json.dumps(M, ensure_ascii=False, indent=2)
 
 
@@ -119,8 +119,7 @@ PENDING = "【逐字待定（K-4）】"
 NORM_FORM = re.compile(r"^\[(定义|约束|形态)\] (\S[\s\S]*)$")   # mengosv2 engine/tools/installer/norms.ts 的条目体例
 # K-4 定稿句（2026-12-03 用户回“照建议”），超级线句：K4-01、02、04、05、06、07、08（K4-03 人补只放 2.1 线）
 RD1 = ("[形态] （RD1）读数表：表 id 写 readings，表名“读数表”，列依次为 name（量名）、how（读法）、state（来历）、where（出处）、value（读数），"
-       "列的 key 照这五个英文名写；value 列必填。行是取数回执里 readings.rows 那一整块"
-       "：rows 写 {\"$ref\": \"回执id#/readings/rows\"}，回执id 是输入材料里 content 以“drawq.readings(”开头的那一条的 id")   # 0.4.7-step1：48 号第 6 条（实验句）   # 12-03 用户定稿，与 subcontract-bom 0.7.0 Q1 同句
+       "列的 key 照这五个英文名写；value 列必填。行是取数回执里 readings.rows 那一整块")   # 12-03 用户定稿；0.4.10-step1 撤回 48 号第 6 条   # 12-03 用户定稿，与 subcontract-bom 0.7.0 Q1 同句
 K4 = [
     "[约束] （RD2）读数表的数只许整块引用取数工具的回执，不得逐格填写，不得改写。",
     "[约束] （RD3）出表的数量只许用式子引用读数表的格。",
@@ -206,3 +205,22 @@ def test_head_checks_only_optional():
     assert e[0].startswith("optional ") and e[0].endswith(" sheet=*")
     assert not any(x.startswith("rows sheet=") and "readings" not in x for x in e)
     assert all(x.split()[1].startswith("排布事实/") for x in e[1:-1])
+
+
+def test_d13_row_marks_equal_receipt_row_index():
+    """48 号第 11 条（丙）：D13 读出量清单里每个“量名（行 N）”的 N = 该量第一条读法在 model.branches 里的下标；
+    drawq.readings 按 reads 次序出 readings.rows（读不出的也占一行），E11 tool_inputs 按 model.branches 次序填 reads，所以 N 就是回执 rows 下标。"""
+    import re
+    d13 = next(n for n in M["norms"] if "（D13）" in n)
+    br = M["model"]["branches"]
+    lst = d13[d13.index("见 G3）：") + len("见 G3）："):d13.index("。推算量")]
+    marks = re.findall(r"([^、（）]+)（行 (\d+)）", lst)
+    assert len(marks) >= 10
+    for name, n in marks:
+        n = int(n)
+        assert br[n]["param"] == name, (name, n)
+        assert all(b["param"] != name for b in br[:n]), name          # 只标第一条
+    ex = re.search(r'如(\S+?)（行 (\d+)）写 \{"\$ref": "#/readings/rows/(\d+)/value"\}', d13)
+    assert ex and ex.group(2) == ex.group(3) and br[int(ex.group(2))]["param"] == ex.group(1)
+    assert "从 0" not in d13 and "从0" not in d13
+    assert M["tool_inputs"] == [{"tool": "drawq.readings", "at": "/reads", "from": "/model/branches", "fields": {"key": "id", "name": "param", "query": "query"}}]

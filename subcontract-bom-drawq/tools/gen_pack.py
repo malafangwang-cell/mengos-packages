@@ -15,7 +15,7 @@ from pathlib import Path
 # impl: S5-3, 承立法草案 S5-3 包名（待裁 L 已裁：subcontract-bom-drawq）——包名只在这里定义一次
 PACKAGE = "subcontract-bom-drawq"
 # impl: S5-3, 承立法草案 S5-3 版本；D-2 加专有条文 ⟹ 0.2.0；E11 加 tool_inputs ⟹ 0.3.0；S-C1 加 console ⟹ 0.4.0
-VERSION = "0.4.9-step1"   # 实验版：0.4.8-step1 + 48 号第 8 条 D13 开头半句；0.4.8-step1 = 0.4.7-step1 + 48 号第 7 条 D13 括号段；0.4.7-step1 = 0.4.6-step1 + 量清单补 4 条读法（横梁净长CE、水平交叉列数与层数、背交叉列数）+ 48 号第 6 条 RD1 末句；分步做第一步（架构线 47 号第六节）；0.4.2 + 48 号 D13、G1；头只留 optional 一行；共用核对项只留排布事实表的（checks_sheets）；不入册不推
+VERSION = "0.4.10-step1"   # 实验版：0.4.9-step1 + 48 号第 11 条（丙：D13 读出量标行号、值格按位置引用回执），RD1 末句撤回；0.4.9-step1 = 0.4.8-step1 + 48 号第 8 条 D13 开头半句；0.4.8-step1 = 0.4.7-step1 + 48 号第 7 条 D13 括号段；0.4.7-step1 = 0.4.6-step1 + 量清单补 4 条读法（横梁净长CE、水平交叉列数与层数、背交叉列数）+ 48 号第 6 条 RD1 末句；分步做第一步（架构线 47 号第六节）；0.4.2 + 48 号 D13、G1；头只留 optional 一行；共用核对项只留排布事实表的（checks_sheets）；不入册不推
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT.parent / "subcontract-bom"          # 同源：0.6.x 的清单与 tables.json，只读
@@ -54,7 +54,7 @@ def template_norm(t: dict, pending: str) -> str:
     body = (f"{t['table']}：表 id 写 {t['id']}，表名“{t['table']}”，列依次为 "
             + "、".join(f"{c['key']}（{c['title']}）" for c in cols)
             + f"，列的 key 照这{num}个英文名写；" + (f"{req[0]} 列必填。" if req else "各列都不必填。")
-            + f"行是取数回执里 {t['block']} 那一整块" + t.get("tail", ""))   # tail：48 号第 6 条（实验句）
+            + f"行是取数回执里 {t['block']} 那一整块")
     return f"[形态] （{t['clause']}）{'' if t.get('final') else pending}{body}"
 
 
@@ -65,6 +65,35 @@ def apply_shared_edits(base: dict, extra: dict) -> dict:
         hit = [i for i, n in enumerate(norms) if f"（{e['clause']}）" in n]
         assert len(hit) == 1 and norms[hit[0]].count(e["old"]) == 1, e["clause"]
         norms[hit[0]] = norms[hit[0]].replace(e["old"], e["new"])
+    return {**base, "norms": norms}
+
+
+# 48 号第 11 条（丙，实验）：读出量清单里量清单管得到的项名后加“（行 N）”，N 按 model.branches 次序算（= 取数回执 readings.rows 下标）
+def row_of(model: dict) -> dict:
+    out = {}
+    for i, b in enumerate(model["branches"]):
+        out.setdefault(b["param"], i)              # 一个量有几条读法的只标第一条
+    return out
+
+
+def mark_rows(base: dict, extra: dict, model: dict) -> dict:
+    rm = extra.get("row_marks")
+    if not rm:
+        return base
+    rows = row_of(model)
+    norms = list(base["norms"])
+    hit = [i for i, n in enumerate(norms) if f"（{rm['clause']}）" in n]
+    assert len(hit) == 1, rm["clause"]
+    n = norms[hit[0]]
+    a = n.index(rm["list_from"])
+    b = n.index(rm["list_after"], a) + len(rm["list_after"])
+    c = n.index(rm["list_end"], b)
+    items = n[b:c].split("、")
+    items = [f"{x}（行 {rows[x]}）" if x in rows else x for x in items]
+    ex = rm["example"]
+    assert n.count(rm["placeholder"]) == 1 and ex in rows
+    head = n[:b].replace(rm["placeholder"], f'{ex}（行 {rows[ex]}）写 {{"$ref": "#/readings/rows/{rows[ex]}/value"}}')
+    norms[hit[0]] = head + "、".join(items) + n[c:]
     return {**base, "norms": norms}
 
 
@@ -106,7 +135,8 @@ if __name__ == "__main__":
     tables = json.loads((BASE / "design" / "tables.json").read_text(encoding="utf-8"))
     extra = json.loads((ROOT / "design" / "model.json").read_text(encoding="utf-8"))
     own = json.loads((ROOT / "design" / "reading_tables.json").read_text(encoding="utf-8"))
-    m = build_manifest(apply_shared_edits(base, own), build_model(tables, extra), old.get("content_hash", ""), build_norms(own), own.get("ref_only"), own.get("checks"), own.get("tool_inputs"), own.get("console"), own.get("checks_head"), own.get("checks_sheets"))
+    model = build_model(tables, extra)
+    m = build_manifest(mark_rows(apply_shared_edits(base, own), own, model), model, old.get("content_hash", ""), build_norms(own), own.get("ref_only"), own.get("checks"), own.get("tool_inputs"), own.get("console"), own.get("checks_head"), own.get("checks_sheets"))
     mp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print("norms", len(m["norms"]), "checks", len(m["checks"][0]["expect"]), "params", len(m["model"]["params"]),
           "relations", len(m["model"]["relations"]), "branches", len(m["model"]["branches"]))
