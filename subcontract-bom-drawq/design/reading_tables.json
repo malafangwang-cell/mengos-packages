@@ -129,7 +129,8 @@
     "unique 项名 sheet=*"
   ],
   "checks_sheets": [
-    "排布事实"
+    "排布事实",
+    "总清单"
   ],
   "checks": [
     "rows sheet=readings min=0"

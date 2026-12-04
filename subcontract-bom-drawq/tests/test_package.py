@@ -24,7 +24,7 @@ F1 = next(n for n in B["norms"] if "（F1）" in n)
 
 
 def test_identity():
-    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.4.13-step1", "beta", ["table"])
+    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.4.14-step2", "beta", ["table"])
     assert M["tools"] == [] and M["types"] == [] and M["tools_lock"] == {"covers": []}
 
 
@@ -34,7 +34,7 @@ def test_shared_norms_and_checks_identical_to_base():
     # E-2 E2-6：末尾加读数表那条；44 号第八节二：最前面加缺表核对（七张分部表 min=1，标准件表、问题表 min=0）与可整列为空的列
     # 0.4.6-step1（分步做第一步）：共用核对项只留核排布事实表的
     keep = [x for x in B["checks"][0]["expect"] if x.split()[1].split("/")[0] in RT["checks_sheets"]]
-    assert RT["checks_sheets"] == ["排布事实"] and len(keep) == 25
+    assert RT["checks_sheets"] == ["排布事实", "总清单"] and len(keep) == 25 + 54
     assert M["checks"] == [{**B["checks"][0], "expect": RT["checks_head"] + keep + ["rows sheet=readings min=0"]}]
     for k in ("for", "title", "summary", "publisher", "scope", "uses_platform_types"):
         assert M[k] == B[k], k
@@ -205,7 +205,7 @@ def test_head_checks_only_optional():
     assert e[0].startswith("optional ") and e[0].endswith(" sheet=*")
     assert not any(x.startswith("rows sheet=") and "readings" not in x for x in e)
     assert e[1] == "unique 项名 sheet=*"           # 架构线 47 号第十节：项名重复用现成 unique 报
-    assert all(x.split()[1].startswith("排布事实/") for x in e[2:-1])
+    assert all(x.split()[1].split("/")[0] in ("排布事实", "总清单") for x in e[2:-1])
 
 
 def test_d13_row_marks_equal_receipt_row_index():
