@@ -2364,7 +2364,9 @@ class _Book:
         return [r[j] for r in o.rows]
 
     def matched(self, n):
-        self.n = n if self.n is None else min(self.n, n)
+        # 2.7.3 草（架构线 12-04 00:33）：按这一格的整条公式判——式里的跨表汇总全都一行也对不上才记 0（取最多的那次），
+        #   原来取最少的那次，几张表相加时只要有一张对不上就报 ref_no_match。
+        self.n = n if self.n is None else max(self.n, n)
 
     def cell(self, loc):
         raise F.FormulaError("列公式不能引用某一格")

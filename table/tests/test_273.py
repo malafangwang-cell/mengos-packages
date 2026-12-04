@@ -103,3 +103,21 @@ def test_sumifs_titles_also_work(tmp_path):
 def test_sumifs_rejected_forms(tmp_path, formula):
     out = _bz(tmp_path, formula)
     assert out["unfilled"] and "复核数量" in out["unfilled"][0]
+
+
+def _nomatch(tmp_path, out):
+    import json
+    p = next((f["path"] for f in out["files"] if f["path"].endswith(".diagnostics.json")), None)
+    ws = [] if p is None else json.loads((tmp_path / p).read_text(encoding="utf-8"))["warnings"]
+    return [w["message"] for w in ws if w["code"] == "ref_no_match"]
+
+
+def test_ref_no_match_judged_on_whole_formula(tmp_path):
+    """架构线 12-04 00:33：几张表的汇总相加，只在其中一张对上的行不报；整条式子都对不上的行（螺钉 M5）才报，原句不变。"""
+    out = _bz(tmp_path, SUMIFS_2)
+    assert _nomatch(tmp_path, out) == ["“复核数量”的跨表汇总在第 4 行一行也对不上（结果为 0）；请核对两张表的写法是否一致"]
+
+
+def test_ref_no_match_single_summary_unchanged(tmp_path):
+    out = _bz(tmp_path, "sumifs(fb02.qty, fb02.name, name, fb02.spec, spec)")
+    assert _nomatch(tmp_path, out) == ["“复核数量”的跨表汇总在第 2 行、第 4 行一行也对不上（结果为 0）；请核对两张表的写法是否一致"]
