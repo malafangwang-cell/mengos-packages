@@ -1,4 +1,4 @@
-# 承: 立法草案《读图器2.2 S5至S8》S5-3 验收 4（共用条文与 0.6.0 逐字相同、同源生成）+ 契约 CT-M4、CT-T2 · 层: T 纯规范包·测试 + 读图器落地 D-2 · 版本: subcontract-bom-drawq/0.4.1
+# 承: 立法草案《读图器2.2 S5至S8》S5-3 验收 4（共用条文与 0.6.0 逐字相同、同源生成）+ 契约 CT-M4、CT-T2 · 层: T 纯规范包·测试 + 读图器落地 D-2 · 版本: subcontract-bom-drawq/0.4.0
 """本包清单自检。subcontract-bom 在包仓里与本包同级（生成器读它的清单与 tables.json）。
 content_hash 照安装器口径算（mengosv2 engine/tools/package-hash.ts），由安装器的上传核对复核，不在这里另写一份。"""
 import json
@@ -24,23 +24,20 @@ F1 = next(n for n in B["norms"] if "（F1）" in n)
 
 
 def test_identity():
-    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.4.1", "beta", ["table"])
+    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.4.2", "beta", ["table"])
     assert M["tools"] == [] and M["types"] == [] and M["tools_lock"] == {"covers": []}
 
 
 def test_shared_norms_and_checks_identical_to_base():
     """S5-3：共用条文、核对项与 0.6.x 逐字相同；title、summary 也照原文（模型可见，不改写）。D-2 的专有条文只接在共用条文之后。
-    12-03 用户裁定：共用条文 D13 改一处，与 subcontract-bom 0.7.0 同一句（读出量的值格用出表式子引用读数表的格）。"""
+    12-03 用户裁定：共用条文只 D13 改一处，与 subcontract-bom 0.7.0 同一句（读出量的值格用出表式子引用读数表的格）。"""
     assert M["checks"] == [{**B["checks"][0], "expect": B["checks"][0]["expect"] + ["rows sheet=readings min=0"]}]   # E-2 E2-6：末尾加读数表那条
     for k in ("for", "title", "summary", "publisher", "scope", "uses_platform_types"):
         assert M[k] == B[k], k
     diff = [i for i, (a, b) in enumerate(zip(M["norms"][:NB], B["norms"])) if a != b]
-    d13, r26 = [i for i in diff if "（D13）" in B["norms"][i]], [i for i in diff if "（R2.6）" in B["norms"][i]]
-    assert len(diff) == 2 and len(d13) == 1 and len(r26) == 1
-    assert M["norms"][d13[0]] == B["norms"][d13[0]].replace("值取自取值、计数的回执", "值格用出表式子引用读数表的格")
-    assert "读出量（按 G 开头的读图规则读，值格用出表式子引用读数表的格；" in M["norms"][d13[0]]
-    # 0.4.1 实验版：R2.6 澄清（架构线 39 号第七节审过，逐字待批，不入册）
-    assert M["norms"][r26[0]] == "[约束] （R2.6）非标主件图纸号（R1.10）里的三位流水号在整个工作簿内统一编排，按首次出现的先后从 001 起；它和产品编号（R2.5）里的三位序号是两个号，各编各的"
+    assert len(diff) == 1 and "（D13）" in B["norms"][diff[0]]
+    assert M["norms"][diff[0]] == B["norms"][diff[0]].replace("值取自取值、计数的回执", "值格用出表式子引用读数表的格")
+    assert "读出量（按 G 开头的读图规则读，值格用出表式子引用读数表的格；" in M["norms"][diff[0]]
     assert M["norms"][NB:] == gen_pack.build_norms(RT)
 
 
@@ -100,11 +97,12 @@ def test_branches_no_block_names():
 
 
 def test_branches_param_distribution():
-    """S5-3 branches 清单（12-03 用户批 P12）：列数 3、层段数 2、下立柱高 2、上立柱高 2、合计排数 1；立柱根数不带读法。"""
+    """S5-3 branches 清单（12-03 用户批 P12）：列数 3、层段数 2、下立柱高 2、上立柱高 2、合计排数 1；立柱根数不带读法。
+    0.4.2 加总长、列距、层间距各 1（真图校准改法第 1 条，架构线 40 号第七节审过）。"""
     got = {}
     for b in M["model"]["branches"]:
         got[b["param"]] = got.get(b["param"], 0) + 1
-    assert got == {"列数": 3, "层段数": 2, "下立柱高": 2, "上立柱高": 2, "合计排数": 1}
+    assert got == {"列数": 3, "层段数": 2, "下立柱高": 2, "上立柱高": 2, "合计排数": 1, "总长": 1, "列距": 1, "层间距": 1}
     assert "立柱根数" not in got
 
 

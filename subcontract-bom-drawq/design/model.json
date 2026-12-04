@@ -17,7 +17,10 @@
     {"param": "下立柱高", "query": "g: units title=\"侧视图\"\nd: dims name=\"下立柱高\" in=@g\nv: value of=@d"},
     {"param": "上立柱高", "query": "g: units title=\"货格图\"\nd: dims name=\"上立柱高\" in=@g\nv: value of=@d"},
     {"param": "上立柱高", "query": "g: units title=\"侧视图\"\nd: dims name=\"上立柱高\" in=@g\nv: value of=@d"},
-    {"param": "合计排数", "query": "t: texts contains=\"货位数\"\nq: qtyexpr of=@t\nn: field of=@q word=\"排\" agg=first"}
+    {"param": "合计排数", "query": "t: texts contains=\"货位数\"\nq: qtyexpr of=@t\nn: field of=@q word=\"排\" agg=first"},
+    {"param": "总长", "query": "mv: units title=\"主视图\"\nz: dims name=\"总长\" in=@mv\nv: value of=@z"},
+    {"param": "列距", "query": "mv: units title=\"主视图\"\nz: dims name=\"列距\" in=@mv\nv: value of=@z"},
+    {"param": "层间距", "query": "mv: units title=\"主视图\"\nz: dims name=\"层间距\" in=@mv\nv: value of=@z"}
   ],
   "settings": {"tol": 0}
 }
