@@ -15,7 +15,7 @@ from pathlib import Path
 # impl: S5-3, 承立法草案 S5-3 包名（待裁 L 已裁：subcontract-bom-drawq）——包名只在这里定义一次
 PACKAGE = "subcontract-bom-drawq"
 # impl: S5-3, 承立法草案 S5-3 版本；D-2 加专有条文 ⟹ 0.2.0；E11 加 tool_inputs ⟹ 0.3.0；S-C1 加 console ⟹ 0.4.0
-VERSION = "0.4.6-step1"   # 实验版：分步做第一步（架构线 47 号第六节）；0.4.2 + 48 号 D13、G1；头只留 optional 一行；共用核对项只留排布事实表的（checks_sheets）；不入册不推
+VERSION = "0.4.7-step1"   # 实验版：0.4.6-step1 + 量清单补 4 条读法（横梁净长CE、水平交叉列数与层数、背交叉列数）+ 48 号第 6 条 RD1 末句；分步做第一步（架构线 47 号第六节）；0.4.2 + 48 号 D13、G1；头只留 optional 一行；共用核对项只留排布事实表的（checks_sheets）；不入册不推
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT.parent / "subcontract-bom"          # 同源：0.6.x 的清单与 tables.json，只读
@@ -54,7 +54,7 @@ def template_norm(t: dict, pending: str) -> str:
     body = (f"{t['table']}：表 id 写 {t['id']}，表名“{t['table']}”，列依次为 "
             + "、".join(f"{c['key']}（{c['title']}）" for c in cols)
             + f"，列的 key 照这{num}个英文名写；" + (f"{req[0]} 列必填。" if req else "各列都不必填。")
-            + f"行是取数回执里 {t['block']} 那一整块")
+            + f"行是取数回执里 {t['block']} 那一整块" + t.get("tail", ""))   # tail：48 号第 6 条（实验句）
     return f"[形态] （{t['clause']}）{'' if t.get('final') else pending}{body}"
 
 

@@ -24,7 +24,7 @@ F1 = next(n for n in B["norms"] if "（F1）" in n)
 
 
 def test_identity():
-    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.4.6-step1", "beta", ["table"])
+    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.4.7-step1", "beta", ["table"])
     assert M["tools"] == [] and M["types"] == [] and M["tools_lock"] == {"covers": []}
 
 
@@ -107,7 +107,8 @@ def test_branches_param_distribution():
     got = {}
     for b in M["model"]["branches"]:
         got[b["param"]] = got.get(b["param"], 0) + 1
-    assert got == {"列数": 3, "层段数": 2, "下立柱高": 2, "上立柱高": 2, "合计排数": 1, "总长": 1, "列距": 1, "层间距": 1}
+    assert got == {"列数": 3, "层段数": 2, "下立柱高": 2, "上立柱高": 2, "合计排数": 1, "总长": 1, "列距": 1, "层间距": 1,
+                   "横梁净长CE": 1, "设水平交叉拉杆的列数": 1, "设水平交叉拉杆的层数": 1, "设背交叉的列数": 1}   # 0.4.7-step1 补 4 条（47 号第七节甲）
     assert "立柱根数" not in got
 
 
@@ -118,7 +119,8 @@ PENDING = "【逐字待定（K-4）】"
 NORM_FORM = re.compile(r"^\[(定义|约束|形态)\] (\S[\s\S]*)$")   # mengosv2 engine/tools/installer/norms.ts 的条目体例
 # K-4 定稿句（2026-12-03 用户回“照建议”），超级线句：K4-01、02、04、05、06、07、08（K4-03 人补只放 2.1 线）
 RD1 = ("[形态] （RD1）读数表：表 id 写 readings，表名“读数表”，列依次为 name（量名）、how（读法）、state（来历）、where（出处）、value（读数），"
-       "列的 key 照这五个英文名写；value 列必填。行是取数回执里 readings.rows 那一整块")   # 12-03 用户定稿，与 subcontract-bom 0.7.0 Q1 同句
+       "列的 key 照这五个英文名写；value 列必填。行是取数回执里 readings.rows 那一整块"
+       "：rows 写 {\"$ref\": \"回执id#/readings/rows\"}，回执id 是输入材料里 content 以“drawq.readings(”开头的那一条的 id")   # 0.4.7-step1：48 号第 6 条（实验句）   # 12-03 用户定稿，与 subcontract-bom 0.7.0 Q1 同句
 K4 = [
     "[约束] （RD2）读数表的数只许整块引用取数工具的回执，不得逐格填写，不得改写。",
     "[约束] （RD3）出表的数量只许用式子引用读数表的格。",

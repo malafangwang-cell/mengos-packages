@@ -7,6 +7,7 @@
       "table": "读数表",
       "id": "readings",
       "block": "readings.rows",
+      "tail": "：rows 写 {\"$ref\": \"回执id#/readings/rows\"}，回执id 是输入材料里 content 以“drawq.readings(”开头的那一条的 id",
       "columns": [
         {
           "key": "name",
