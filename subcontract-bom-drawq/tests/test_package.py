@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT.parent / "subcontract-bom"
 sys.path.insert(0, str(ROOT / "tools"))
 import gen_pack  # noqa: E402
+import spec_norms  # noqa: E402
 
 M = json.loads((ROOT / "mengos-package.json").read_text(encoding="utf-8"))
 B = json.loads((BASE / "mengos-package.json").read_text(encoding="utf-8"))
@@ -24,7 +25,7 @@ F1 = next(n for n in B["norms"] if "（F1）" in n)
 
 
 def test_identity():
-    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.4.18-step3", "beta", ["table"])
+    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.4.19-step3", "beta", ["table"])
     assert M["tools"] == [] and M["types"] == [] and M["tools_lock"] == {"covers": []}
 
 
@@ -46,12 +47,12 @@ def test_shared_norms_and_checks_identical_to_base():
     assert "列为项名、值，项名照下面的写法；值格写格公式或回执引用。" in M["norms"][diff[1]]
     assert "每项事实写明出处视图" not in M["norms"][diff[2]]
     assert M["norms"][diff[0]].endswith('如立柱片总数 × 2 写 {"$expr": "排布事实/立柱片总数/值 * 2"}')
-    assert M["norms"][NB:] == gen_pack.build_norms(RT)
+    assert M["norms"][NB:] == gen_pack.build_norms(RT) + spec_norms.load(ROOT)
 
 
 def test_manifest_is_generated():
     """清单就是生成器的产物（改 tables.json、model.json 或 0.6.x 条文后没重跑生成器 ⟹ 红）。"""
-    want = gen_pack.build_manifest(gen_pack.mark_rows(gen_pack.apply_shared_edits(B, RT), RT, gen_pack.build_model(T, X)), gen_pack.build_model(T, X), M["content_hash"], gen_pack.build_norms(RT), RT.get("ref_only"), RT.get("checks"), RT.get("tool_inputs"), RT.get("console"), RT.get("checks_head"), RT.get("checks_sheets"))
+    want = gen_pack.build_manifest(gen_pack.mark_rows(gen_pack.apply_shared_edits(B, RT), RT, gen_pack.build_model(T, X)), gen_pack.build_model(T, X), M["content_hash"], gen_pack.build_norms(RT) + spec_norms.load(ROOT), RT.get("ref_only"), RT.get("checks"), RT.get("tool_inputs"), RT.get("console"), RT.get("checks_head"), RT.get("checks_sheets"))
     assert json.dumps(want, ensure_ascii=False, indent=2) == json.dumps(M, ensure_ascii=False, indent=2)
 
 
@@ -151,7 +152,7 @@ def test_reading_template_columns_verbatim_receipt_block():
 
 def test_own_norms():
     """D-2 ③④：专有条文共 8 条，条文号 RD1–RD8 不与共用条文撞号；每条合条目体例；RD1 模板句（12-03 定稿）与 RD2–RD8（K-4 定稿句）都不带占位。"""
-    own = M["norms"][NB:]
+    own = M["norms"][NB:-30]   # 0.4.19-step3：末尾 30 条是规格库 S 条文（另测）
     assert len(own) == 6   # 0.4.17-step2：第二步起不交读数表，RD1、RD2 删去（47 号第十八节）
     shared_ids = set(re.findall(r"^\[[^\]]+\] （([^）]+)）", "\n".join(B["norms"]), re.M))
     for i, n in enumerate(own, 1):
@@ -239,3 +240,32 @@ def test_0417_step2_no_readings_sheet():
     assert not any("（RD1）" in n or "（RD2）" in n for n in M["norms"])
     assert "[约束] （RD3）出表的数量只许引用取数回执的读数。" in M["norms"]
     assert not any("readings" in x for x in M["checks"][0]["expect"])
+
+
+def test_spec_rows_each_exactly_once():
+    """47 号第二十一节第 2 条：规格库 md 的每一行（各表数据行）恰好出现在一条 S 条文里，字逐字相同；列名行出现在每条开头；条数 30。"""
+    md = (ROOT / "design" / "规格库.md").read_text(encoding="utf-8")
+    S = [n for n in M["norms"] if re.match(r"\[定义\] （S\d+）", n)]
+    assert S == spec_norms.load(ROOT) == M["norms"][-30:] and len(S) == 30 and S[0] == spec_norms.S0
+    assert all(NORM_FORM.fullmatch(n) for n in S)
+    assert [int(re.match(r"\[定义\] （S(\d+)）", n).group(1)) for n in S] == list(range(30))
+    bodies = [n.split("\n")[1:] for n in S[1:]]
+    for name, head, rows in spec_norms.parse(md):
+        for r in rows:
+            hits = [i for i, b in enumerate(bodies) if b[0] == head and r in b[1:]]
+            assert len(hits) == 1 and bodies[hits[0]].count(r) == 1, r
+    src = [r for _, _, rows in spec_norms.parse(md) for r in rows]
+    got = [r for b in bodies for r in b[1:]]
+    assert sorted(got) == sorted(src)
+    assert sorted(re.findall(r"\d+(?:\.\d+)?", "\n".join(got))) == sorted(re.findall(r"\d+(?:\.\d+)?", "\n".join(src)))
+    assert any(r.startswith("(未收)") for r in got)
+
+
+def test_spec_md_matches_source_counts():
+    """md 各表行数与说明表所记一致（图纸目录 635、型材约重 4、部件组成 8、网片加强筋数量 4）。"""
+    md = (ROOT / "design" / "规格库.md").read_text(encoding="utf-8")
+    t = {name: rows for name, _, rows in spec_norms.parse(md)}
+    for r in t["说明"]:
+        name, n = r.split("｜")[:2]
+        if name in t:
+            assert len(t[name]) == int(n), name

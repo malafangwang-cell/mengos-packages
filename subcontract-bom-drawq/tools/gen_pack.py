@@ -10,12 +10,16 @@
 """
 import json
 import re
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import spec_norms  # noqa: E402
 
 # impl: S5-3, 承立法草案 S5-3 包名（待裁 L 已裁：subcontract-bom-drawq）——包名只在这里定义一次
 PACKAGE = "subcontract-bom-drawq"
 # impl: S5-3, 承立法草案 S5-3 版本；D-2 加专有条文 ⟹ 0.2.0；E11 加 tool_inputs ⟹ 0.3.0；S-C1 加 console ⟹ 0.4.0
-VERSION = "0.4.18-step3"   # 实验版：0.4.17-step2 + 第三步出完整分解单（47 号第二十节：核对放回全部、optional 去产品编号）；0.4.17-step2 = 0.4.16-step2 + 第二步起不交读数表（47 号第十八节、48 号第 18、19 条：删 RD1、RD2、ref_only、读数表核对，RD3 截短）；0.4.16-step2 = 0.4.15-step2 + optional 加“产品编号”（架构线 47 号第十六节第 3 样；收成单一现行包时拿掉）；0.4.15-step2 = 0.4.14-step2 + 48 号第 14 条 R6.4 句末；0.4.14-step2 = 分步第二步（47 号第十三节），0.4.13-step1 + 核对加回总清单 54 条；0.4.13-step1 = 0.4.12-step1，unique 改 sheet=*（48 号）；0.4.12-step1 = 0.4.11-step1 + 核对加 unique 项名 sheet=排布事实（48 号）；0.4.11-step1 = 0.4.10-step1 + 48 号第 12 条 RD3；0.4.10-step1 = 0.4.9-step1 + 48 号第 11 条（丙：D13 读出量标行号、值格按位置引用回执），RD1 末句撤回；0.4.9-step1 = 0.4.8-step1 + 48 号第 8 条 D13 开头半句；0.4.8-step1 = 0.4.7-step1 + 48 号第 7 条 D13 括号段；0.4.7-step1 = 0.4.6-step1 + 量清单补 4 条读法（横梁净长CE、水平交叉列数与层数、背交叉列数）+ 48 号第 6 条 RD1 末句；分步做第一步（架构线 47 号第六节）；0.4.2 + 48 号 D13、G1；头只留 optional 一行；共用核对项只留排布事实表的（checks_sheets）；不入册不推
+VERSION = "0.4.19-step3"   # 实验版：0.4.19-step3 = 0.4.18-step3 + 规格库整份进包（47 号第二十一节、48 号第 20 条：design/规格库.md → S0…S29 条文，接在专有条文之后）；0.4.18-step3 = 0.4.17-step2 + 第三步出完整分解单（47 号第二十节：核对放回全部、optional 去产品编号）；0.4.17-step2 = 0.4.16-step2 + 第二步起不交读数表（47 号第十八节、48 号第 18、19 条：删 RD1、RD2、ref_only、读数表核对，RD3 截短）；0.4.16-step2 = 0.4.15-step2 + optional 加“产品编号”（架构线 47 号第十六节第 3 样；收成单一现行包时拿掉）；0.4.15-step2 = 0.4.14-step2 + 48 号第 14 条 R6.4 句末；0.4.14-step2 = 分步第二步（47 号第十三节），0.4.13-step1 + 核对加回总清单 54 条；0.4.13-step1 = 0.4.12-step1，unique 改 sheet=*（48 号）；0.4.12-step1 = 0.4.11-step1 + 核对加 unique 项名 sheet=排布事实（48 号）；0.4.11-step1 = 0.4.10-step1 + 48 号第 12 条 RD3；0.4.10-step1 = 0.4.9-step1 + 48 号第 11 条（丙：D13 读出量标行号、值格按位置引用回执），RD1 末句撤回；0.4.9-step1 = 0.4.8-step1 + 48 号第 8 条 D13 开头半句；0.4.8-step1 = 0.4.7-step1 + 48 号第 7 条 D13 括号段；0.4.7-step1 = 0.4.6-step1 + 量清单补 4 条读法（横梁净长CE、水平交叉列数与层数、背交叉列数）+ 48 号第 6 条 RD1 末句；分步做第一步（架构线 47 号第六节）；0.4.2 + 48 号 D13、G1；头只留 optional 一行；共用核对项只留排布事实表的（checks_sheets）；不入册不推
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT.parent / "subcontract-bom"          # 同源：0.6.x 的清单与 tables.json，只读
@@ -136,7 +140,7 @@ if __name__ == "__main__":
     extra = json.loads((ROOT / "design" / "model.json").read_text(encoding="utf-8"))
     own = json.loads((ROOT / "design" / "reading_tables.json").read_text(encoding="utf-8"))
     model = build_model(tables, extra)
-    m = build_manifest(mark_rows(apply_shared_edits(base, own), own, model), model, old.get("content_hash", ""), build_norms(own), own.get("ref_only"), own.get("checks"), own.get("tool_inputs"), own.get("console"), own.get("checks_head"), own.get("checks_sheets"))
+    m = build_manifest(mark_rows(apply_shared_edits(base, own), own, model), model, old.get("content_hash", ""), build_norms(own) + spec_norms.load(ROOT), own.get("ref_only"), own.get("checks"), own.get("tool_inputs"), own.get("console"), own.get("checks_head"), own.get("checks_sheets"))
     mp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print("norms", len(m["norms"]), "checks", len(m["checks"][0]["expect"]), "params", len(m["model"]["params"]),
           "relations", len(m["model"]["relations"]), "branches", len(m["model"]["branches"]))
