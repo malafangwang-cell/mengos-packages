@@ -24,7 +24,7 @@ F1 = next(n for n in B["norms"] if "（F1）" in n)
 
 
 def test_identity():
-    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.4.17-step2", "beta", ["table"])
+    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.4.18-step3", "beta", ["table"])
     assert M["tools"] == [] and M["types"] == [] and M["tools_lock"] == {"covers": []}
 
 
@@ -33,8 +33,10 @@ def test_shared_norms_and_checks_identical_to_base():
     12-03 用户裁定：共用条文只 D13 改一处，与 subcontract-bom 0.7.0 同一句（读出量的值格用出表式子引用读数表的格）。"""
     # E-2 E2-6：末尾加读数表那条；44 号第八节二：最前面加缺表核对（七张分部表 min=1，标准件表、问题表 min=0）与可整列为空的列
     # 0.4.6-step1（分步做第一步）：共用核对项只留核排布事实表的
-    keep = [x for x in B["checks"][0]["expect"] if x.split()[1].split("/")[0] in RT["checks_sheets"]]
-    assert RT["checks_sheets"] == ["排布事实", "总清单"] and len(keep) == 25 + 54
+    # 0.4.18-step3（47 号第二十节）：第三步核对放回全部共用核对项（不再按表筛），optional 去“产品编号”
+    keep = list(B["checks"][0]["expect"])
+    assert "checks_sheets" not in RT and len(keep) == 25 + 54
+    assert RT["checks_head"][0] == "optional 颜色1 备注 单重/面积 总重 单重kg 总重kg sheet=*"
     assert M["checks"] == [{**B["checks"][0], "expect": RT["checks_head"] + keep}]
     for k in ("for", "title", "summary", "publisher", "scope", "uses_platform_types"):
         assert M[k] == B[k], k
