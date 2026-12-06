@@ -5,7 +5,7 @@
   "scope": "public",
   "title": "分包分解单规范",
   "summary": "规范分包分解单的产出：工作簿的表序与列、编号、拆表与合并、损耗与取整、选件与配套、交付前核对与问题表，以及开任务时须备的规格库与工程图。适用于按标准构件目录、阵列排布、以焊接结构件加紧固件为主的产品（如货架、立库）；不覆盖输送线类装配产品，不覆盖三级以上层级。",
-  "content_hash": "e6d9676973df984e51cf2c6b65aaa24cac2fa3644490fcb5a0776d04df363705",
+  "content_hash": "0729b7541e975cc434d0bf06f441b19cd9fe19c410a78c40b30c6eb3632c7b2d",
   "types": [],
   "uses_platform_types": [],
   "tools": [],
@@ -547,11 +547,6 @@
         "query": "d: dims name=\"列距\"\nv: value of=@d"
       },
       {
-        "param": "列距",
-        "id": "列距.b",
-        "query": "u: units class=\"主视图\"\nd: dims all in=@u dir=水平\nm: mode of=@d"
-      },
-      {
         "param": "横梁净长CE",
         "id": "横梁净长CE.a",
         "query": "d: dims name=\"横梁净长CE\"\nv: value of=@d"
@@ -602,21 +597,6 @@
         "query": "d: dims name=\"巷道净宽\"\nv: value of=@d"
       },
       {
-        "param": "设水平交叉拉杆的列数",
-        "id": "设水平交叉拉杆的列数.a",
-        "query": "u: units class=\"主视图\"\nt: texts contains=\"交叉层\" in=@u each\nn: count of=@t\np: dedup of=@t\nl: lines of=@p axis=y\nc: calc @n / @l"
-      },
-      {
-        "param": "设水平交叉拉杆的层数",
-        "id": "设水平交叉拉杆的层数.a",
-        "query": "u: units class=\"主视图\"\nt: texts contains=\"交叉层\" in=@u each\np: dedup of=@t\nl: lines of=@p axis=y"
-      },
-      {
-        "param": "设背交叉的列数",
-        "id": "设背交叉的列数.a",
-        "query": "u: units class=\"主视图\"\nt: texts contains=\"交叉层\" in=@u each\nn: count of=@t\np: dedup of=@t\nl: lines of=@p axis=y\nc: calc @n / @l"
-      },
-      {
         "param": "托盘区一架深",
         "id": "托盘区一架深.a",
         "query": "d: dims name=\"托盘区一架深\"\nv: value of=@d"
@@ -639,11 +619,6 @@
       {
         "param": "列数",
         "id": "列数.c",
-        "query": "u: units class=\"主视图\"\nd: dims all in=@u dir=水平\nm: mode of=@d\nf: filter of=@d by=value range=(@m, @m)\nn: count of=@f per=unit take=max"
-      },
-      {
-        "param": "列数",
-        "id": "列数.d",
         "query": "t: texts contains=\"货位数\"\nq: qtyexpr of=@t\nn: field of=@q word=\"列\" agg=sum"
       },
       {
