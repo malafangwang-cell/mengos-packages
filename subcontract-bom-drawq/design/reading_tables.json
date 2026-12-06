@@ -1,0 +1,139 @@
+{
+  "说明": "超级线专有的规范条目（读图器落地 D-2）：读数表模板与七句规范句，由 tools/gen_pack.py 接在 subcontract-bom 共用条文之后。模板的列 key 与取数回执 drawq.readings 的读数块逐字相同（K-3 取数回执约定 第 4 稿 4.1；LD-T2 分支 claude/sr-ld-t2-drawq-batch 的登记草稿）。RD2–RD8 按 K-4 定稿（2026-12-03 用户回“照建议”，K4-01、02、04、05、06、07、08 的超级线句），带 \"final\": true，不加占位标记；RD1 读数表模板句 12-03 用户逐字定稿，与 subcontract-bom 0.7.0 的 Q1 同句（编号写 RD1），也带 \"final\": true。超级线没有人补表（LD-T2 人补块恒空），人补表模板 12-03 用户裁定删去。shared_edits 是对共用条文的改动（12-03 用户裁定 D13 与 subcontract-bom 0.7.0 同改一处），生成器按 old 逐字替换，找不到就报错。条文号 RD1–RD8 为施工暂排。 ref_only 是 E-2 只收引用声明（E2-7，12-03 立法者签），生成器原样写进清单（接在 model 之后），不进模型、计入 lock。 checks：E-2 E2-6 的核对项（12-03 用户定写法，table.check 认的 rows 写法），生成器接在共用核对项末尾。 tool_inputs：E11（EG-12，17 TL-31 tool_inputs 稿，负责人 12-03 22:19 批开工）的代调入参声明，调 drawq.readings 时 reads 由引擎照本清单 model.branches 填（fields 工具字段:包字段），生成器原样写进清单（接在 ref_only 之后），计入 lock；0.3.0 只加这一段。",
+  "pending": "【逐字待定（K-4）】",
+  "templates": [
+    {
+      "clause": "RD1",
+      "table": "读数表",
+      "id": "readings",
+      "block": "readings.rows",
+      "columns": [
+        {
+          "key": "name",
+          "title": "量名",
+          "type": "text"
+        },
+        {
+          "key": "how",
+          "title": "读法",
+          "type": "text"
+        },
+        {
+          "key": "state",
+          "title": "来历",
+          "type": "text"
+        },
+        {
+          "key": "where",
+          "title": "出处",
+          "type": "text"
+        },
+        {
+          "key": "value",
+          "title": "读数",
+          "type": "number",
+          "required": true
+        }
+      ],
+      "final": true
+    }
+  ],
+  "norms": [
+    {
+      "clause": "RD2",
+      "kind": "约束",
+      "source": "K4-01 超级线句（原送审稿 A1）",
+      "final": true,
+      "text": "读数表的数只许整块引用取数工具的回执，不得逐格填写，不得改写。"
+    },
+    {
+      "clause": "RD3",
+      "kind": "约束",
+      "source": "K4-02（原送审稿 A2）",
+      "final": true,
+      "text": "出表的数量只许用式子引用读数表的格。"
+    },
+    {
+      "clause": "RD4",
+      "kind": "定义",
+      "source": "K4-04（原送审稿 A4）",
+      "final": true,
+      "text": "读数表有待办：取数回执的未填项清单不为空。"
+    },
+    {
+      "clause": "RD5",
+      "kind": "约束",
+      "source": "K4-05（原送审稿 A5）",
+      "final": true,
+      "text": "读数表有待办时，缺的量不得自行估算或从别处抄；问发起人，或留空并写进问题表。"
+    },
+    {
+      "clause": "RD6",
+      "kind": "定义",
+      "source": "K4-06（原送审稿 A6）",
+      "final": true,
+      "text": "读数表过期：导出的读数表所对的图纸与本任务的图纸不是同一份。过期的读数表不用，告知发起人重新导出。"
+    },
+    {
+      "clause": "RD7",
+      "kind": "约束",
+      "source": "K4-07 超级线句（原送审稿 A7）",
+      "final": true,
+      "text": "量清单里的量，只用取数回执的读数表；不得再用别的工具单独取同一个量。"
+    },
+    {
+      "clause": "RD8",
+      "kind": "约束",
+      "source": "K4-08 超级线句（原送审稿 A8）",
+      "final": true,
+      "text": "量清单里没有的量，才用查询工具单独取。"
+    }
+  ],
+  "shared_edits": [
+    {
+      "clause": "D13",
+      "source": "12-03 用户裁定，与 subcontract-bom 0.7.0 同一句",
+      "old": "值取自取值、计数的回执",
+      "new": "值格用出表式子引用读数表的格"
+    }
+  ],
+  "ref_only": [
+    {
+      "tool": "table.build",
+      "at": "/table/sheets/readings/rows"
+    }
+  ],
+  "checks_head": [
+    "rows sheet=01立柱 min=1",
+    "rows sheet=02横梁 min=1",
+    "rows sheet=03背交叉 min=1",
+    "rows sheet=04吊梁、天轨 min=1",
+    "rows sheet=05三脚架 min=1",
+    "rows sheet=06地轨 min=1",
+    "rows sheet=07撞头 min=1",
+    "rows sheet=标准件表 min=0",
+    "rows sheet=问题表 min=0",
+    "optional 颜色1 备注 单重/面积 总重 单重kg 总重kg sheet=*"
+  ],
+  "checks": [
+    "rows sheet=readings min=0"
+  ],
+  "tool_inputs": [
+    {
+      "tool": "drawq.readings",
+      "at": "/reads",
+      "from": "/model/branches",
+      "fields": {
+        "key": "id",
+        "name": "param",
+        "query": "query"
+      }
+    }
+  ],
+  "console": {
+    "id": "drawq-console",
+    "tools": [
+      "drawq.readings"
+    ]
+  }
+}
