@@ -1,11 +1,11 @@
 {
   "package": "subcontract-bom-drawq",
-  "version": "0.4.3",
+  "version": "0.5.0",
   "publisher": "mengos",
   "scope": "public",
   "title": "分包分解单规范",
   "summary": "规范分包分解单的产出：工作簿的表序与列、编号、拆表与合并、损耗与取整、选件与配套、交付前核对与问题表，以及开任务时须备的规格库与工程图。适用于按标准构件目录、阵列排布、以焊接结构件加紧固件为主的产品（如货架、立库）；不覆盖输送线类装配产品，不覆盖三级以上层级。",
-  "content_hash": "3ae94fe5c96551f6270e01ce11a1c86800be59952867136d975ea47c7af85f2c",
+  "content_hash": "0a50376f24450f5c327dd1767744700dd4652befa89745ad89a96f46e7fc9852",
   "types": [],
   "uses_platform_types": [],
   "tools": [],
@@ -532,69 +532,154 @@
     ],
     "branches": [
       {
-        "param": "列数",
-        "id": "列数.a",
-        "query": "mv: units title=\"主视图\"\nd: dims name=\"列距\" in=@mv\nn: count of=@d per=unit take=max"
+        "param": "总长",
+        "id": "总长.a",
+        "query": "d: dims name=\"总长\"\nv: value of=@d"
       },
       {
-        "param": "列数",
-        "id": "列数.b",
-        "query": "mv: units title=\"主视图\"\nz: dims name=\"总长\" in=@mv\nl: dims name=\"列距\" in=@mv\nzv: value of=@z\nlv: value of=@l\nn: calc @zv / @lv"
+        "param": "总长",
+        "id": "总长.b",
+        "query": "u: units class=\"主视图\"\nd: dims all in=@u dir=水平\ng: group of=@d take=max\nv: value of=@g"
       },
       {
-        "param": "列数",
-        "id": "列数.c",
-        "query": "t: texts contains=\"货位数\"\nq: qtyexpr of=@t\nn: field of=@q word=\"列\" agg=sum"
+        "param": "列距",
+        "id": "列距.a",
+        "query": "d: dims name=\"列距\"\nv: value of=@d"
+      },
+      {
+        "param": "列距",
+        "id": "列距.b",
+        "query": "u: units class=\"主视图\"\nd: dims all in=@u dir=水平\nm: mode of=@d"
+      },
+      {
+        "param": "横梁净长CE",
+        "id": "横梁净长CE.a",
+        "query": "d: dims name=\"横梁净长CE\"\nv: value of=@d"
+      },
+      {
+        "param": "横梁净长CE",
+        "id": "横梁净长CE.b",
+        "query": "d: dims shown=\"CE\"\nv: value of=@d"
       },
       {
         "param": "层段数",
         "id": "层段数.a",
-        "query": "mv: units title=\"主视图\"\nd: dims name=\"层间距\" in=@mv\nk: count of=@d per=unit take=max"
+        "query": "d: dims name=\"层间距\"\nn: count of=@d per=unit take=max"
       },
       {
         "param": "层段数",
         "id": "层段数.b",
-        "query": "g: units title=\"第一深位货格图\"\nd: dims name=\"层间距\" in=@g\nk: count of=@d per=unit take=max"
+        "query": "u: units class=\"主视图\"\nd: dims all in=@u dir=竖直\nm: mode of=@d\nf: filter of=@d by=value range=(@m, @m)\nn: count of=@f per=unit take=max"
+      },
+      {
+        "param": "层间距",
+        "id": "层间距.a",
+        "query": "d: dims name=\"层间距\"\nv: value of=@d"
+      },
+      {
+        "param": "层间距",
+        "id": "层间距.b",
+        "query": "u: units class=\"主视图\"\nd: dims all in=@u dir=竖直\nm: mode of=@d"
       },
       {
         "param": "下立柱高",
         "id": "下立柱高.a",
-        "query": "g: units title=\"货格图\"\nd: dims name=\"下立柱高\" in=@g\nv: value of=@d"
-      },
-      {
-        "param": "下立柱高",
-        "id": "下立柱高.b",
-        "query": "g: units title=\"侧视图\"\nd: dims name=\"下立柱高\" in=@g\nv: value of=@d"
+        "query": "d: dims name=\"下立柱高\"\nv: value of=@d"
       },
       {
         "param": "上立柱高",
         "id": "上立柱高.a",
-        "query": "g: units title=\"货格图\"\nd: dims name=\"上立柱高\" in=@g\nv: value of=@d"
+        "query": "d: dims name=\"上立柱高\"\nv: value of=@d"
       },
       {
-        "param": "上立柱高",
-        "id": "上立柱高.b",
-        "query": "g: units title=\"侧视图\"\nd: dims name=\"上立柱高\" in=@g\nv: value of=@d"
+        "param": "巷道宽",
+        "id": "巷道宽.a",
+        "query": "d: dims name=\"巷道宽\"\nv: value of=@d"
+      },
+      {
+        "param": "巷道宽",
+        "id": "巷道宽.b",
+        "query": "d: dims name=\"巷道净宽\"\nv: value of=@d"
+      },
+      {
+        "param": "设水平交叉拉杆的列数",
+        "id": "设水平交叉拉杆的列数.a",
+        "query": "u: units class=\"主视图\"\nt: texts contains=\"交叉层\" in=@u each\nn: count of=@t\np: dedup of=@t\nl: lines of=@p axis=y\nc: calc @n / @l"
+      },
+      {
+        "param": "设水平交叉拉杆的层数",
+        "id": "设水平交叉拉杆的层数.a",
+        "query": "u: units class=\"主视图\"\nt: texts contains=\"交叉层\" in=@u each\np: dedup of=@t\nl: lines of=@p axis=y"
+      },
+      {
+        "param": "设背交叉的列数",
+        "id": "设背交叉的列数.a",
+        "query": "u: units class=\"主视图\"\nt: texts contains=\"交叉层\" in=@u each\nn: count of=@t\np: dedup of=@t\nl: lines of=@p axis=y\nc: calc @n / @l"
+      },
+      {
+        "param": "托盘区一托盘数",
+        "id": "托盘区一托盘数.a",
+        "query": "t: texts match=\"托盘：{d}*{d}*H{d}mm{n}托\"\nv: value of=@t"
+      },
+      {
+        "param": "托盘区一托盘平面尺寸甲",
+        "id": "托盘区一托盘平面尺寸甲.a",
+        "query": "t: texts match=\"托盘：{n}*{d}*H{d}mm{d}托\"\nv: value of=@t"
+      },
+      {
+        "param": "托盘区一托盘平面尺寸乙",
+        "id": "托盘区一托盘平面尺寸乙.a",
+        "query": "t: texts match=\"托盘：{d}*{n}*H{d}mm{d}托\"\nv: value of=@t"
+      },
+      {
+        "param": "托盘区一架深",
+        "id": "托盘区一架深.a",
+        "query": "d: dims name=\"托盘区一架深\"\nv: value of=@d"
+      },
+      {
+        "param": "托盘区二托盘数",
+        "id": "托盘区二托盘数.a",
+        "query": "t: texts match=\"mm{d}托{d}*{d}*H{d}mm{n}托\"\nv: value of=@t"
+      },
+      {
+        "param": "托盘区二托盘平面尺寸甲",
+        "id": "托盘区二托盘平面尺寸甲.a",
+        "query": "t: texts match=\"mm{d}托{n}*{d}*H{d}mm{d}托\"\nv: value of=@t"
+      },
+      {
+        "param": "托盘区二托盘平面尺寸乙",
+        "id": "托盘区二托盘平面尺寸乙.a",
+        "query": "t: texts match=\"mm{d}托{d}*{n}*H{d}mm{d}托\"\nv: value of=@t"
+      },
+      {
+        "param": "托盘区二架深",
+        "id": "托盘区二架深.a",
+        "query": "d: dims name=\"托盘区二架深\"\nv: value of=@d"
+      },
+      {
+        "param": "列数",
+        "id": "列数.a",
+        "query": "d: dims name=\"列距\"\nn: count of=@d per=unit take=max"
+      },
+      {
+        "param": "列数",
+        "id": "列数.b",
+        "query": "z: dims name=\"总长\"\nl: dims name=\"列距\"\na: value of=@z\nb: value of=@l\nn: calc @a / @b"
+      },
+      {
+        "param": "列数",
+        "id": "列数.c",
+        "query": "u: units class=\"主视图\"\nd: dims all in=@u dir=水平\nm: mode of=@d\nf: filter of=@d by=value range=(@m, @m)\nn: count of=@f per=unit take=max"
+      },
+      {
+        "param": "列数",
+        "id": "列数.d",
+        "query": "t: texts contains=\"货位数\"\nq: qtyexpr of=@t\nn: field of=@q word=\"列\" agg=sum"
       },
       {
         "param": "合计排数",
         "id": "合计排数.a",
         "query": "t: texts contains=\"货位数\"\nq: qtyexpr of=@t\nn: field of=@q word=\"排\" agg=first"
-      },
-      {
-        "param": "总长",
-        "id": "总长.a",
-        "query": "mv: units title=\"主视图\"\nz: dims name=\"总长\" in=@mv\nv: value of=@z"
-      },
-      {
-        "param": "列距",
-        "id": "列距.a",
-        "query": "mv: units title=\"主视图\"\nz: dims name=\"列距\" in=@mv\nv: value of=@z"
-      },
-      {
-        "param": "层间距",
-        "id": "层间距.a",
-        "query": "mv: units title=\"主视图\"\nz: dims name=\"层间距\" in=@mv\nv: value of=@z"
       }
     ],
     "settings": {

@@ -1,26 +1,11 @@
 {
-  "说明": "产品模型（17 TL-31 ⑫ 稿）里 tables.json 没有的部分。参数名、F1 的关系由 tools/gen_pack.py 从 ../subcontract-bom/design/tables.json 生成，这里不重写。读法照 S2 在 hq 与第二张图上验证过的查询，不含数、不含客户块名；读法编号（量名.a、量名.b…）与关系编号（条号#序号）由生成器按次序编。",
+  "说明": "产品模型（17 TL-31 ⑫ 稿）里 tables.json 没有的部分。参数名、F1 的关系由 tools/gen_pack.py 从 ../subcontract-bom/design/tables.json 生成，这里不重写。读法（branches）0.5.0 起不在这里手写，由 design/读法模板.json 的模板闭集 × 量词典生成；读法编号（量名.a、量名.b…）与关系编号（条号#序号）由生成器按次序编。",
   "lengths": ["总长", "列距", "横梁净长CE", "层间距", "下立柱高", "上立柱高", "巷道宽",
               "托盘区一托盘平面尺寸甲", "托盘区一托盘平面尺寸乙", "托盘区一架深",
               "托盘区二托盘平面尺寸甲", "托盘区二托盘平面尺寸乙", "托盘区二架深", "立柱总高"],
   "extra_params": ["立柱根数"],
   "extra_relations": [
     {"clause": "T1.1", "lhs": "立柱根数", "rhs": "立柱片总数 * 2"}
-  ],
-  "branches": [
-    {"param": "列数", "query": "mv: units title=\"主视图\"\nd: dims name=\"列距\" in=@mv\nn: count of=@d per=unit take=max"},
-    {"param": "列数", "query": "mv: units title=\"主视图\"\nz: dims name=\"总长\" in=@mv\nl: dims name=\"列距\" in=@mv\nzv: value of=@z\nlv: value of=@l\nn: calc @zv / @lv"},
-    {"param": "列数", "query": "t: texts contains=\"货位数\"\nq: qtyexpr of=@t\nn: field of=@q word=\"列\" agg=sum"},
-    {"param": "层段数", "query": "mv: units title=\"主视图\"\nd: dims name=\"层间距\" in=@mv\nk: count of=@d per=unit take=max"},
-    {"param": "层段数", "query": "g: units title=\"第一深位货格图\"\nd: dims name=\"层间距\" in=@g\nk: count of=@d per=unit take=max"},
-    {"param": "下立柱高", "query": "g: units title=\"货格图\"\nd: dims name=\"下立柱高\" in=@g\nv: value of=@d"},
-    {"param": "下立柱高", "query": "g: units title=\"侧视图\"\nd: dims name=\"下立柱高\" in=@g\nv: value of=@d"},
-    {"param": "上立柱高", "query": "g: units title=\"货格图\"\nd: dims name=\"上立柱高\" in=@g\nv: value of=@d"},
-    {"param": "上立柱高", "query": "g: units title=\"侧视图\"\nd: dims name=\"上立柱高\" in=@g\nv: value of=@d"},
-    {"param": "合计排数", "query": "t: texts contains=\"货位数\"\nq: qtyexpr of=@t\nn: field of=@q word=\"排\" agg=first"},
-    {"param": "总长", "query": "mv: units title=\"主视图\"\nz: dims name=\"总长\" in=@mv\nv: value of=@z"},
-    {"param": "列距", "query": "mv: units title=\"主视图\"\nz: dims name=\"列距\" in=@mv\nv: value of=@z"},
-    {"param": "层间距", "query": "mv: units title=\"主视图\"\nz: dims name=\"层间距\" in=@mv\nv: value of=@z"}
   ],
   "settings": {"tol": 0}
 }

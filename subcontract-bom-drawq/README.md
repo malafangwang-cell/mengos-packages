@@ -8,9 +8,9 @@
 
 - `norms`、`checks`、`for`，以及 `title`、`summary`：生成时原样取自同级目录 `subcontract-bom/mengos-package.json`。本版（0.1.0，草案 S5-3 这一步）与 subcontract-bom 0.6.0 逐字相同；读图条文按 S8-1 改写时，在本包生成器里改，subcontract-bom 一字不动。
 - `model.params` 的名字、`model.relations` 里 `F1#1…F1#18`：由 `subcontract-bom/design/tables.json` 生成（名册 facts_read、facts_derived；算式 facts_formulas，按次序编号，clause 记 F1）。条文 F1 也是那个包的生成器从同一份 facts_formulas 生成的，所以两者一一对应（测试 `test_relations_same_source_as_f1`）。
-- tables.json 里没有的部分在 `design/model.json`：长度类参数（单位 mm、kind number；其余参数 kind integer、单位空），T1.1 一条关系（立柱根数 = 立柱片总数 * 2），读法，settings 的 tol。读法编号（`量名.a`）、关系编号（`条号#序号`）、`settings.integers`（kind 为 integer 的参数）由生成器编。
+- tables.json 里没有的部分在 `design/model.json`：长度类参数（单位 mm、kind number；其余参数 kind integer、单位空），T1.1 一条关系（立柱根数 = 立柱片总数 * 2），settings 的 tol。读法编号（`量名.a`）、关系编号（`条号#序号`）、`settings.integers`（kind 为 integer 的参数）由生成器编。
 - 本包专有条文在 `design/reading_tables.json`（读图器落地 D-2，见下节），生成时接在共用条文之后；共用条文只 D13 改一处（12-03 用户裁定，与 subcontract-bom 0.7.0 同一句，见下节），其余一字不动。
-- 读法只收 S2 在 hq 与第二张图上验证过、不含数、不含客户块名的查询；层段数两条是 S2 横梁层数读法去掉末步“加 1”（常量入参已取消，横梁层数由 F1#3 推出）。
+- 读法（`model.branches`）0.5.0 起由 `design/读法模板.json` 生成，`model.json` 不再手写，见下节“通用读法”。
 
 ## 生成与核对（包仓根目录）
 
@@ -41,8 +41,16 @@ python3 -I -m pytest -q subcontract-bom-drawq/tests
 - 清单 `console` 一段：`{"id": "drawq-console", "tools": ["drawq.readings"]}`。任务里用到 drawq.readings 时，任务页右栏出超级线读图器那张卡（只看，一期不做指认）。
 - 装包时核登记：`drawq-console` 须在控制台登记里（身份服务 MENGOS_ID_OIDC_CLIENTS，kind 为 tool），否则整包拒装；指到管理类控制台也拒装。
 
+## 通用读法（0.5.0，工作流 E）
+
+- 依据：《读图器读法自动生成 · 工程设计》§0 修订 v2 与 §3.6（读法模板进包已定）；《并行工作流》v2 第 E 条：只换 `model.branches` 的内容，E11 代调入参、RD1 读数表模板等机制不动。
+- `design/读法模板.json` 两部分：**模板闭集**（`templates`，每个模板一段 drawq 查询，带 `{槽}`，记它要的 drawq 版本 `since` 与角色说明）和**量词典**（`quantities`，每个量按次序列出用哪几个模板、槽里填什么：量名或别名、视图类、方向、标记词、数量算式量词、文字模式）。生成器 `build_branches` 照量词典次序逐条填槽，缺槽、多给、值里带引号或换行都报错；只收 `since` 不高于 `drawq` 的模板（现为 1.4.0；改成 1.3.1 就只出不用新原语的读法）。
+- 写法约束（测试锁住）：范围只用 `units class=`，类名取解析库 SPEC §2a 的闭集；不用 `title=`、`unit=`、`region`、`entity`（视图名、单元名、坐标、句柄都是某一张图的）；不写数、不写 `$参数`（`model.branches` 每项只许 param、id、query，安装器拒收多余键，给不了 params；要用前面一步的值就写 `@步名`，如 `filter … range=(@m, @m)`）；不按块名、原型选块。
+- 角色模板（drawq 1.4.0）：主视图水平尺寸取最大（总长）、众数（列距）；主视图竖直尺寸众数（层间距）；等于众数的尺寸按单元计数取最多（层段数、列数）。具名模板（标准图：量写在具名尺寸上）：按量名或别名取值、计数、相除。另有标记文字（交叉层）的行数与列数、数量算式（货位数）、显示文字（CE）、文字模式（托盘说明）。
+- 没带读法的量：背交叉面数（G7 要用到组深、架深、巷道宽的值，包读法给不了参数）、立柱根数（只能按块数，块名不进包）。下立柱高、上立柱高、巷道宽、两个架深只有具名读法，非标准图上读不出时由标准库后台的归纳给候选（工作流 A），经读法发布再进量词典。
+- 包要配 drawq 1.4.0（新原语）用；域里装的还是 1.3.x 时，带新原语的读法整批 BAD_INPUT（drawq.readings 入参错误整次拒收），此时把 `drawq` 改成 1.3.1 重生成。
+
 ## 本版没有的
 
 - 立柱根数只声明参数、不带读法：S2 验证过的两条读法都要写客户图上的块名，块名不进包（S5-3，12-03 用户批 P12）。读法由读图器在本图指认生成（S7-5）。
-- 列数“轴线数”、横梁层数“横梁线数”、立柱高“两段相接”三条读法 S2 没有验证过的查询，没写（S5-3，12-03 用户批 P12）。
 - 非标件不预置（S5-3）。`when` 本版不启用。

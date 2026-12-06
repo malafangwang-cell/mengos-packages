@@ -19,12 +19,13 @@ B = json.loads((BASE / "mengos-package.json").read_text(encoding="utf-8"))
 T = json.loads((BASE / "design" / "tables.json").read_text(encoding="utf-8"))
 X = json.loads((ROOT / "design" / "model.json").read_text(encoding="utf-8"))
 RT = json.loads((ROOT / "design" / "reading_tables.json").read_text(encoding="utf-8"))
+RM = json.loads((ROOT / "design" / "读法模板.json").read_text(encoding="utf-8"))
 NB = len(B["norms"])
 F1 = next(n for n in B["norms"] if "（F1）" in n)
 
 
 def test_identity():
-    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.4.3", "beta", ["table"])
+    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.5.0", "beta", ["table"])
     assert M["tools"] == [] and M["types"] == [] and M["tools_lock"] == {"covers": []}
 
 
@@ -44,7 +45,7 @@ def test_shared_norms_and_checks_identical_to_base():
 
 def test_manifest_is_generated():
     """清单就是生成器的产物（改 tables.json、model.json 或 0.6.x 条文后没重跑生成器 ⟹ 红）。"""
-    want = gen_pack.build_manifest(gen_pack.apply_shared_edits(B, RT), gen_pack.build_model(T, X), M["content_hash"], gen_pack.build_norms(RT), RT.get("ref_only"), RT.get("checks"), RT.get("tool_inputs"), RT.get("console"), RT.get("checks_head"))
+    want = gen_pack.build_manifest(gen_pack.apply_shared_edits(B, RT), gen_pack.build_model(T, X, gen_pack.build_branches(RM)), M["content_hash"], gen_pack.build_norms(RT), RT.get("ref_only"), RT.get("checks"), RT.get("tool_inputs"), RT.get("console"), RT.get("checks_head"))
     assert json.dumps(want, ensure_ascii=False, indent=2) == json.dumps(M, ensure_ascii=False, indent=2)
 
 
@@ -97,14 +98,55 @@ def test_branches_no_block_names():
                 assert not keys & {"name", "like"}, (b["id"], line)
 
 
+# 解析库 SPEC §2a 的视图类闭集（单元的 view_class；未知、混合、非视图不作读法范围）
+VIEW_CLASSES = {"主视图", "平面图", "侧视图", "立面图", "剖面", "详图", "视图"}
+
+
+def test_branches_generic_by_view_class_not_title():
+    """工作流 E（并行工作流 v2）：读法按视图类与角色写——范围只用 units class=（类名取 SPEC §2a 闭集），
+    不用 title=、unit=、region、entity（视图名、单元名、坐标、句柄都是某一张图的）。"""
+    for b in M["model"]["branches"]:
+        for line in b["query"].split("\n"):
+            op = line.split(":", 1)[1].split()
+            assert op[0] not in ("region", "entity"), (b["id"], line)
+            if op[0] == "units":
+                keys = {t.split("=", 1)[0] for t in op[1:]}
+                assert keys == {"class"}, (b["id"], line)
+                cls = re.search(r'class="([^"]+)"', line).group(1)
+                assert cls in VIEW_CLASSES, (b["id"], cls)
+
+
+def test_branches_are_template_closed_set():
+    """读法全由 design/读法模板.json 生成：每条都是某个模板填槽所得，模板的 since 不高于包所认的 drawq；
+    model.json 不再手写 branches。"""
+    assert "branches" not in X
+    level = gen_pack._ver(RM["drawq"])
+    used = [r for q in RM["quantities"] for r in q["读"] if gen_pack._ver(RM["templates"][r["模板"]]["since"]) <= level]
+    assert len(used) == len(M["model"]["branches"])
+    assert [b["param"] for b in M["model"]["branches"]] == [q["量"] for q in RM["quantities"] for r in q["读"] if r in used]
+    assert set(RM["templates"]) == {r["模板"] for q in RM["quantities"] for r in q["读"]}   # 没有用不到的模板
+
+
+def test_branches_level_gate():
+    """生成器只收 since 不高于 drawq 的模板：认 1.3.1 时没有 1.4.0 的原语（dims all、mode、group、filter、texts match）。"""
+    old = gen_pack.build_branches({**RM, "drawq": "1.3.1"})
+    assert old and len(old) < len(M["model"]["branches"])
+    for b in old:
+        assert not re.search(r"dims all|: mode |: group |: filter |texts match", b["query"]), b
+
+
 def test_branches_param_distribution():
-    """S5-3 branches 清单（12-03 用户批 P12）：列数 3、层段数 2、下立柱高 2、上立柱高 2、合计排数 1；立柱根数不带读法。
-    0.4.2 加总长、列距、层间距各 1（真图校准改法第 1 条，架构线 40 号第七节审过）。"""
+    """0.5.0 读法分布（量词典次序）；立柱根数、背交叉面数不带读法（块名不进包；G7 要别的量的值，包读法给不了参数）。"""
     got = {}
     for b in M["model"]["branches"]:
         got[b["param"]] = got.get(b["param"], 0) + 1
-    assert got == {"列数": 3, "层段数": 2, "下立柱高": 2, "上立柱高": 2, "合计排数": 1, "总长": 1, "列距": 1, "层间距": 1}
-    assert "立柱根数" not in got
+    assert got == {"总长": 2, "列距": 2, "横梁净长CE": 2, "层段数": 2, "层间距": 2, "下立柱高": 1, "上立柱高": 1, "巷道宽": 2,
+                   "设水平交叉拉杆的列数": 1, "设水平交叉拉杆的层数": 1, "设背交叉的列数": 1,
+                   "托盘区一托盘数": 1, "托盘区一托盘平面尺寸甲": 1, "托盘区一托盘平面尺寸乙": 1, "托盘区一架深": 1,
+                   "托盘区二托盘数": 1, "托盘区二托盘平面尺寸甲": 1, "托盘区二托盘平面尺寸乙": 1, "托盘区二架深": 1,
+                   "列数": 4, "合计排数": 1}
+    assert "立柱根数" not in got and "背交叉面数" not in got
+    assert set(RM["未带读法"]) == {"背交叉面数", "立柱根数"}
 
 
 # ---------------------------------------------------------------- 读图器落地 D-2

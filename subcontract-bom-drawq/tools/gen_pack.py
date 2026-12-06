@@ -1,5 +1,5 @@
 # 承: 立法草案《读图器2.2 S5至S8》S5-3（2.2 专用规范包的 model 节）+ S5-2 ⑫（17 TL-31 ⑫ 稿）· 层: T 纯规范包·生成器 + 读图器落地 D-2（读数表、人补表模板与规范句，逐字待 K-4） · 版本: subcontract-bom-drawq/0.4.0
-"""生成本包清单 mengos-package.json：条文、核对项与 for 原样取自 subcontract-bom 的清单（它们由那个包的 tools/gen_pack.py
+"""生成本包清单 mengos-package.json（0.5.0 起读法由 design/读法模板.json 生成，见 build_branches）：条文、核对项与 for 原样取自 subcontract-bom 的清单（它们由那个包的 tools/gen_pack.py
 从 design/tables.json 生成），model 的参数名与 F1 的关系从同一份 tables.json 生成；tables.json 里没有的 model 数据在 design/model.json。
 本包专有的条文（读数表、人补表模板与三句规范句，D-2）在 design/reading_tables.json，接在共用条文之后；共用条文一字不动。
 本包不存共用条文源、不拷 tables.json，subcontract-bom 一字不改。
@@ -15,15 +15,40 @@ from pathlib import Path
 # impl: S5-3, 承立法草案 S5-3 包名（待裁 L 已裁：subcontract-bom-drawq）——包名只在这里定义一次
 PACKAGE = "subcontract-bom-drawq"
 # impl: S5-3, 承立法草案 S5-3 版本；D-2 加专有条文 ⟹ 0.2.0；E11 加 tool_inputs ⟹ 0.3.0；S-C1 加 console ⟹ 0.4.0
-VERSION = "0.4.3"   # 0.4.3：核对清单最前面加缺表核对与可整列为空的列（架构线 44 号第八节二、第十三节三）
+VERSION = "0.5.0"   # 0.5.0：model.branches 换成通用读法（design/读法模板.json：模板闭集 × 量词典，工作流 E）
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT.parent / "subcontract-bom"          # 同源：0.6.x 的清单与 tables.json，只读
 CELL = re.compile(r"排布事实/([^/\s(),]+)/值")   # 与 subcontract-bom/tools/gen_pack.py 的 short() 同一写法：格地址 → 项名
 
 
+def _ver(v: str) -> tuple:
+    return tuple(int(x) for x in v.split("."))
+
+
+# impl: 工作流 E（并行工作流 v2），承工程设计 §3.6：读法 = 模板闭集 × 量词典，按视图类与角色写，不写图名、块名、数、$参数
+def build_branches(rt: dict) -> list:
+    """读法模板 → model.branches 的 [{param, query}]（编号由 build_model 编）。只收 since 不高于 rt["drawq"] 的模板；
+    模板里的 {槽} 由量词典那一条的同名键填，缺槽或多给都报错（闭集：量词典不能带模板以外的写法）。"""
+    level, out = _ver(rt["drawq"]), []
+    for q in rt["quantities"]:
+        for r in q["读"]:
+            t = rt["templates"][r["模板"]]
+            if _ver(t["since"]) > level:
+                continue
+            slots = set(re.findall(r"\{(\w+)\}", t["query"].replace("{n}", "").replace("{d}", "")))
+            args = {k: v for k, v in r.items() if k != "模板"}
+            assert set(args) == slots, (q["量"], r["模板"], sorted(slots), sorted(args))
+            query = t["query"]
+            for k, v in args.items():
+                assert "\"" not in v and "\n" not in v, (q["量"], k)
+                query = query.replace("{" + k + "}", v)
+            out.append({"param": q["量"], "query": query})
+    return out
+
+
 # impl: S5-3, 承立法草案 S5-2 ⑫（params、relations 两层 id、branches、settings）
-def build_model(tables: dict, extra: dict) -> dict:
+def build_model(tables: dict, extra: dict, branch_src: list) -> dict:
     names = list(tables["facts_read"]) + list(tables["facts_derived"]) + list(extra["extra_params"])
     lengths = set(extra["lengths"])
     params = [{"name": n, "unit": "mm" if n in lengths else "", "kind": "number" if n in lengths else "integer"} for n in names]
@@ -37,7 +62,7 @@ def build_model(tables: dict, extra: dict) -> dict:
     for r in extra["extra_relations"]:
         add(r["clause"], r["lhs"], r["rhs"])
     branches, letter = [], {}
-    for b in extra["branches"]:
+    for b in branch_src:
         letter[b["param"]] = letter.get(b["param"], 0) + 1
         branches.append({"param": b["param"], "id": f"{b['param']}.{'abcdefghijklmnopqrstuvwxyz'[letter[b['param']] - 1]}", "query": b["query"]})
     settings = {"tol": extra["settings"]["tol"], "integers": [p["name"] for p in params if p["kind"] == "integer"]}
@@ -103,7 +128,8 @@ if __name__ == "__main__":
     tables = json.loads((BASE / "design" / "tables.json").read_text(encoding="utf-8"))
     extra = json.loads((ROOT / "design" / "model.json").read_text(encoding="utf-8"))
     own = json.loads((ROOT / "design" / "reading_tables.json").read_text(encoding="utf-8"))
-    m = build_manifest(apply_shared_edits(base, own), build_model(tables, extra), old.get("content_hash", ""), build_norms(own), own.get("ref_only"), own.get("checks"), own.get("tool_inputs"), own.get("console"), own.get("checks_head"))
+    reads = json.loads((ROOT / "design" / "读法模板.json").read_text(encoding="utf-8"))
+    m = build_manifest(apply_shared_edits(base, own), build_model(tables, extra, build_branches(reads)), old.get("content_hash", ""), build_norms(own), own.get("ref_only"), own.get("checks"), own.get("tool_inputs"), own.get("console"), own.get("checks_head"))
     mp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print("norms", len(m["norms"]), "checks", len(m["checks"][0]["expect"]), "params", len(m["model"]["params"]),
           "relations", len(m["model"]["relations"]), "branches", len(m["model"]["branches"]))
