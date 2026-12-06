@@ -128,7 +128,7 @@ def test_branches_are_template_closed_set():
 
 
 def test_branches_level_gate():
-    """生成器只收 since 不高于 drawq 的模板：认 1.3.1 时没有 1.4.0 的原语（dims all、mode、group、filter、texts match）。"""
+    """生成器只收 since 不高于 drawq 的模板：认 1.3.1 时没有 1.4.0 的原语（dims all、mode、group、filter）。"""
     old = gen_pack.build_branches({**RM, "drawq": "1.3.1"})
     assert old and len(old) < len(M["model"]["branches"])
     for b in old:
@@ -136,17 +136,18 @@ def test_branches_level_gate():
 
 
 def test_branches_param_distribution():
-    """0.5.0 读法分布（量词典次序）；立柱根数、背交叉面数不带读法（块名不进包；G7 要别的量的值，包读法给不了参数）。"""
+    """0.5.0 读法分布（量词典次序）；立柱根数、背交叉面数不带读法（块名不进包；G7 要别的量的值，包读法给不了参数）；
+    托盘的六个量不读（负责人 12-06）。"""
     got = {}
     for b in M["model"]["branches"]:
         got[b["param"]] = got.get(b["param"], 0) + 1
     assert got == {"总长": 2, "列距": 2, "横梁净长CE": 2, "层段数": 2, "层间距": 2, "下立柱高": 1, "上立柱高": 1, "巷道宽": 2,
                    "设水平交叉拉杆的列数": 1, "设水平交叉拉杆的层数": 1, "设背交叉的列数": 1,
-                   "托盘区一托盘数": 1, "托盘区一托盘平面尺寸甲": 1, "托盘区一托盘平面尺寸乙": 1, "托盘区一架深": 1,
-                   "托盘区二托盘数": 1, "托盘区二托盘平面尺寸甲": 1, "托盘区二托盘平面尺寸乙": 1, "托盘区二架深": 1,
+                   "托盘区一架深": 1, "托盘区二架深": 1,
                    "列数": 4, "合计排数": 1}
     assert "立柱根数" not in got and "背交叉面数" not in got
-    assert set(RM["未带读法"]) == {"背交叉面数", "立柱根数"}
+    assert not any(q.startswith("托盘区") and "托盘" in q[3:] for q in got)
+    assert {"背交叉面数", "立柱根数"} <= set(RM["未带读法"])
 
 
 # ---------------------------------------------------------------- 读图器落地 D-2
