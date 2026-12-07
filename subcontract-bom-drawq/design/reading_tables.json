@@ -140,7 +140,8 @@
   "console": {
     "id": "drawq-console",
     "tools": [
-      "drawq.readings"
+      "drawq.readings",
+      "stdlib.match"
     ]
   }
 }

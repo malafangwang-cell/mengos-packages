@@ -260,8 +260,8 @@ def test_e11_tool_inputs_reads_from_branches():
 
 
 def test_sc1_console_is_drawq_console():
-    """S-C1（EG-5，17 TL-31 console）：只这一段，排在最后；drawq.readings 对应超级线控制台 drawq-console。"""
-    assert M["console"] == {"id": "drawq-console", "tools": ["drawq.readings"]}
+    """S-C1（EG-5，17 TL-31 console）：只这一段，排在最后；drawq.readings 与 stdlib.match（0.6.0：认件、非标件人工命名存卡在任务页右侧交互，负责人 12-07）对应超级线控制台 drawq-console。"""
+    assert M["console"] == {"id": "drawq-console", "tools": ["drawq.readings", "stdlib.match"]}
     assert list(M)[-1] == "console"
 
 

@@ -58,6 +58,7 @@ python3 -I -m pytest -q subcontract-bom-drawq/tests
 - RD9（新）：标准库入库（stdlib.ingest）不在任务里做，任务的工具清单不选它；构件卡用所选库版本导出的卡文件，认件只用 stdlib.match。任务的工具清单由模型按条文从在装工具里选（引擎 E1：M.tools ⊆ A.tools），包里没有别的办法拿掉某件工具，所以落在条文上；要硬拦，得在 stdlib 工具包的登记上做（工作流 A）。
 - RD10（新，G6）：主件的数量来源，由生成器从 `../subcontract-bom/design/tables.json` 的主件名单（quantity_formulas）与 `design/读法模板.json` 的 `件类数量来源.图上逐件` 写出。立库货架的会签图不逐件画主件，图上逐件现为空，条文写明认件件数不作主件数量；以后有逐件画的件类，加进这个列表重生成即可。
 - 三句原文负责人 12-07 逐字确认。
+- console 段的 tools 加 stdlib.match（负责人 12-07：认件过程在任务页右侧、与产出台并列的工具表面层里和人交互，认不出的非标件人工命名后存卡）。任务的工具清单里有 drawq.readings 或 stdlib.match，任务页右侧就出 drawq-console 那张卡（引擎按本任务所用工具与 console.tools 的交集投影）；认件页签与命名存卡的界面在控制台与 stdlib 工具里（工作流 A、B），包只声明对应关系。
 
 ## 本版没有的
 
