@@ -25,7 +25,7 @@ F1 = next(n for n in B["norms"] if "（F1）" in n)
 
 
 def test_identity():
-    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.6.1", "beta", ["table"])
+    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.6.2", "beta", ["table"])
     assert M["tools"] == [] and M["types"] == [] and M["tools_lock"] == {"covers": []}
 
 
@@ -278,8 +278,9 @@ def test_head_checks_missing_sheets_first():
     assert len(T["quantity_formulas"]) == 22
     parts = ["01立柱", "02横梁", "03背交叉", "04吊梁、天轨", "05三脚架", "06地轨", "07撞头"]
     assert head[2:9] == [f"rows sheet={p} min=1" for p in parts]
-    assert head[9:11] == ["rows sheet=标准件表 min=0", "rows sheet=问题表 min=0"]
-    assert head[11].startswith("optional ") and head[11].endswith(" sheet=*")
+    # 0.6.2：标准件表、问题表的 min=0 去掉（e2e-0.6.1 会签图第 7 轮丢了问题表那条，GATE 拒掉更好的版本）
+    assert not any(h.endswith("min=0") for h in head)
+    assert head[9].startswith("optional ") and head[9].endswith(" sheet=*")
 
 
 def test_rd11_example_is_valid_table_build_row():
