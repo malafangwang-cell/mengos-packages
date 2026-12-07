@@ -25,7 +25,7 @@ F1 = next(n for n in B["norms"] if "（F1）" in n)
 
 
 def test_identity():
-    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.7.1", "beta", ["table"])
+    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.7.2", "beta", ["table"])
     assert M["tools"] == [] and M["types"] == [] and M["tools_lock"] == {"covers": []}
 
 
@@ -67,8 +67,9 @@ def test_relations_extra_only_t11():
     0.7.0 加 G7：背交叉面数 = 2 × 合计巷道数 − 背靠背合用处数（T3.1 化简：背靠背净距共 合计巷道数 − 1 处，合用的每处 1 面，其余每处 2 面，最外两侧各 1 面）。"""
     rest = [r for r in M["model"]["relations"] if r["clause"] != "F1"]
     assert rest == [{"id": "T1.1#1", "clause": "T1.1", "lhs": "立柱根数", "rhs": "立柱片总数 * 2"},
-                    {"id": "G7#1", "clause": "G7", "lhs": "背交叉面数", "rhs": "2 * 合计巷道数 - 背靠背合用处数"}]
+                    {"id": "RD12#1", "clause": "RD12", "lhs": "背交叉面数", "rhs": "2 * 合计巷道数 - 背靠背合用处数"}]
     assert "× 2" in next(n for n in M["norms"] if "（T1.1）" in n)
+    assert "* 2" in next(n for n in M["norms"] if "（RD12）" in n)          # 0.7.2：关系里的数要在所挂条文正文里写明（17 TL-31 ⑫，安装器核）
     for aisles in range(1, 9):                     # 化简与 T3.1 原式逐一相等：合用 s 处、单独 g − s 处（g = 巷道数 − 1）
         for s_ in range(aisles):
             assert 2 * aisles - s_ == s_ + 2 * (aisles - 1 - s_) + 2
@@ -349,3 +350,14 @@ def test_g7_checks_reproduce_hq_back_faces():
     assert ev(cap.split(" = ", 1)[1], {"合计巷道数": 1, "背靠背合用处数": 5}) == 0      # 德智佳3 那样读多了 ⟹ 自检不过
     rd12 = next(n for n in M["norms"] if "（RD12）" in n)
     assert "托盘区一立柱拉杆斜撑 的长度 = round(sqrt(" in rd12 and "排布事实/合计巷道数/值 * 2 - 排布事实/背靠背合用处数/值" in rd12
+
+
+def test_relation_numbers_stated_in_clause_like_installer():
+    """0.7.2：照安装器（engine/tools/installer/norms.ts packageModelProblem，17 TL-31 ⑫）：关系两边的数都要在所挂条文正文里写明。"""
+    num = re.compile(r"(?<![A-Za-z0-9.])\d+(?:\.\d+)?")
+    for r in M["model"]["relations"]:
+        text = next(n for n in M["norms"] if f"（{r['clause']}）" in n)
+        stated = {float(x) for x in num.findall(text.split("）", 1)[1])}
+        for side in (r["lhs"], r["rhs"]):
+            for x in re.findall(r"(?<![A-Za-z0-9_.一-鿿])\d+(?:\.\d+)?", side):
+                assert float(x) in stated, (r["id"], x)

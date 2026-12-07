@@ -6,7 +6,7 @@
   "extra_params": ["立柱根数", "背靠背合用处数"],
   "extra_relations": [
     {"clause": "T1.1", "lhs": "立柱根数", "rhs": "立柱片总数 * 2"},
-    {"clause": "G7", "lhs": "背交叉面数", "rhs": "2 * 合计巷道数 - 背靠背合用处数"}
+    {"clause": "RD12", "lhs": "背交叉面数", "rhs": "2 * 合计巷道数 - 背靠背合用处数"}
   ],
   "settings": {"tol": 0}
 }
