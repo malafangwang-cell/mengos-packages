@@ -25,15 +25,17 @@ F1 = next(n for n in B["norms"] if "（F1）" in n)
 
 
 def test_identity():
-    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.6.0", "beta", ["table"])
+    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.6.1", "beta", ["table"])
     assert M["tools"] == [] and M["types"] == [] and M["tools_lock"] == {"covers": []}
 
 
 def test_shared_norms_and_checks_identical_to_base():
     """S5-3：共用条文、核对项与 0.6.x 逐字相同；title、summary 也照原文（模型可见，不改写）。D-2 的专有条文只接在共用条文之后。
     12-03 用户裁定：共用条文只 D13 改一处，与 subcontract-bom 0.7.0 同一句（读出量的值格用出表式子引用读数表的格）。"""
-    # E-2 E2-6：末尾加读数表那条；44 号第八节二：最前面加缺表核对（七张分部表 min=1，标准件表、问题表 min=0）与可整列为空的列
-    assert M["checks"] == [{**B["checks"][0], "expect": RT["checks_head"] + B["checks"][0]["expect"] + ["rows sheet=readings min=0"]}]
+    # 44 号第八节二：最前面加缺表核对（七张分部表 min=1，标准件表、问题表 min=0）与可整列为空的列；
+    # 0.6.1：再往前加总清单 22 行与 13 列次序；末尾的“rows sheet=readings min=0”去掉（第一轮就过、后面丢了会让 GATE 拒掉更好的版本）
+    assert M["checks"] == [{**B["checks"][0], "expect": RT["checks_head"] + B["checks"][0]["expect"]}]
+    assert "rows sheet=readings min=0" not in M["checks"][0]["expect"]
     for k in ("for", "title", "summary", "publisher", "scope", "uses_platform_types"):
         assert M[k] == B[k], k
     diff = [i for i, (a, b) in enumerate(zip(M["norms"][:NB], B["norms"])) if a != b]
@@ -165,7 +167,7 @@ K4 = [
     "[定义] （RD6）读数表过期：导出的读数表所对的图纸与本任务的图纸不是同一份。过期的读数表不用，告知发起人重新导出。",
     "[约束] （RD7）量清单里的量，只用取数回执的读数表；不得再用别的工具单独取同一个量。",
     "[约束] （RD8）量清单里没有的量，才用查询工具单独取。",
-    "[约束] （RD9）标准库入库不在任务里做：任务的工具清单不选入库工具 stdlib.ingest；任务里用的构件卡来自所选库版本导出的卡文件，认件只用 stdlib.match。",
+    "[约束] （RD9）标准库入库不在任务里做：任务的工具清单不选入库工具 stdlib.ingest；构件卡随认件工具带，任务不附卡文件，认件只用 stdlib.match（只交图纸）。",
 ]
 
 
@@ -187,20 +189,21 @@ def test_own_norms():
     """D-2 ③④：专有条文 RD1–RD10，条文号不与共用条文撞号；每条合条目体例、不带占位。RD1 模板句（12-03 定稿）；RD2–RD8 K-4 定稿句，
     其中 RD3 0.6.0 按架构评审 G5 改写；RD9 ingest 不进任务；RD10 由生成器按主件名单与件类数量来源写。"""
     own = M["norms"][NB:]
-    assert len(own) == 10
+    assert len(own) == 11
     shared_ids = set(re.findall(r"^\[[^\]]+\] （([^）]+)）", "\n".join(B["norms"]), re.M))
     for i, n in enumerate(own, 1):
         assert NORM_FORM.fullmatch(n) and PENDING not in n, n
         assert f"（RD{i}）" in n and f"RD{i}" not in shared_ids
     assert own[1:9] == K4
     assert own[9] == gen_pack.source_norm(T, RM)
+    assert own[10].startswith("[形态] （RD11）")
 
 
 def test_quantity_source_every_master_part_once():
     """架构评审 G6：每个主件恰好一种数量来源；图上逐件只能是主件名单里的；现为空（会签图只画代表件），RD10 写明认件件数不作主件数量。"""
     parts = [f["cell"].split("/")[1] for f in T["quantity_formulas"]]
     assert RM["件类数量来源"]["图上逐件"] == []
-    rd10 = M["norms"][-1]
+    rd10 = next(n for n in M["norms"] if "（RD10）" in n)
     for p in parts:
         assert p in rd10
     assert "认件回执里的件数不作主件数量" in rd10
@@ -266,9 +269,26 @@ def test_sc1_console_is_drawq_console():
 
 
 def test_head_checks_missing_sheets_first():
-    """44 号第八节二：缺表核对用现成的 rows sheet=表名，排在核对清单最前面；表名照任务原文的七张分部表（带顿号的照写）。"""
-    head = M["checks"][0]["expect"][:10]
+    """0.6.1：总清单至少 22 行（R7.0 的 22 个主件）、13 列按 R1.1 次序，排最前；再是 44 号第八节二的缺表核对（七张分部表，带顿号的照写）。"""
+    head = M["checks"][0]["expect"][:12]
+    assert head[0] == "rows sheet=总清单 min=22"
+    r11 = next(n for n in B["norms"] if "（R1.1）" in n)
+    cols = r11.split("从左到右依次为：", 1)[1].split("。", 1)[0].split("、")
+    assert len(cols) == 13 and head[1] == "order " + " ".join(cols) + " sheet=总清单"
+    assert len(T["quantity_formulas"]) == 22
     parts = ["01立柱", "02横梁", "03背交叉", "04吊梁、天轨", "05三脚架", "06地轨", "07撞头"]
-    assert head[:7] == [f"rows sheet={p} min=1" for p in parts]
-    assert head[7:9] == ["rows sheet=标准件表 min=0", "rows sheet=问题表 min=0"]
-    assert head[9].startswith("optional ") and head[9].endswith(" sheet=*")
+    assert head[2:9] == [f"rows sheet={p} min=1" for p in parts]
+    assert head[9:11] == ["rows sheet=标准件表 min=0", "rows sheet=问题表 min=0"]
+    assert head[11].startswith("optional ") and head[11].endswith(" sheet=*")
+
+
+def test_rd11_example_is_valid_table_build_row():
+    """0.6.1 RD11：示例行的 $id 合 table 的 KEY_RE；表名与核对项、D13 的写法一致（总清单、排布事实，不带“表”字）；数量与值都是格公式。"""
+    rd11 = next(n for n in M["norms"] if "（RD11）" in n)
+    rows = [json.loads(m) for m in re.findall(r"\{\"\$id\".*?\}\}", rd11)]
+    assert len(rows) == 2
+    for r in rows:
+        assert re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,31}", r["$id"])
+        assert any(isinstance(v, dict) and set(v) == {"$expr"} for v in r.values())
+    assert rows[0]["数量"]["$expr"] == next(f["formula"] for f in T["quantity_formulas"] if f["cell"] == "总清单/下立柱/数量")
+    assert "排布事实/" in rows[0]["数量"]["$expr"] and "排布事实表" not in rd11.replace("排布事实表名", "")

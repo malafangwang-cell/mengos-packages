@@ -15,7 +15,7 @@ from pathlib import Path
 # impl: S5-3, 承立法草案 S5-3 包名（待裁 L 已裁：subcontract-bom-drawq）——包名只在这里定义一次
 PACKAGE = "subcontract-bom-drawq"
 # impl: S5-3, 承立法草案 S5-3 版本；D-2 加专有条文 ⟹ 0.2.0；E11 加 tool_inputs ⟹ 0.3.0；S-C1 加 console ⟹ 0.4.0
-VERSION = "0.6.0"   # 0.6.0：架构评审 G5、G6 与 ingest 不进任务（RD3 改写、加 RD9、RD10）；0.5.0：model.branches 换成通用读法
+VERSION = "0.6.1"   # 0.6.1：总清单判据（22 行、13 列次序）、去掉 readings 行数判据、加出表示例 RD11；0.6.0：架构评审 G5、G6 与 ingest 不进任务（RD3 改写、加 RD9、RD10）；0.5.0：model.branches 换成通用读法
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT.parent / "subcontract-bom"          # 同源：0.6.x 的清单与 tables.json，只读
@@ -107,8 +107,11 @@ def source_norm(tables: dict, reads: dict, clause: str = "RD10") -> str:
 
 def build_norms(extra: dict, tables: dict | None = None, reads: dict | None = None) -> list:
     out = [template_norm(t, extra["pending"]) for t in extra["templates"]]
-    out += [f"[{n['kind']}] （{n['clause']}）{'' if n.get('final') else extra['pending']}{n['text']}" for n in extra["norms"]]   # K-4 定稿的不加占位标记
-    if tables is not None and reads is not None and "件类数量来源" in reads:
+    for n in extra["norms"]:
+        if n["clause"] == "RD11" and tables is not None and reads is not None and "件类数量来源" in reads:
+            out.append(source_norm(tables, reads))    # RD10 由生成器写，排在 RD9 与 RD11 之间
+        out.append(f"[{n['kind']}] （{n['clause']}）{'' if n.get('final') else extra['pending']}{n['text']}")   # K-4 定稿的不加占位标记
+    if tables is not None and reads is not None and "件类数量来源" in reads and not any(n["clause"] == "RD11" for n in extra["norms"]):
         out.append(source_norm(tables, reads))
     return out
 
