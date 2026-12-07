@@ -25,7 +25,7 @@ F1 = next(n for n in B["norms"] if "（F1）" in n)
 
 
 def test_identity():
-    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.6.4", "beta", ["table"])
+    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.7.0", "beta", ["table"])
     assert M["tools"] == [] and M["types"] == [] and M["tools_lock"] == {"covers": []}
 
 
@@ -35,7 +35,7 @@ def test_shared_norms_and_checks_identical_to_base():
     # 44 号第八节二：最前面加缺表核对（七张分部表 min=1，标准件表、问题表 min=0）与可整列为空的列；
     # 0.6.1：再往前加总清单 22 行与 13 列次序；末尾的“rows sheet=readings min=0”去掉（第一轮就过、后面丢了会让 GATE 拒掉更好的版本）
     # 0.6.3：末尾接口径待定（pending）的 10 个数量行核对项（共用包不生成；会签图答案逐项复算相符）
-    assert M["checks"] == [{**B["checks"][0], "expect": RT["checks_head"] + B["checks"][0]["expect"] + gen_pack.pending_quantity_checks(T)}]
+    assert M["checks"] == [{**B["checks"][0], "expect": RT["checks_head"] + B["checks"][0]["expect"] + gen_pack.pending_quantity_checks(T) + gen_pack.G7_CHECKS}]
     assert "rows sheet=readings min=0" not in M["checks"][0]["expect"]
     for k in ("for", "title", "summary", "publisher", "scope", "uses_platform_types"):
         assert M[k] == B[k], k
@@ -48,7 +48,7 @@ def test_shared_norms_and_checks_identical_to_base():
 
 def test_manifest_is_generated():
     """清单就是生成器的产物（改 tables.json、model.json 或 0.6.x 条文后没重跑生成器 ⟹ 红）。"""
-    want = gen_pack.build_manifest(gen_pack.apply_shared_edits(B, RT), gen_pack.build_model(T, X, gen_pack.build_branches(RM)), M["content_hash"], gen_pack.build_norms(RT, T, RM), RT.get("ref_only"), list(RT.get("checks") or []) + gen_pack.pending_quantity_checks(T), RT.get("tool_inputs"), RT.get("console"), RT.get("checks_head"))
+    want = gen_pack.build_manifest(gen_pack.apply_shared_edits(B, RT), gen_pack.build_model(T, X, gen_pack.build_branches(RM)), M["content_hash"], gen_pack.build_norms(RT, T, RM), RT.get("ref_only"), list(RT.get("checks") or []) + gen_pack.pending_quantity_checks(T) + gen_pack.G7_CHECKS, RT.get("tool_inputs"), RT.get("console"), RT.get("checks_head"))
     assert json.dumps(want, ensure_ascii=False, indent=2) == json.dumps(M, ensure_ascii=False, indent=2)
 
 
@@ -63,16 +63,21 @@ def test_relations_same_source_as_f1():
 
 
 def test_relations_extra_only_t11():
-    """S5-3：F1 之外只加 T1.1 的立柱根数 = 立柱片总数 × 2（式里的 2 在 T1.1 正文里）。"""
+    """S5-3：F1 之外只加 T1.1 的立柱根数 = 立柱片总数 × 2（式里的 2 在 T1.1 正文里）；
+    0.7.0 加 G7：背交叉面数 = 2 × 合计巷道数 − 背靠背合用处数（T3.1 化简：背靠背净距共 合计巷道数 − 1 处，合用的每处 1 面，其余每处 2 面，最外两侧各 1 面）。"""
     rest = [r for r in M["model"]["relations"] if r["clause"] != "F1"]
-    assert rest == [{"id": "T1.1#1", "clause": "T1.1", "lhs": "立柱根数", "rhs": "立柱片总数 * 2"}]
+    assert rest == [{"id": "T1.1#1", "clause": "T1.1", "lhs": "立柱根数", "rhs": "立柱片总数 * 2"},
+                    {"id": "G7#1", "clause": "G7", "lhs": "背交叉面数", "rhs": "2 * 合计巷道数 - 背靠背合用处数"}]
     assert "× 2" in next(n for n in M["norms"] if "（T1.1）" in n)
+    for aisles in range(1, 9):                     # 化简与 T3.1 原式逐一相等：合用 s 处、单独 g − s 处（g = 巷道数 − 1）
+        for s_ in range(aisles):
+            assert 2 * aisles - s_ == s_ + 2 * (aisles - 1 - s_) + 2
 
 
 def test_params_are_d13_names():
     """参数名照 D13（tables.json 的名册）加立柱根数；关系里的名字都已声明；integers 即 kind 为 integer 的参数。"""
     names = [p["name"] for p in M["model"]["params"]]
-    assert names == list(T["facts_read"]) + list(T["facts_derived"]) + ["立柱根数"]
+    assert names == list(T["facts_read"]) + list(T["facts_derived"]) + ["立柱根数", "背靠背合用处数"]
     declared = set(names)
     for r in M["model"]["relations"]:
         for side in (r["lhs"], r["rhs"]):
@@ -82,12 +87,15 @@ def test_params_are_d13_names():
 
 
 def test_branches_no_numbers_no_constants():
-    """S5-2：读法不含数、不用常量入参与参数入参；编号形如 量名.a；没有 when。"""
+    """S5-2：读法不用常量入参与参数入参；编号形如 量名.a；没有 when。0.7.0（drawq 1.5.0）：读法里的数只许是条文定值（G7、T3.1 正文里写着的数），不写图上的数。"""
     ids = [b["id"] for b in M["model"]["branches"]]
     assert len(set(ids)) == len(ids)
     for b in M["model"]["branches"]:
         assert re.fullmatch(re.escape(b["param"]) + r"\.[a-z]", b["id"]) and set(b) == {"param", "id", "query"}
-        assert not re.search(r"\d|%|\$", b["query"]), b["id"]
+        assert not re.search(r"%|\$", b["query"]), b["id"]
+        law = next(n for n in M["norms"] if "（G7）" in n) + next(n for n in M["norms"] if "（T3.1）" in n)
+        for x in re.findall(r"\d+", b["query"]):
+            assert x in law and "range=(" in b["query"], (b["id"], x)
 
 
 def test_branches_no_block_names():
@@ -146,7 +154,7 @@ def test_branches_param_distribution():
         got[b["param"]] = got.get(b["param"], 0) + 1
     assert got == {"总长": 2, "列距": 1, "横梁净长CE": 2, "层段数": 2, "层间距": 2, "下立柱高": 1, "上立柱高": 1, "巷道宽": 2,
                    "托盘区一架深": 1, "托盘区二架深": 1,
-                   "列数": 3, "合计排数": 1}
+                   "列数": 3, "合计排数": 1, "设水平交叉拉杆的层数": 1, "设水平交叉拉杆的列数": 1, "背靠背合用处数": 1}
     assert "立柱根数" not in got and "背交叉面数" not in got
     assert not any(q.startswith("托盘区") and "托盘" in q[3:] for q in got)
     assert {"背交叉面数", "立柱根数"} <= set(RM["未带读法"])
@@ -329,3 +337,15 @@ def test_rd12_lists_every_quantity_formula():
     dwg = {t["cell"].split("/")[1]: t["template"] for t in T["text_templates"] if t["cell"].endswith("/图纸号") and "横梁" in t["cell"]}
     assert [("AC" if "AC" in dwg[f"横梁{i}"] else "BC") for i in range(1, 5)] == ["AC", "AC", "BC", "BC"]
     assert "横梁1、横梁2、横梁3、横梁4 依次是 A-C 型第 1 深位（X=65）、A-C 型第 2 深位（X=10）、B-C 型第 1 深位（X=65）、B-C 型第 2 深位（X=10）" in rd12
+
+
+def test_g7_checks_reproduce_hq_back_faces():
+    """0.7.0：会签图 合计巷道数 6、背靠背合用处数 4 ⟹ 背交叉面数 8（44 项答案）；合用处数大于 巷道数 − 1 时自检不过。"""
+    import math, re
+    face, cap = gen_pack.G7_CHECKS
+    ev = lambda rhs, f: eval(re.sub(r"排布事实/([^/ ]+)/值", lambda m: str(f[m.group(1)]), rhs.split(" # ")[0]), {"min": min})
+    f = {"合计巷道数": 6, "背靠背合用处数": 4}
+    assert ev(face.split(" = ", 1)[1], f) == 8 and ev(cap.split(" = ", 1)[1], f) == 4
+    assert ev(cap.split(" = ", 1)[1], {"合计巷道数": 1, "背靠背合用处数": 5}) == 0      # 德智佳3 那样读多了 ⟹ 自检不过
+    rd12 = next(n for n in M["norms"] if "（RD12）" in n)
+    assert "托盘区一立柱拉杆斜撑 的长度 = round(sqrt(" in rd12 and "排布事实/合计巷道数/值 * 2 - 排布事实/背靠背合用处数/值" in rd12

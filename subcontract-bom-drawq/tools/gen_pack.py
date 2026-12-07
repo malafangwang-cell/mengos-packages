@@ -15,7 +15,7 @@ from pathlib import Path
 # impl: S5-3, 承立法草案 S5-3 包名（待裁 L 已裁：subcontract-bom-drawq）——包名只在这里定义一次
 PACKAGE = "subcontract-bom-drawq"
 # impl: S5-3, 承立法草案 S5-3 版本；D-2 加专有条文 ⟹ 0.2.0；E11 加 tool_inputs ⟹ 0.3.0；S-C1 加 console ⟹ 0.4.0
-VERSION = "0.6.4"   # 0.6.4：生成 RD12（总清单 22 个数量格的算式照写、横梁 1–4 的型号与深位、规格长度按条文取整、读不出的读出量留空）；0.6.3：口径待定的 10 个数量行（P14/P15/P19）在本包生成核对项（会签图答案逐项复算相符），RD11 加规格里不写厚度 t、直径写 φ；0.6.2：去掉标准件表、问题表 min=0（GATE 误拒），RD11 加规格写法；0.6.1：总清单判据（22 行、13 列次序）、去掉 readings 行数判据、加出表示例 RD11；0.6.0：架构评审 G5、G6 与 ingest 不进任务（RD3 改写、加 RD9、RD10）；0.5.0：model.branches 换成通用读法
+VERSION = "0.7.0"   # 0.7.0：drawq 1.5.0 读法：设水平交叉拉杆的层数、列数（bands 分带），背靠背合用处数（G7 侧视图值域计数）→ 背交叉面数 = 2 × 合计巷道数 − 合用处数（关系 G7、核对 2 条）；RD12 加规格长度算式行；0.6.4：生成 RD12（总清单 22 个数量格的算式照写、横梁 1–4 的型号与深位、规格长度按条文取整、读不出的读出量留空）；0.6.3：口径待定的 10 个数量行（P14/P15/P19）在本包生成核对项（会签图答案逐项复算相符），RD11 加规格里不写厚度 t、直径写 φ；0.6.2：去掉标准件表、问题表 min=0（GATE 误拒），RD11 加规格写法；0.6.1：总清单判据（22 行、13 列次序）、去掉 readings 行数判据、加出表示例 RD11；0.6.0：架构评审 G5、G6 与 ingest 不进任务（RD3 改写、加 RD9、RD10）；0.5.0：model.branches 换成通用读法
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT.parent / "subcontract-bom"          # 同源：0.6.x 的清单与 tables.json，只读
@@ -108,10 +108,21 @@ def source_norm(tables: dict, reads: dict, clause: str = "RD10") -> str:
 # impl: 0.6.4，e2e-0.6.3 会签图：横梁四行模型自编算式且 X=65/X=10 对调、拉杆长度丢 .5、背交叉面数读不出时填 1
 def quantity_norm(tables: dict, clause: str = "RD12") -> str:
     rows = "；".join(f"{q['cell'].split('/')[1]} = {q['formula']}" for q in tables["quantity_formulas"])
+    lens = "；".join(f"{t['cell'].split('/')[1]} 的长度 = {re.search(r'\{=(.+?)\}', t['template']).group(1)}"
+                     for t in tables["text_templates"] if t["cell"].endswith("/规格") and "{=" in t["template"])
     return (f"[约束] （{clause}）总清单各主件的数量格照下列算式写 $expr，算式里的名字原样照写，不另拆分、不另编：{rows}。"
             "横梁1、横梁2、横梁3、横梁4 依次是 A-C 型第 1 深位（X=65）、A-C 型第 2 深位（X=10）、B-C 型第 1 深位（X=65）、B-C 型第 2 深位（X=10）。"
-            "规格里的长度按条文取整：条文写四舍五入到 0.5 的（T2.2、T3.2 的拉杆长度），算到 0.5，例如 2742.49 写 2742.5，不得取整到个位。"
-            "排布事实里读不出的读出量（例如背交叉面数）值格留空，写进问题表，不得填 1 或估一个数。")
+            f"规格里要算的长度不心算：先在排布事实表加一行（项名写“件名长度”，如“托盘区一立柱拉杆斜撑长度”），值格照下列算式写 $expr，再把算出的数照写进规格：{lens}。"
+            "条文写四舍五入到 0.5 的（T2.2、T3.2 的拉杆长度）算到 0.5，例如 2742.49 写 2742.5，不得取整到个位。"
+            "背交叉面数不直接读：排布事实加一行背靠背合用处数，值格引读数表里背靠背合用处数那一行；背交叉面数的值格写 $expr“排布事实/合计巷道数/值 * 2 - 排布事实/背靠背合用处数/值”（G7、T3.1）；"
+            "背靠背合用处数读不出，或大于合计巷道数 − 1（G7 对不上），背交叉面数留空，写进问题表。"
+            "排布事实里别的读不出的读出量也一样：值格留空，写进问题表，不得填 1 或估一个数。")
+
+
+G7_CHECKS = [
+    "cell 排布事实/背交叉面数/值 = 排布事实/合计巷道数/值 * 2 - 排布事实/背靠背合用处数/值",
+    "cell 排布事实/背靠背合用处数/值 = min(排布事实/背靠背合用处数/值, 排布事实/合计巷道数/值 - 1) # 提示：背靠背净距共 合计巷道数 − 1 处（G7），其中不大于 1000 的是合用处数，不会更多；更多是读到了别的尺寸，背交叉面数留空进问题表。",
+]
 
 
 def build_norms(extra: dict, tables: dict | None = None, reads: dict | None = None) -> list:
@@ -163,7 +174,7 @@ if __name__ == "__main__":
     extra = json.loads((ROOT / "design" / "model.json").read_text(encoding="utf-8"))
     own = json.loads((ROOT / "design" / "reading_tables.json").read_text(encoding="utf-8"))
     reads = json.loads((ROOT / "design" / "读法模板.json").read_text(encoding="utf-8"))
-    m = build_manifest(apply_shared_edits(base, own), build_model(tables, extra, build_branches(reads)), old.get("content_hash", ""), build_norms(own, tables, reads), own.get("ref_only"), list(own.get("checks") or []) + pending_quantity_checks(tables), own.get("tool_inputs"), own.get("console"), own.get("checks_head"))
+    m = build_manifest(apply_shared_edits(base, own), build_model(tables, extra, build_branches(reads)), old.get("content_hash", ""), build_norms(own, tables, reads), own.get("ref_only"), list(own.get("checks") or []) + pending_quantity_checks(tables) + G7_CHECKS, own.get("tool_inputs"), own.get("console"), own.get("checks_head"))
     mp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print("norms", len(m["norms"]), "checks", len(m["checks"][0]["expect"]), "params", len(m["model"]["params"]),
           "relations", len(m["model"]["relations"]), "branches", len(m["model"]["branches"]))
