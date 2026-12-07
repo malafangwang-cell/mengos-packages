@@ -15,7 +15,7 @@ from pathlib import Path
 # impl: S5-3, 承立法草案 S5-3 包名（待裁 L 已裁：subcontract-bom-drawq）——包名只在这里定义一次
 PACKAGE = "subcontract-bom-drawq"
 # impl: S5-3, 承立法草案 S5-3 版本；D-2 加专有条文 ⟹ 0.2.0；E11 加 tool_inputs ⟹ 0.3.0；S-C1 加 console ⟹ 0.4.0
-VERSION = "0.6.2"   # 0.6.2：去掉标准件表、问题表 min=0（GATE 误拒），RD11 加规格写法；0.6.1：总清单判据（22 行、13 列次序）、去掉 readings 行数判据、加出表示例 RD11；0.6.0：架构评审 G5、G6 与 ingest 不进任务（RD3 改写、加 RD9、RD10）；0.5.0：model.branches 换成通用读法
+VERSION = "0.6.3"   # 0.6.3：口径待定的 10 个数量行（P14/P15/P19）在本包生成核对项（会签图答案逐项复算相符），RD11 加规格里不写厚度 t、直径写 φ；0.6.2：去掉标准件表、问题表 min=0（GATE 误拒），RD11 加规格写法；0.6.1：总清单判据（22 行、13 列次序）、去掉 readings 行数判据、加出表示例 RD11；0.6.0：架构评审 G5、G6 与 ingest 不进任务（RD3 改写、加 RD9、RD10）；0.5.0：model.branches 换成通用读法
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT.parent / "subcontract-bom"          # 同源：0.6.x 的清单与 tables.json，只读
@@ -117,6 +117,12 @@ def build_norms(extra: dict, tables: dict | None = None, reads: dict | None = No
 
 
 # impl: S5-3, 承立法草案 S5-3（norms、checks 同源；subcontract-bom 0.6.x 一字不改）；D-2：专有条文接在共用条文之后
+def pending_quantity_checks(tables: dict) -> list:
+    """0.6.3：共用包 tables.json 里口径待客户定（pending）的数量行，共用包不生成核对项；本包照 subcontract-bom 生成器的写法补上。
+    依据：会签图测试版的排布事实代入这 10 条算式，与分解清单答案逐项相符（横梁 6480/1440、水平交叉 2304/1152、背交叉 1344/768/192/192）。"""
+    return [f"cell {q['cell']} = {q['formula']}" for q in tables["quantity_formulas"] if q.get("pending")]
+
+
 def build_manifest(base: dict, model: dict, content_hash: str, own_norms: list, ref_only: list | None = None,
                    own_checks: list | None = None, tool_inputs: list | None = None, console: dict | None = None,
                    head_checks: list | None = None) -> dict:
@@ -146,7 +152,7 @@ if __name__ == "__main__":
     extra = json.loads((ROOT / "design" / "model.json").read_text(encoding="utf-8"))
     own = json.loads((ROOT / "design" / "reading_tables.json").read_text(encoding="utf-8"))
     reads = json.loads((ROOT / "design" / "读法模板.json").read_text(encoding="utf-8"))
-    m = build_manifest(apply_shared_edits(base, own), build_model(tables, extra, build_branches(reads)), old.get("content_hash", ""), build_norms(own, tables, reads), own.get("ref_only"), own.get("checks"), own.get("tool_inputs"), own.get("console"), own.get("checks_head"))
+    m = build_manifest(apply_shared_edits(base, own), build_model(tables, extra, build_branches(reads)), old.get("content_hash", ""), build_norms(own, tables, reads), own.get("ref_only"), list(own.get("checks") or []) + pending_quantity_checks(tables), own.get("tool_inputs"), own.get("console"), own.get("checks_head"))
     mp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print("norms", len(m["norms"]), "checks", len(m["checks"][0]["expect"]), "params", len(m["model"]["params"]),
           "relations", len(m["model"]["relations"]), "branches", len(m["model"]["branches"]))

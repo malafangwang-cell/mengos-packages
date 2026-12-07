@@ -25,7 +25,7 @@ F1 = next(n for n in B["norms"] if "（F1）" in n)
 
 
 def test_identity():
-    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.6.2", "beta", ["table"])
+    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.6.3", "beta", ["table"])
     assert M["tools"] == [] and M["types"] == [] and M["tools_lock"] == {"covers": []}
 
 
@@ -34,7 +34,8 @@ def test_shared_norms_and_checks_identical_to_base():
     12-03 用户裁定：共用条文只 D13 改一处，与 subcontract-bom 0.7.0 同一句（读出量的值格用出表式子引用读数表的格）。"""
     # 44 号第八节二：最前面加缺表核对（七张分部表 min=1，标准件表、问题表 min=0）与可整列为空的列；
     # 0.6.1：再往前加总清单 22 行与 13 列次序；末尾的“rows sheet=readings min=0”去掉（第一轮就过、后面丢了会让 GATE 拒掉更好的版本）
-    assert M["checks"] == [{**B["checks"][0], "expect": RT["checks_head"] + B["checks"][0]["expect"]}]
+    # 0.6.3：末尾接口径待定（pending）的 10 个数量行核对项（共用包不生成；会签图答案逐项复算相符）
+    assert M["checks"] == [{**B["checks"][0], "expect": RT["checks_head"] + B["checks"][0]["expect"] + gen_pack.pending_quantity_checks(T)}]
     assert "rows sheet=readings min=0" not in M["checks"][0]["expect"]
     for k in ("for", "title", "summary", "publisher", "scope", "uses_platform_types"):
         assert M[k] == B[k], k
@@ -47,7 +48,7 @@ def test_shared_norms_and_checks_identical_to_base():
 
 def test_manifest_is_generated():
     """清单就是生成器的产物（改 tables.json、model.json 或 0.6.x 条文后没重跑生成器 ⟹ 红）。"""
-    want = gen_pack.build_manifest(gen_pack.apply_shared_edits(B, RT), gen_pack.build_model(T, X, gen_pack.build_branches(RM)), M["content_hash"], gen_pack.build_norms(RT, T, RM), RT.get("ref_only"), RT.get("checks"), RT.get("tool_inputs"), RT.get("console"), RT.get("checks_head"))
+    want = gen_pack.build_manifest(gen_pack.apply_shared_edits(B, RT), gen_pack.build_model(T, X, gen_pack.build_branches(RM)), M["content_hash"], gen_pack.build_norms(RT, T, RM), RT.get("ref_only"), list(RT.get("checks") or []) + gen_pack.pending_quantity_checks(T), RT.get("tool_inputs"), RT.get("console"), RT.get("checks_head"))
     assert json.dumps(want, ensure_ascii=False, indent=2) == json.dumps(M, ensure_ascii=False, indent=2)
 
 
@@ -293,3 +294,25 @@ def test_rd11_example_is_valid_table_build_row():
         assert any(isinstance(v, dict) and set(v) == {"$expr"} for v in r.values())
     assert rows[0]["数量"]["$expr"] == next(f["formula"] for f in T["quantity_formulas"] if f["cell"] == "总清单/下立柱/数量")
     assert "排布事实/" in rows[0]["数量"]["$expr"] and "排布事实表" not in rd11.replace("排布事实表名", "")
+
+
+def test_pending_quantity_checks_reproduce_hq_answers():
+    """0.6.3：P14/P15/P19 的 10 条数量算式代入会签图测试版的排布事实，等于分解清单答案。"""
+    import math, re
+    pend = gen_pack.pending_quantity_checks(T)
+    assert len(pend) == 10 and all(p.startswith("cell 总清单/") for p in pend)
+    f = {"合计排数": 24, "托盘区一排数": 16, "托盘区二排数": 8, "列数": 33, "横梁层数": 10, "设水平交叉拉杆的列数": 12,
+         "设水平交叉拉杆的层数": 6, "设背交叉的列数": 12, "立柱总高": 21525, "背交叉面数": 8}
+    want = {"横梁1": 6480, "横梁2": 6480, "横梁3": 1440, "横梁4": 1440, "托盘区一水平交叉拉杆": 2304, "托盘区二水平交叉拉杆": 1152,
+            "背交叉斜拉杆": 1344, "背交叉水平拉杆": 768, "背交叉接地拉杆": 192, "背拉接地件": 192}
+    got, todo = {}, list(pend)
+    while todo:                                   # 横梁1 引横梁3：按依赖次序算
+        p = todo.pop(0)
+        cell, rhs = p[5:].split(" = ", 1)
+        if any(n not in got for n in re.findall(r"总清单/([^/ ]+)/数量", rhs)):
+            todo.append(p)
+            continue
+        expr = re.sub(r"排布事实/([^/ ]+)/值", lambda m: str(f[m.group(1)]), rhs)
+        expr = re.sub(r"总清单/([^/ ]+)/数量", lambda m: str(got[m.group(1)]), expr)
+        got[cell.split("/")[1]] = eval(expr, {"floor": math.floor})
+    assert got == want
