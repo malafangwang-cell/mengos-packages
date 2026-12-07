@@ -15,7 +15,7 @@ from pathlib import Path
 # impl: S5-3, 承立法草案 S5-3 包名（待裁 L 已裁：subcontract-bom-drawq）——包名只在这里定义一次
 PACKAGE = "subcontract-bom-drawq"
 # impl: S5-3, 承立法草案 S5-3 版本；D-2 加专有条文 ⟹ 0.2.0；E11 加 tool_inputs ⟹ 0.3.0；S-C1 加 console ⟹ 0.4.0
-VERSION = "0.5.0"   # 0.5.0：model.branches 换成通用读法（design/读法模板.json：模板闭集 × 量词典，工作流 E）
+VERSION = "0.6.0"   # 0.6.0：架构评审 G5、G6 与 ingest 不进任务（RD3 改写、加 RD9、RD10）；0.5.0：model.branches 换成通用读法
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT.parent / "subcontract-bom"          # 同源：0.6.x 的清单与 tables.json，只读
@@ -93,9 +93,23 @@ def apply_shared_edits(base: dict, extra: dict) -> dict:
     return {**base, "norms": norms}
 
 
-def build_norms(extra: dict) -> list:
+# impl: 架构评审 G6（负责人 12-06 认可）：主件数量来源（由排布推算 / 图上逐件）由 tables.json 的主件名单与量词典的“件类数量来源”生成
+def source_norm(tables: dict, reads: dict, clause: str = "RD10") -> str:
+    parts = [f["cell"].split("/")[1] for f in tables["quantity_formulas"]]
+    drawn = list(reads["件类数量来源"]["图上逐件"])
+    assert set(drawn) <= set(parts) and len(set(parts)) == len(parts), drawn
+    derived = [p for p in parts if p not in drawn]
+    head = f"[定义] （{clause}）主件的数量来源：由排布推算的是" + "、".join(derived) + "，数量按 T 开头的推算规则（R6.4）由排布事实算出；"
+    if not drawn:
+        return head + "没有图上逐件的主件，认件回执里的件数不作主件数量。"
+    return (head + "图上逐件的是" + "、".join(drawn) + "，数量取认件回执里该卡的图上件数。同一件只按一种来源计，认件回执的件数不与推算的数量相加，也不互相顶替。")
+
+
+def build_norms(extra: dict, tables: dict | None = None, reads: dict | None = None) -> list:
     out = [template_norm(t, extra["pending"]) for t in extra["templates"]]
     out += [f"[{n['kind']}] （{n['clause']}）{'' if n.get('final') else extra['pending']}{n['text']}" for n in extra["norms"]]   # K-4 定稿的不加占位标记
+    if tables is not None and reads is not None and "件类数量来源" in reads:
+        out.append(source_norm(tables, reads))
     return out
 
 
@@ -129,7 +143,7 @@ if __name__ == "__main__":
     extra = json.loads((ROOT / "design" / "model.json").read_text(encoding="utf-8"))
     own = json.loads((ROOT / "design" / "reading_tables.json").read_text(encoding="utf-8"))
     reads = json.loads((ROOT / "design" / "读法模板.json").read_text(encoding="utf-8"))
-    m = build_manifest(apply_shared_edits(base, own), build_model(tables, extra, build_branches(reads)), old.get("content_hash", ""), build_norms(own), own.get("ref_only"), own.get("checks"), own.get("tool_inputs"), own.get("console"), own.get("checks_head"))
+    m = build_manifest(apply_shared_edits(base, own), build_model(tables, extra, build_branches(reads)), old.get("content_hash", ""), build_norms(own, tables, reads), own.get("ref_only"), own.get("checks"), own.get("tool_inputs"), own.get("console"), own.get("checks_head"))
     mp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print("norms", len(m["norms"]), "checks", len(m["checks"][0]["expect"]), "params", len(m["model"]["params"]),
           "relations", len(m["model"]["relations"]), "branches", len(m["model"]["branches"]))

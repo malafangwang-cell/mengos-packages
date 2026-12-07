@@ -25,7 +25,7 @@ F1 = next(n for n in B["norms"] if "（F1）" in n)
 
 
 def test_identity():
-    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.5.0", "beta", ["table"])
+    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.6.0", "beta", ["table"])
     assert M["tools"] == [] and M["types"] == [] and M["tools_lock"] == {"covers": []}
 
 
@@ -40,12 +40,12 @@ def test_shared_norms_and_checks_identical_to_base():
     assert len(diff) == 1 and "（D13）" in B["norms"][diff[0]]
     assert M["norms"][diff[0]] == B["norms"][diff[0]].replace("值取自取值、计数的回执", "值格用出表式子引用读数表的格")
     assert "读出量（按 G 开头的读图规则读，值格用出表式子引用读数表的格；" in M["norms"][diff[0]]
-    assert M["norms"][NB:] == gen_pack.build_norms(RT)
+    assert M["norms"][NB:] == gen_pack.build_norms(RT, T, RM)
 
 
 def test_manifest_is_generated():
     """清单就是生成器的产物（改 tables.json、model.json 或 0.6.x 条文后没重跑生成器 ⟹ 红）。"""
-    want = gen_pack.build_manifest(gen_pack.apply_shared_edits(B, RT), gen_pack.build_model(T, X, gen_pack.build_branches(RM)), M["content_hash"], gen_pack.build_norms(RT), RT.get("ref_only"), RT.get("checks"), RT.get("tool_inputs"), RT.get("console"), RT.get("checks_head"))
+    want = gen_pack.build_manifest(gen_pack.apply_shared_edits(B, RT), gen_pack.build_model(T, X, gen_pack.build_branches(RM)), M["content_hash"], gen_pack.build_norms(RT, T, RM), RT.get("ref_only"), RT.get("checks"), RT.get("tool_inputs"), RT.get("console"), RT.get("checks_head"))
     assert json.dumps(want, ensure_ascii=False, indent=2) == json.dumps(M, ensure_ascii=False, indent=2)
 
 
@@ -159,12 +159,13 @@ RD1 = ("[形态] （RD1）读数表：表 id 写 readings，表名“读数表�
        "列的 key 照这五个英文名写；value 列必填。行是取数回执里 readings.rows 那一整块")   # 12-03 用户定稿，与 subcontract-bom 0.7.0 Q1 同句
 K4 = [
     "[约束] （RD2）读数表的数只许整块引用取数工具的回执，不得逐格填写，不得改写。",
-    "[约束] （RD3）出表的数量只许用式子引用读数表的格。",
+    "[约束] （RD3）总清单与各分部表的数量格只写格公式 {\"$expr\": 式} 或回执引用 {\"$ref\": 回执id#路径}，不得手填数：由排布推算的件，式子只引排布事实表的格（R6.4、RD10）；图上逐件的件，引认件回执里那张卡的件数。引到的格或回执行读不出时，这一格留空并写进问题表（RD5、R9.3），不得估。",
     "[定义] （RD4）读数表有待办：取数回执的未填项清单不为空。",
     "[约束] （RD5）读数表有待办时，缺的量不得自行估算或从别处抄；问发起人，或留空并写进问题表。",
     "[定义] （RD6）读数表过期：导出的读数表所对的图纸与本任务的图纸不是同一份。过期的读数表不用，告知发起人重新导出。",
     "[约束] （RD7）量清单里的量，只用取数回执的读数表；不得再用别的工具单独取同一个量。",
     "[约束] （RD8）量清单里没有的量，才用查询工具单独取。",
+    "[约束] （RD9）标准库入库不在任务里做：任务的工具清单不选入库工具 stdlib.ingest；任务里用的构件卡来自所选库版本导出的卡文件，认件只用 stdlib.match。",
 ]
 
 
@@ -183,14 +184,42 @@ def test_reading_template_columns_verbatim_receipt_block():
 
 
 def test_own_norms():
-    """D-2 ③④：专有条文共 8 条，条文号 RD1–RD8 不与共用条文撞号；每条合条目体例；RD1 模板句（12-03 定稿）与 RD2–RD8（K-4 定稿句）都不带占位。"""
+    """D-2 ③④：专有条文 RD1–RD10，条文号不与共用条文撞号；每条合条目体例、不带占位。RD1 模板句（12-03 定稿）；RD2–RD8 K-4 定稿句，
+    其中 RD3 0.6.0 按架构评审 G5 改写；RD9 ingest 不进任务；RD10 由生成器按主件名单与件类数量来源写。"""
     own = M["norms"][NB:]
-    assert len(own) == 8
+    assert len(own) == 10
     shared_ids = set(re.findall(r"^\[[^\]]+\] （([^）]+)）", "\n".join(B["norms"]), re.M))
     for i, n in enumerate(own, 1):
         assert NORM_FORM.fullmatch(n) and PENDING not in n, n
-        assert f"RD{i}" not in shared_ids
-    assert own[1:] == K4
+        assert f"（RD{i}）" in n and f"RD{i}" not in shared_ids
+    assert own[1:9] == K4
+    assert own[9] == gen_pack.source_norm(T, RM)
+
+
+def test_quantity_source_every_master_part_once():
+    """架构评审 G6：每个主件恰好一种数量来源；图上逐件只能是主件名单里的；现为空（会签图只画代表件），RD10 写明认件件数不作主件数量。"""
+    parts = [f["cell"].split("/")[1] for f in T["quantity_formulas"]]
+    assert RM["件类数量来源"]["图上逐件"] == []
+    rd10 = M["norms"][-1]
+    for p in parts:
+        assert p in rd10
+    assert "认件回执里的件数不作主件数量" in rd10
+    alt = gen_pack.source_norm(T, {"件类数量来源": {"图上逐件": [parts[0]]}})
+    assert "图上逐件的是" + parts[0] in alt and "不与推算的数量相加" in alt
+    with pytest.raises(AssertionError):
+        gen_pack.source_norm(T, {"件类数量来源": {"图上逐件": ["不是主件"]}})
+
+
+def test_rd3_quantities_only_refs():
+    """架构评审 G5：数量格只写 $expr / $ref，读不出留空进问题表、不得估。"""
+    rd3 = next(n for n in M["norms"] if "（RD3）" in n)
+    assert "$expr" in rd3 and "$ref" in rd3 and "不得手填数" in rd3 and "不得估" in rd3
+
+
+def test_rd9_ingest_not_in_task():
+    """架构评审 第三节第 1 条：入库工具不进任务的工具清单。"""
+    rd9 = next(n for n in M["norms"] if "（RD9）" in n)
+    assert "stdlib.ingest" in rd9 and "stdlib.match" in rd9
 
 
 _TABLE = next((p for p in ([Path(os.environ["MENGOS_TABLE_SRC"])] if os.environ.get("MENGOS_TABLE_SRC") else [])
