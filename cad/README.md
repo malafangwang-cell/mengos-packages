@@ -1,5 +1,7 @@
 # cad v2（W3 的 CAD 工具包）
 
+> 2.8.1（只改 `renderer/` 与 `tests/test_renderer.py`，不在 lock 内，lock 仍为 `3999b46a1630596f`，不需重跑工具认证）：局部修改选中后页面不再跳。原先在三维里点中一处，渲染器会切到“计划”页签并对那一行调 `scrollIntoView`；窄屏上下排时整页（连带宿主页面）被拉到下面的计划列表，宿主随后画的“改这里”也跟着错位。现在点中就停在原处：不切页签、不滚整页；这一处叫什么、是哪种操作、第几行、参数（计划行去掉名字与注释，原样照写）写在三维视图左下（`#pick`，宿主里也显示，原先宿主模式下隐去）。正开着“计划”时同步高亮那一行，只在检视面板自己能滚时滚面板露出它。消息与给模型看的文字都没改。
+
 > 2.8.0（mengosv2 EG-7 操作由包声明，规格 17 T-6，架构线格式件 17 §二，架构线 2026-12-03 20:42 定三包各带操作表、随 EG-7 同次上线）：在 cad 2.7.3 上只给包清单加 `operations` 段（操作表）。一行：`local_edit`（对象 `cad_part`，`cad.build`，`tooled`，`named-parts`，`requires` `cad-pro`）。`requires_hint` 是 mengosv2 原 pro-gate 的提示句原样搬来，一字不改。`lock.py` 照安装器 `recomputeToolsLock` 把 `operations` 追加进 lock（登记资产之后，⟨"(operations)"\0 规范 JSON\0⟩），lock `5a0749adb33ea73f` → `3999b46a1630596f`；去掉这一段算回 5a0749adb33ea73f。执行体与给模型看的文字都没改，登记资产只换 lock 值；lock 变，须重新认证与人签。在册条目由装包流程按本清单生成，不手填。验收在 `tests/test_operations.py`。
 
 > 2.7.1（mengosv2《逐字稿-零件建模四条约束与cad.check核验接入-2026-11-21》§三，立法者批定；17 TL-21a 随 mengosv2 #1046 进 main）：cad.check 一件加核验接入声明 `verify`（件的顶层，与 `review_coverage`、`signature` 并列；位置经调度 2026-11-21 按 mengosv2 `engine/tools/certify.ts` 核定）：`for` ["cad_part"]，`input` 的 plan 为 `{"$best": "/plan"}`、expect 为 `"solids 1\nvalid"`，`predicate` 为 /verdict equals "pass"。给模型看的文字一字未改；工具代码未改，回执不变。registration 改了（`family_version` 写 2.7.1），lock 变（9c59409468000534 → 5a0749adb33ea73f），须重新认证。`tests/test_verify.py` 照 TL-21a 认证程序的几项先核一遍并实跑声明的入参；`tests/test_package.py` 的 TL6 字段白名单加 `verify`。
