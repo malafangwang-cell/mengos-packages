@@ -5,7 +5,7 @@
   "scope": "public",
   "title": "零件建模规范",
   "summary": "规范单个零件三维建模的产出：交付的三维零件是一个连在一起的实体，孔与外形尺寸与给定的一致，分步建模、每步核对回执。适用于产出单个零件三维模型的任务，不覆盖多个零件的装配。要与 cad 包一起启用。",
-  "content_hash": "35097adc6b72ecec405818461a0cfc47eac4f7c6c84918b00a88f114cb087a80",
+  "content_hash": "3194cc3b3f2c4393fa79e2f542a73bba3b946b356c08c6c3038541b865b92983",
   "types": [],
   "tools": [],
   "tools_lock": {

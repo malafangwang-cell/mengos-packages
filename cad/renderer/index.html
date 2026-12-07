@@ -124,7 +124,8 @@ header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
 @media (prefers-reduced-motion: reduce) { .pl.busy { animation: none; background-color: var(--zhu-soft); } }
 .tip { position: absolute; z-index: 5; pointer-events: none; background: var(--card); color: var(--ink); font-size: 12px; line-height: 1.5;
   padding: 4px 8px; border-radius: 6px; box-shadow: 0 0 0 1px var(--line), 0 2px 8px rgba(0,0,0,.08); max-width: 320px; }
-:root[data-chrome="host"] .hud .pick { display: none; }
+/* 2.8.1：选中后就在三维视图里写出这一处叫什么、参数是什么（宿主里也显示），不再把页面带到下面的计划列表 */
+.hud .pick .args { display: block; margin-top: 2px; font: 11px var(--mono); color: var(--ink-2); white-space: pre-wrap; word-break: break-word; }
 
 /* 键值、表 */
 .kv { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 0 12px; font-size: 13px; }
@@ -4414,7 +4415,20 @@ function sendSelect(extra) {
          label: state.sels.map((id) => `${id}（第 ${feat(id)?.line} 行）`).join("、"), ...extra });
   const pick = $("#pick");
   pick.hidden = !f;
-  if (f) pick.innerHTML = state.sels.map((id) => { const g = feat(id); return `<b>${esc(g.id)}</b> · ${OP_NAME[g.op] || esc(g.op)} <span class="mono">第 ${g.line} 行</span>`; }).join("　");
+  if (f) pick.innerHTML = state.sels.map((id) => { const g = feat(id); return `<div><b>${esc(g.id)}</b> · ${OP_NAME[g.op] || esc(g.op)} <span class="mono">第 ${g.line} 行</span><span class="args">${esc(argsOf(g))}</span></div>`; }).join("");
+}
+/* 这一行的参数：计划行去掉名字和注释，原样照写（2.8.1） */
+function argsOf(g) {
+  const src = String(g.src ?? state.part.plan.split("\n")[g.line - 1] ?? "").split("#")[0];
+  return src.replace(/^\s*[^\s:]+\s*:\s*/, "").trim();
+}
+/* 只在检视面板自己能滚时滚它，把这一行露出来；不调整页定位，免得连带整页（窄屏上下排时）和宿主页面一起跳（2.8.1） */
+function revealInPane(el) {
+  const pane = $("#pane");
+  if (!el || !pane || pane.scrollHeight <= pane.clientHeight) return;
+  const r = el.getBoundingClientRect(), p = pane.getBoundingClientRect();
+  if (r.top < p.top) pane.scrollTop -= p.top - r.top + 8;
+  else if (r.bottom > p.bottom) pane.scrollTop += r.bottom - p.bottom + 8;
 }
 async function pickFromView(fid, face, anchor, add = false) {
   if (fid && !canSelect(fid).ok) { post({ type: "mengos.select_denied", handle_id: `feature:${fid}`, why_not: canSelect(fid).why_not, anchor }); return; }
@@ -4435,9 +4449,12 @@ async function pickFromView(fid, face, anchor, add = false) {
   }
   sendSelect(extra);
   themeColors();
-  if (state.sels.length && state.tab !== "plan") await setTab("plan");
-  else if (state.tab === "plan") await renderPane();
-  if (state.sels.length) $(`.pl[data-fid="${CSS.escape(fid)}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  // 2.8.1：点三维选中就停在原处——不切到“计划”页签、不滚整页；名字和参数写在三维视图左下（#pick）。
+  // 正开着“计划”时同步高亮那一行，只在面板内露出。
+  if (state.tab === "plan") {
+    await renderPane();
+    if (state.sels.length) revealInPane($(`.pl[data-fid="${CSS.escape(fid)}"]`));
+  }
 }
 async function pickFromPlan(row, shift, mod = false) {
   const why = row.dataset.deny;

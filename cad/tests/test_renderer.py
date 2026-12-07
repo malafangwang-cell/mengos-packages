@@ -109,3 +109,38 @@ def test_marks_arriving_before_the_module_script_are_buffered():
     own = _own_code()
     assert "if (window.__mg.marks) window.__mg.onHost(window.__mg.marks);" in own
     assert own.index("window.__mg.onHost = (m) =>") < own.index("if (window.__mg.marks) window.__mg.onHost(window.__mg.marks);")
+
+
+# ---- 2.8.1：选中后页面不跳（负责人 12-07：选中以后停在原地，先显示这个位置叫什么、有哪些参数） ----
+
+def _pick_from_view() -> str:
+    own = _own_code()
+    return own[own.index("async function pickFromView(fid, face, anchor, add = false)"):own.index("async function pickFromPlan(")]
+
+
+def test_view_pick_does_not_scroll_the_page_or_switch_tab():
+    body = _pick_from_view()
+    assert "scrollIntoView" not in body
+    assert 'setTab("plan")' not in body
+    assert "revealInPane(" in body
+
+
+def test_no_scroll_into_view_anywhere_in_selection():
+    own = _own_code()
+    assert "scrollIntoView" not in own
+
+
+def test_reveal_only_scrolls_the_pane_itself():
+    own = _own_code()
+    body = own[own.index("function revealInPane(el)"):own.index("async function pickFromView(")]
+    assert "pane.scrollHeight <= pane.clientHeight) return;" in body
+    assert "pane.scrollTop" in body
+    assert "window.scroll" not in body and "scrollIntoView" not in body
+
+
+def test_pick_card_shows_name_and_params_also_in_host():
+    own = _own_code()
+    assert ':root[data-chrome="host"] .hud .pick { display: none; }' not in own
+    assert '<span class="args">${esc(argsOf(g))}</span>' in own
+    body = own[own.index("function argsOf(g)"):own.index("function revealInPane(el)")]
+    assert 'split("#")[0]' in body
