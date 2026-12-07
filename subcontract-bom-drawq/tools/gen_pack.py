@@ -15,7 +15,7 @@ from pathlib import Path
 # impl: S5-3, 承立法草案 S5-3 包名（待裁 L 已裁：subcontract-bom-drawq）——包名只在这里定义一次
 PACKAGE = "subcontract-bom-drawq"
 # impl: S5-3, 承立法草案 S5-3 版本；D-2 加专有条文 ⟹ 0.2.0；E11 加 tool_inputs ⟹ 0.3.0；S-C1 加 console ⟹ 0.4.0
-VERSION = "0.6.3"   # 0.6.3：口径待定的 10 个数量行（P14/P15/P19）在本包生成核对项（会签图答案逐项复算相符），RD11 加规格里不写厚度 t、直径写 φ；0.6.2：去掉标准件表、问题表 min=0（GATE 误拒），RD11 加规格写法；0.6.1：总清单判据（22 行、13 列次序）、去掉 readings 行数判据、加出表示例 RD11；0.6.0：架构评审 G5、G6 与 ingest 不进任务（RD3 改写、加 RD9、RD10）；0.5.0：model.branches 换成通用读法
+VERSION = "0.6.4"   # 0.6.4：生成 RD12（总清单 22 个数量格的算式照写、横梁 1–4 的型号与深位、规格长度按条文取整、读不出的读出量留空）；0.6.3：口径待定的 10 个数量行（P14/P15/P19）在本包生成核对项（会签图答案逐项复算相符），RD11 加规格里不写厚度 t、直径写 φ；0.6.2：去掉标准件表、问题表 min=0（GATE 误拒），RD11 加规格写法；0.6.1：总清单判据（22 行、13 列次序）、去掉 readings 行数判据、加出表示例 RD11；0.6.0：架构评审 G5、G6 与 ingest 不进任务（RD3 改写、加 RD9、RD10）；0.5.0：model.branches 换成通用读法
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT.parent / "subcontract-bom"          # 同源：0.6.x 的清单与 tables.json，只读
@@ -105,6 +105,15 @@ def source_norm(tables: dict, reads: dict, clause: str = "RD10") -> str:
     return (head + "图上逐件的是" + "、".join(drawn) + "，数量取认件回执里该卡的图上件数。同一件只按一种来源计，认件回执的件数不与推算的数量相加，也不互相顶替。")
 
 
+# impl: 0.6.4，e2e-0.6.3 会签图：横梁四行模型自编算式且 X=65/X=10 对调、拉杆长度丢 .5、背交叉面数读不出时填 1
+def quantity_norm(tables: dict, clause: str = "RD12") -> str:
+    rows = "；".join(f"{q['cell'].split('/')[1]} = {q['formula']}" for q in tables["quantity_formulas"])
+    return (f"[约束] （{clause}）总清单各主件的数量格照下列算式写 $expr，算式里的名字原样照写，不另拆分、不另编：{rows}。"
+            "横梁1、横梁2、横梁3、横梁4 依次是 A-C 型第 1 深位（X=65）、A-C 型第 2 深位（X=10）、B-C 型第 1 深位（X=65）、B-C 型第 2 深位（X=10）。"
+            "规格里的长度按条文取整：条文写四舍五入到 0.5 的（T2.2、T3.2 的拉杆长度），算到 0.5，例如 2742.49 写 2742.5，不得取整到个位。"
+            "排布事实里读不出的读出量（例如背交叉面数）值格留空，写进问题表，不得填 1 或估一个数。")
+
+
 def build_norms(extra: dict, tables: dict | None = None, reads: dict | None = None) -> list:
     out = [template_norm(t, extra["pending"]) for t in extra["templates"]]
     for n in extra["norms"]:
@@ -113,6 +122,8 @@ def build_norms(extra: dict, tables: dict | None = None, reads: dict | None = No
         out.append(f"[{n['kind']}] （{n['clause']}）{'' if n.get('final') else extra['pending']}{n['text']}")   # K-4 定稿的不加占位标记
     if tables is not None and reads is not None and "件类数量来源" in reads and not any(n["clause"] == "RD11" for n in extra["norms"]):
         out.append(source_norm(tables, reads))
+    if tables is not None:
+        out.append(quantity_norm(tables))
     return out
 
 

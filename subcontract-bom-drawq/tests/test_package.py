@@ -25,7 +25,7 @@ F1 = next(n for n in B["norms"] if "（F1）" in n)
 
 
 def test_identity():
-    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.6.3", "beta", ["table"])
+    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.6.4", "beta", ["table"])
     assert M["tools"] == [] and M["types"] == [] and M["tools_lock"] == {"covers": []}
 
 
@@ -190,7 +190,7 @@ def test_own_norms():
     """D-2 ③④：专有条文 RD1–RD10，条文号不与共用条文撞号；每条合条目体例、不带占位。RD1 模板句（12-03 定稿）；RD2–RD8 K-4 定稿句，
     其中 RD3 0.6.0 按架构评审 G5 改写；RD9 ingest 不进任务；RD10 由生成器按主件名单与件类数量来源写。"""
     own = M["norms"][NB:]
-    assert len(own) == 11
+    assert len(own) == 12
     shared_ids = set(re.findall(r"^\[[^\]]+\] （([^）]+)）", "\n".join(B["norms"]), re.M))
     for i, n in enumerate(own, 1):
         assert NORM_FORM.fullmatch(n) and PENDING not in n, n
@@ -198,6 +198,7 @@ def test_own_norms():
     assert own[1:9] == K4
     assert own[9] == gen_pack.source_norm(T, RM)
     assert own[10].startswith("[形态] （RD11）")
+    assert own[11] == gen_pack.quantity_norm(T)
 
 
 def test_quantity_source_every_master_part_once():
@@ -316,3 +317,15 @@ def test_pending_quantity_checks_reproduce_hq_answers():
         expr = re.sub(r"总清单/([^/ ]+)/数量", lambda m: str(got[m.group(1)]), expr)
         got[cell.split("/")[1]] = eval(expr, {"floor": math.floor})
     assert got == want
+
+
+def test_rd12_lists_every_quantity_formula():
+    """0.6.4 RD12：22 个主件的数量算式逐条写进条文，与核对项的算式逐字相同；横梁 1–4 的型号与深位次序与图纸号模板一致。"""
+    rd12 = next(n for n in M["norms"] if "（RD12）" in n)
+    assert len(T["quantity_formulas"]) == 22
+    for q in T["quantity_formulas"]:
+        assert f"{q['cell'].split('/')[1]} = {q['formula']}" in rd12
+        assert f"cell {q['cell']} = {q['formula']}" in M["checks"][0]["expect"]
+    dwg = {t["cell"].split("/")[1]: t["template"] for t in T["text_templates"] if t["cell"].endswith("/图纸号") and "横梁" in t["cell"]}
+    assert [("AC" if "AC" in dwg[f"横梁{i}"] else "BC") for i in range(1, 5)] == ["AC", "AC", "BC", "BC"]
+    assert "横梁1、横梁2、横梁3、横梁4 依次是 A-C 型第 1 深位（X=65）、A-C 型第 2 深位（X=10）、B-C 型第 1 深位（X=65）、B-C 型第 2 深位（X=10）" in rd12
