@@ -177,6 +177,20 @@ tr.hole:hover td, tr.hole.sel td { background: var(--chip); }
 .lost { position: absolute; inset: 0; z-index: 2; width: 100%; border: none; background: var(--view-bg); color: var(--mute); font-size: 13px; line-height: 1.8; padding: 24px; cursor: pointer; }
 .lost:hover { color: var(--ink); }
 .no3d { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; color: var(--mute); font-size: 13px; line-height: 1.8; }
+/* 装配体（2.9.0 起与零件共用本页）：明细表、检查摘要、方案参数默认折叠；三视图可在视口里放大看 */
+td.wrap { white-space: normal; }
+.checks3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 4px; }
+.checks3 div { background: var(--chip); border-radius: 8px; padding: 8px 10px; }
+.checks3 span { display: block; font-size: 11px; color: var(--faint); }
+.checks3 b { font: 500 18px var(--mono); font-variant-numeric: tabular-nums; }
+.checks3 .bad b { color: var(--alert); }
+details.params > summary { cursor: pointer; font: 300 17px/1.3 var(--serif); list-style-position: inside; }
+details.params[open] > summary { margin-bottom: 8px; }
+.bigdraw { position: absolute; inset: 0; z-index: 3; background: var(--paper); overflow: hidden; cursor: grab; touch-action: none; }
+.bigdraw > svg { position: absolute; left: 0; top: 0; transform-origin: 0 0; color: var(--paper-ink); }
+.bigdraw > svg * { vector-effect: non-scaling-stroke; }
+.bigdraw .close { position: absolute; right: 10px; top: 10px; z-index: 1; }
+.bigdraw .hint { position: absolute; left: 12px; bottom: 10px; z-index: 1; font: 11px var(--mono); color: #7A7A77; pointer-events: none; }
 [hidden] { display: none !important; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
@@ -220,35 +234,30 @@ tr.hole:hover td, tr.hole.sel td { background: var(--chip); }
 
     <aside class="inspect" aria-label="检视">
       <div class="sum" id="sum"></div>
-      <div class="tabs" role="tablist" id="tabs">
-        <button role="tab" data-tab="plan" aria-selected="true">计划</button>
-        <button role="tab" data-tab="measure" aria-selected="false">测量</button>
-        <button role="tab" data-tab="check" aria-selected="false">核对</button>
-        <button role="tab" data-tab="drawing" aria-selected="false">三视图</button>
-        <button role="tab" data-tab="files" aria-selected="false">文件</button>
-      </div>
+      <div class="tabs" role="tablist" id="tabs"></div>
       <div class="pane" id="pane"></div>
     </aside>
   </div>
 </div>
 
 <script>
-// 渲染器契约 v0.1：脚本一就绪就发 mengos.ready；数据到了再画。三维库加载失败不影响其他面板。
-window.__mg = { msg: null, onRender: null, marks: null };
+// 渲染器契约 v0.4：脚本一就绪就发 mengos.ready；数据到了再画。三维库加载失败不影响其他面板。
+// 宿主按 ready 里的版本回发；旧宿主发 0.1 的也照收，回发时带它发来的版本（§4.3）。
+window.__mg = { msg: null, onRender: null, marks: null, contract: "0.4" };
 addEventListener("message", (e) => {
   const m = e.data;
-  if (!m || typeof m !== "object" || m.contract !== "0.1") return;
-  if (m.type === "mengos.render") { if (m.chrome === "host") document.documentElement.dataset.chrome = "host"; window.__mg.msg = m; if (window.__mg.onRender) window.__mg.onRender(m); }
+  if (!m || typeof m !== "object" || !["0.1", "0.2", "0.3", "0.4"].includes(m.contract)) return;
+  if (m.type === "mengos.render") { window.__mg.contract = m.contract; if (m.chrome === "host") document.documentElement.dataset.chrome = "host"; window.__mg.msg = m; if (window.__mg.onRender) window.__mg.onRender(m); }
   if (m.type === "mengos.theme" && (m.theme === "light" || m.theme === "dark")) document.documentElement.dataset.theme = m.theme;
   // 局部修改：open、close、busy（r9.2 L11 私有扩展）；marks 自 2026-12-03 并入渲染器契约 v0.2（可选消息）
   // 主脚本是 module，文档解析完才跑；宿主收到 mengos.ready 就在同一毫秒发 render 与 marks，这时 onHost 还没挂上。
   //   marks 与 render 一样先存最后一条，主脚本就绪时补交（施工方 12-03 第二轮：原先只存 render，marks 丢了）
   if (m.type === "mengos.marks") window.__mg.marks = m;
-  if (["mengos.open", "mengos.close", "mengos.busy", "mengos.marks"].includes(m.type)) {
+  if (["mengos.open", "mengos.close", "mengos.busy", "mengos.marks", "mengos.action"].includes(m.type)) {
     if (window.__mg.onHost) window.__mg.onHost(m);
   }
 });
-parent.postMessage({ type: "mengos.ready", contract: "0.1", views: ["full", "embed"] }, "*");
+parent.postMessage({ type: "mengos.ready", contract: "0.4", views: ["full", "embed"] }, "*");
 </script>
 <!-- vendor:begin -->
 <!-- 由 renderer/build_vendor.mjs 生成，勿手改。three 0.170.0 发布包 sha256 4a608a355dcaba72e0e5383cdc814303f5b6060b43c238cdf6932dceb699238d；jszip 3.10.1 发布包 sha256 5117f4a2a645aeb307bf3b829c575ad58135cc97e75291e594532ab5b5b21b23；esbuild 0.24.0。内联正文 sha256：jszip acc7e41455a80765b5fd9c7ee1b8078a6d160bbbca455aeae854de65c947d59e，three 0967bb2b18452110ce5050404cbbfb85914fb5989497ae70bc129e68fe7a972b -->
@@ -4101,21 +4110,35 @@ const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n
 const fmt = (x, d = 2) => (x == null ? "—" : Number(x).toLocaleString("zh-CN", { minimumFractionDigits: d, maximumFractionDigits: d }));
 const num = (x) => (typeof x !== "number" ? x : Number.isInteger(x) ? x.toLocaleString("zh-CN") : (+x.toFixed(3)).toLocaleString("zh-CN", { maximumFractionDigits: 3 }));
 const kb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(2) + " MB" : (n / 1024).toFixed(1) + " KB");
-const post = (m) => parent.postMessage({ contract: "0.1", ...m }, "*");
+const post = (m) => parent.postMessage({ contract: window.__mg.contract || "0.4", ...m }, "*");
 
 const ROLE = {
   "model.exact": "精确几何，交给加工或其他 CAD",
   "model.view": "网页查看，按特征分节点",
   "mesh.print": "三角网格，3D 打印",
   drawing: "三视图，第一角画法",
+  "model.view.work": "网页查看（工作用，带零件与摆位信息）",
+  "table.bom": "零件明细表",
+  "assembly.params": "方案参数与来历",
+  "assembly.checks.summary": "检查摘要",
+  "assembly.instances": "件实例表：每一处摆位的坐标与外框",
 };
-const FMT_NOTE = { step: "STEP AP214", glb: "glTF 2.0 二进制", stl: "二进制 STL", "3mf": "3MF 打印包", svg: "SVG 矢量", dxf: "DXF R2018" };
+const FMT_NOTE = { csv: "CSV 表格", json: "JSON", step: "STEP AP214", glb: "glTF 2.0 二进制", stl: "二进制 STL", "3mf": "3MF 打印包", svg: "SVG 矢量", dxf: "DXF R2018" };
 const OP_NAME = { box: "长方体", cylinder: "圆柱", sphere: "球", cone: "圆锥", prism: "拉伸", gear: "齿轮", add: "加料", cut: "去料",
   hole: "孔", pocket: "型腔", slot: "长圆槽", fillet: "圆角", chamfer: "倒角", shell: "抽壳", pattern: "阵列", body: "基体",
   revolve: "回转", sweep: "扫掠", helix: "螺旋", mirror: "镜像" };
 
 const state = { part: null, files: [], formats: [], tab: "plan", sel: null, hole: null, view: "iso", cut: "none", cutPos: 0.5, edges: true,
-  sels: [], open: false, busy: new Set(), marks: null };
+  sels: [], open: false, busy: new Set(), marks: null,
+  asm: false, share: false, asmd: null, asmSel: null, size: null };
+// 页签：零件与装配体、产出台与分享页各一组；分享页没有文件页签（下载由宿主按分享人允许的档画），也没有计划、测量这类要规范对象的页签
+const TABS = {
+  part: [["plan", "计划"], ["measure", "测量"], ["check", "核对"], ["drawing", "三视图"], ["files", "文件"]],
+  partShare: [["drawing", "三视图"]],
+  asm: [["bom", "明细表"], ["checks", "检查"], ["params", "参数"], ["drawing", "三视图"], ["files", "文件"]],
+  asmShare: [["bom", "明细表"], ["checks", "检查"], ["params", "参数"], ["drawing", "三视图"]],
+};
+const ASM_ROLES = new Set(["table.bom", "assembly.params", "assembly.checks.summary", "assembly.instances"]);
 const MAX_SELS = 3;
 const isDark = () => css("--bg").toLowerCase() === "#121211";
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -4123,18 +4146,51 @@ const fmtOf = (f) => f.format || (f.path || "").split(".").pop();
 const fileOf = (fmtKey) => state.files.find((f) => fmtOf(f) === fmtKey);
 
 /* ---------------- 数据：渲染器契约 v0.1 §4.2 ---------------- */
+const text = (f) => (f && f.bytes ? new TextDecoder().decode(f.bytes) : null);
+const byRole = (role, mt) => state.files.find((f) => f.role === role && f.bytes && (!mt || String(f.media_type || f.path || "").includes(mt)));
+const jsonOf = (f) => { try { return f ? JSON.parse(text(f)) : null; } catch { return null; } };
+function parseCsv(t) {
+  const rows = []; let row = [], cell = "", q = false;
+  t = String(t || "").replace(/^\uFEFF/, "");
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (q) { if (c === '"') { if (t[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; continue; }
+    if (c === '"') q = true;
+    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && t[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+    else cell += c;
+  }
+  if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter((r) => r.some((x) => x !== ""));
+}
+/* 装配体的侧栏只靠交付档文件画（明细表、检查摘要、方案参数），产出台与分享页同一份画面 */
+function adoptAsm() {
+  const bom = parseCsv(text(byRole("table.bom")));
+  const ck = jsonOf(byRole("assembly.checks.summary"));
+  const ok = (k) => ck && Number.isInteger(ck[k]);
+  const pf = jsonOf(byRole("assembly.params"));
+  return { bom: bom.length ? { head: bom[0], rows: bom.slice(1) } : null,
+           checks: ok("total") && ok("passed") && ok("failed") ? { total: ck.total, passed: ck.passed, failed: ck.failed, failures: Array.isArray(ck.failures) ? ck.failures : [] } : null,
+           params: pf && typeof pf.params === "object" && pf.params ? pf.params : null };   // 文件形状 {params, source?}：来历不进参数区
+}
 function adopt(msg) {
-  const obj = msg.object && typeof msg.object === "object" ? msg.object : {};
+  const share = msg.audience === "share";
+  const obj = !share && msg.object && typeof msg.object === "object" ? msg.object : {};   // 分享页 object 为 null，只靠文件画（契约 §4.6）
   const out = obj.output && typeof obj.output === "object" ? obj.output : obj;
   const build = { features: out.features || [], files: out.files || [], measure: out.measure || null, warnings: out.warnings || [], plan_sha256: out.plan_sha256 || "",
                   lines: Array.isArray(out.lines) ? out.lines : null };
   const plan = (obj.args && typeof obj.args.plan === "string") ? obj.args.plan : build.features.map((f) => f.src).join("\n");
-  const byPath = new Map((msg.files || []).map((f) => [f.path, f]));
-  state.files = build.files.map((f) => ({ ...f, bytes: byPath.get(f.path)?.bytes ?? null }));
+  const given = Array.isArray(msg.files) ? msg.files : [];
+  const byPath = new Map(given.map((f) => [f.path, f]));
+  state.files = build.files.length ? build.files.map((f) => ({ ...f, bytes: byPath.get(f.path)?.bytes ?? null }))
+                                   : given.map((f) => ({ ...f, bytes: f.bytes ?? null }));
+  state.share = share;
+  state.asm = msg.artifact?.type === "cad_assembly" || Array.isArray(out.instances) || state.files.some((f) => ASM_ROLES.has(f.role));
+  state.asmd = state.asm ? adoptAsm() : null;
   state.formats = Array.isArray(msg.formats) ? msg.formats : [];
   state.part = {
     name: out.name || obj.args?.name || "part",
-    title: msg.artifact?.target || out.name || "零件",
+    title: msg.artifact?.target || msg.artifact?.title || out.name || (state.asm ? "装配体" : "零件"),
     kind: msg.artifact?.type || "",
     plan, build,
     check: obj.check || null,          // v0.1 不传同一 run 的相关值；规范对象自带核对时才显示
@@ -4150,7 +4206,7 @@ function adopt(msg) {
    也可以点提示用新上下文重建。 */
 let THREE = null, GLTFLoader = null, OrbitControls = null;
 let renderer, scene, camera, controls, key, fill, clip, loader, ray;
-let root = null, featMeshes = [], edgeObj = null, axisLine = null, box = null, radius = 0.1;
+let root = null, featMeshes = [], edgeObjs = [], axisLine = null, box = null, radius = 0.1;
 let frameReq = 0, ctxLost = false;
 const vp = $("#viewport");
 
@@ -4193,6 +4249,8 @@ function makeRenderer() {
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
     const hits = ray.intersectObjects(featMeshes, false).filter((h) => state.cut === "none" || clip.distanceToPoint(h.point) >= -1e-9);
     const h = hits[0];
+    if (state.asm) { pickInstance(h ? h.object.userData.row : null); return; }
+    if (state.share) return;                                        // 分享页不发选中，也没有回到编辑的入口
     pickFromView(h ? h.object.userData.feature : null, h ? faceAt(h.object, h.faceIndex) : null, { x: Math.round(e.clientX), y: Math.round(e.clientY) }, e.ctrlKey || e.metaKey);
   });
   // 悬停一句（三维上不挂字标，说明只在悬停时出现）
@@ -4205,7 +4263,7 @@ function makeRenderer() {
       const r = cv.getBoundingClientRect();
       ray.setFromCamera(new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1), camera);
       const h = ray.intersectObjects(featMeshes, false).filter((x) => state.cut === "none" || clip.distanceToPoint(x.point) >= -1e-9)[0];
-      showTip(h ? markLine(h.object.userData.feature) : "", ev.clientX - vp.getBoundingClientRect().left, ev.clientY - vp.getBoundingClientRect().top);
+      showTip(!h ? "" : state.asm ? instLabel(h.object.userData) : state.share ? "" : markLine(h.object.userData.feature), ev.clientX - vp.getBoundingClientRect().left, ev.clientY - vp.getBoundingClientRect().top);
     });
   });
   cv.addEventListener("pointerleave", () => showTip(""));
@@ -4256,8 +4314,10 @@ function themeColors() {
   const base = new THREE.Color(css("--model")), cap = new THREE.Color(css("--model-cap")), zhu = new THREE.Color(css("--zhu"));
   for (const m of featMeshes) {
     // 取值照 #728 定稿：改过的元件染该步颜色，随动淡染加同色点线；选中再向朱偏一点；聚光时其余元件淡到 0.16
-    const fid = m.userData.feature, on = state.sels.includes(fid), mk = markOf(fid), dark = isDark();
-    const own = mk ? base.clone().lerp(new THREE.Color(mk.color), mk.kind === "fol" ? (dark ? 0.24 : 0.2) : (dark ? 0.6 : 0.55)) : base.clone();
+    const fid = m.userData.feature, dark = isDark();
+    const on = state.asm ? !!state.asmSel && m.userData.row === state.asmSel : state.sels.includes(fid), mk = state.asm ? null : markOf(fid);
+    const own = state.asm && m.userData.base ? m.userData.base.clone()
+      : mk ? base.clone().lerp(new THREE.Color(mk.color), mk.kind === "fol" ? (dark ? 0.24 : 0.2) : (dark ? 0.6 : 0.55)) : base.clone();
     m.userData.own = own;
     m.material.color.copy(on ? own.clone().lerp(zhu, dark ? 0.32 : 0.22) : own);
     const dim = state.open && state.sels.length && !on;            // 聚光：宿主回 mengos.open 之后才开始
@@ -4266,7 +4326,7 @@ function themeColors() {
     m.userData.cap.visible = state.cut !== "none";
     setFollowLine(m, mk && mk.kind === "fol" ? mk.color : null);
   }
-  if (edgeObj) edgeObj.traverse((o) => { if (o.material) o.material.color.set(css("--edge")); });
+  for (const e of edgeObjs) e.traverse((o) => { if (o.material) o.material.color.set(css("--edge")); });
   if (axisLine) axisLine.material.color.set(css("--axis"));
   requestRender();
   flashMarks();
@@ -4323,7 +4383,7 @@ function applyCut() {
     if (state.cut === "y") { clip.normal.set(0, 0, -1); clip.constant = hi.z - (hi.z - lo.z) * t; }
   }
   for (const m of featMeshes) { m.material.clippingPlanes = planes; m.userData.cap.material.clippingPlanes = planes; }
-  if (edgeObj) edgeObj.traverse((o) => { if (o.material) o.material.clippingPlanes = planes; });
+  for (const e of edgeObjs) e.traverse((o) => { if (o.material) o.material.clippingPlanes = planes; });
   themeColors();
 }
 async function loadModel() {
@@ -4331,30 +4391,42 @@ async function loadModel() {
   $("#loading").hidden = false;
   if (root) { scene.remove(root); root = null; }
   if (axisLine) { scene.remove(axisLine); axisLine = null; }
-  featMeshes = []; edgeObj = null;
-  const glb = fileOf("glb")?.bytes;
+  featMeshes = []; edgeObjs = [];
+  const glb = (state.files.find((f) => f.role === "model.view" && f.bytes) || fileOf("glb"))?.bytes;   // 交付档网页模型优先
   if (!glb) { $("#loading").textContent = "规范对象里没有可查看的 GLB 文件"; return; }
   const gltf = await loader.parseAsync(glb.slice(0), "");
   root = gltf.scene;
-  const meshes = [];
+  const meshes = [], gj = gltf.parser.json, assoc = gltf.parser.associations;
   root.traverse((o) => {
     if (o.isMesh && !o.userData.edges) meshes.push(o);
+    if (o.userData.edges || (state.asm && (o.isLineSegments || o.isLine))) edgeObjs.push(o);
     if (o.isLineSegments || o.isLine) o.material = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.85 });
   });
   for (const o of meshes) {                      // 先收集再加剖面子网格，免得遍历时一边走一边加
     o.userData.feature = o.userData.feature || o.parent?.userData?.feature;
     o.userData.faces = o.userData.faces || o.parent?.userData?.faces;   // 面一级：三角形区间、face_key、uncertain、instance（2.6.0）
+    if (state.asm) {
+      // 装配体：每种零件的颜色、零件名（网格名）与摆位行名（实例节点名）都取自交付档网页模型本身，分享页同样有
+      const a = assoc.get(o) || assoc.get(o.parent), mi = a && a.meshes != null ? a.meshes : null;
+      o.userData.base = o.material?.color ? o.material.color.clone() : null;
+      o.userData.part = mi != null ? String(gj.meshes[mi]?.name || "") : "";
+      const nodeName = (obj) => { const x = obj && assoc.get(obj); return x && x.nodes != null ? String(gj.nodes[x.nodes]?.name ?? "") : ""; };   // 原名（三维库会删掉名字里的点）
+      const own = nodeName(o);
+      o.userData.row = own === "interference" ? "干涉处" : own && own !== "body" ? own : nodeName(o.parent) || o.parent?.name || "";
+    }
     o.material = new THREE.MeshStandardMaterial({ metalness: 0.12, roughness: 0.62, side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
     const cap = new THREE.Mesh(o.geometry, new THREE.MeshBasicMaterial({ side: THREE.BackSide }));
     cap.raycast = () => {};
     o.add(cap); o.userData.cap = cap; featMeshes.push(o);
   }
-  root.traverse((o) => { if (o.userData?.edges) edgeObj = o; });
   scene.add(root);
   root.updateMatrixWorld(true);
   box.setFromObject(root);
   radius = box.getBoundingSphere(new THREE.Sphere()).radius;
-  if (edgeObj) edgeObj.visible = state.edges;
+  for (const e of edgeObjs) e.visible = state.edges;
+  const sz = box.getSize(new THREE.Vector3());
+  state.size = [sz.x, sz.z, sz.y].map((v) => v * 1000);            // glTF 米、y 向上 → 模型毫米、z 向上
+  if (state.asm || !state.part.build.measure) renderHead();        // 只靠文件画的摘要里，外形取自网页模型
   themeColors(); applyCut(); frame(state.view);
   $("#loading").hidden = true;
   requestRender();
@@ -4477,6 +4549,16 @@ async function select(fid) {                                         // 旧入�
   themeColors(); if (state.tab === "plan") await renderPane();
 }
 
+/* ---------------- 装配体：点一处看行名与零件名（只在本页显示，不发消息） ---------------- */
+function instLabel(u) { return u.row && u.part && u.row !== u.part ? `${u.row} · ${u.part}` : u.row || u.part || ""; }
+function pickInstance(row) {
+  state.asmSel = row && row !== state.asmSel ? row : null;
+  const m = state.asmSel && featMeshes.find((x) => x.userData.row === state.asmSel);
+  $("#pick").hidden = !m;
+  if (m) $("#pick").innerHTML = `<div><b>${esc(m.userData.row)}</b>${m.userData.part && m.userData.part !== m.userData.row ? ` · ${esc(m.userData.part)}` : ""}</div>`;
+  themeColors();
+}
+
 /* ---------------- 处理中与修改记录（宿主 → 渲染器）---------------- */
 // 只标正显示的这一步（upto），一种颜色（朱），到时闪一下（Richard 2026-12-03：“只显示当前一步，闪烁而已”；不累计、不按步分色）
 function stepColor() { return css("--zhu"); }
@@ -4521,6 +4603,8 @@ function syncBreath() {
   for (const el of document.querySelectorAll(".pl.busy")) el.style.animationDelay = delay;
 }
 async function onHost(m) {
+  if (m.type === "mengos.action") { doAction(m.id); return; }
+  if (state.asm || state.share) return;                              // 局部修改只在产出台的零件上
   const ids = (hs) => (Array.isArray(hs) ? hs : []).map((h) => String(h).replace(/^feature:/, ""));
   if (m.type === "mengos.open") { if (Array.isArray(m.handles) && m.handles.length) state.sels = ids(m.handles).filter((x) => feat(x)).slice(0, MAX_SELS); state.open = state.sels.length > 0; }
   if (m.type === "mengos.close") { state.open = false; state.sels = []; state.sel = null; $("#pick").hidden = true; }
@@ -4605,20 +4689,68 @@ function drawingSvg() {
 }
 function paneD() {
   const svg = drawingSvg();
-  if (!svg) return `<div class="card note">规范对象里没有三视图文件。</div>`;
+  if (!svg) return `<div class="card note">这份产出没有三视图文件。</div>`;
+  const note = state.asm ? "每幅图的标题写在图下；尺寸链按摆位表的行标出。点“放大看”在左边大图里滚轮缩放、拖动。"
+    : "第一角画法：主视图在左上，俯视图在下，左视图在右。粗实线为可见轮廓，虚线为不可见轮廓，点划线为孔的中心线。圆角的相切边按制图习惯不画。图上暂无尺寸标注。";
   return `<div class="card"><h2>三视图</h2><div class="paper">${svg}</div>
-  <p class="note" style="margin:10px 0 0">第一角画法：主视图在左上，俯视图在下，左视图在右。粗实线为可见轮廓，虚线为不可见轮廓，点划线为孔的中心线。圆角的相切边按制图习惯不画。图上暂无尺寸标注。</p></div>`;
+  <div class="file-actions"><button class="btn" data-big="1">放大看</button></div>
+  <p class="note" style="margin:10px 0 0">${note}</p></div>`;
+}
+/* 三视图大图：盖在三维视口上，滚轮缩放、拖动平移；零件与装配体同一段 */
+function openBig() {
+  const svg = drawingSvg();
+  if (!svg) return;
+  closeBig();
+  vp.insertAdjacentHTML("beforeend", `<div class="bigdraw" id="bigdraw">${svg}<button class="btn close" type="button" data-close="1">回到三维</button><div class="hint">滚轮缩放 · 拖动平移</div></div>`);
+  const box = $("#bigdraw"), el = box.querySelector("svg");
+  const vb = (el.getAttribute("viewBox") || "").trim().split(/[\s,]+/).map(Number);
+  const w0 = vb.length === 4 && vb[2] > 0 ? vb[2] : el.getBBox().width || 1000, h0 = vb.length === 4 && vb[3] > 0 ? vb[3] : el.getBBox().height || 700;
+  el.removeAttribute("width"); el.removeAttribute("height");
+  el.setAttribute("width", String(w0)); el.setAttribute("height", String(h0));
+  let s = 1, x = 0, y = 0, drag = null;
+  const apply = () => { el.style.transform = `translate(${x}px,${y}px) scale(${s})`; };
+  const r = box.getBoundingClientRect();
+  s = Math.min(r.width / w0, r.height / h0) * 0.96; x = (r.width - w0 * s) / 2; y = (r.height - h0 * s) / 2; apply();
+  box.addEventListener("wheel", (e) => { e.preventDefault(); const b = box.getBoundingClientRect(), k = Math.exp(-e.deltaY * 0.0015), px = e.clientX - b.left, py = e.clientY - b.top; x = px - (px - x) * k; y = py - (py - y) * k; s *= k; apply(); }, { passive: false });
+  box.addEventListener("pointerdown", (e) => { if (e.target.closest("[data-close]")) return; drag = [e.clientX - x, e.clientY - y]; box.setPointerCapture(e.pointerId); });
+  box.addEventListener("pointermove", (e) => { if (drag) { x = e.clientX - drag[0]; y = e.clientY - drag[1]; apply(); } });
+  box.addEventListener("pointerup", () => { drag = null; });
+  box.querySelector("[data-close]").addEventListener("click", closeBig);
+}
+function closeBig() { const b = $("#bigdraw"); if (b) b.remove(); }
+function paneB() {
+  const b = state.asmd?.bom;
+  if (!b) return `<div class="card note">这份产出没有零件明细表。</div>`;
+  const last = b.head.length - 1;
+  const rows = b.rows.map((r) => `<tr>${r.map((c, i) => `<td class="${i === 0 || i === last ? "" : "wrap"}">${esc(c)}</td>`).join("")}</tr>`).join("");
+  return `<div class="card"><h2>零件明细表 <span class="mono" style="font-size:11px;color:var(--mute)">${b.rows.length} 行</span></h2>
+    <div class="tbl-wrap"><table class="bom"><thead><tr>${b.head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div></div>`;
+}
+function paneK() {
+  const c = state.asmd?.checks;
+  if (!c) return `<div class="card note">这份产出没有检查摘要。</div>`;
+  const fl = c.failures.map((x) => `<div class="ck fail"><span class="ic">${ICON.fail}</span><span class="t">${esc(x.rule ?? "")}</span><span class="a"></span><span class="r">${esc(x.text ?? "")}</span></div>`).join("");
+  return `<div class="card"><h2>检查</h2><div class="checks3"><div><span>共查</span><b>${c.total}</b></div><div><span>通过</span><b>${c.passed}</b></div><div class="${c.failed ? "bad" : ""}"><span>未过</span><b>${c.failed}</b></div></div>
+    ${fl ? fl : `<p class="note" style="margin:8px 0 0">${c.failed ? "未过的条目没有随文件给出。" : "全部通过：零件之间没有互相穿透，摆位与明细表对得上。"}</p>`}
+    ${c.failed > c.failures.length && c.failures.length ? `<p class="note" style="margin:8px 0 0">只列前 ${c.failures.length} 条，共 ${c.failed} 条未过。</p>` : ""}</div>`;
+}
+function paneA() {
+  const p = state.asmd?.params;
+  if (!p || !Object.keys(p).length) return `<div class="card note">这份产出没有方案参数。</div>`;
+  const rows = Object.keys(p).map((k) => `<tr><td>${esc(k)}</td><td class="wrap">${esc(typeof p[k] === "object" ? JSON.stringify(p[k]) : p[k])}</td></tr>`).join("");
+  return `<div class="card"><details class="params"><summary>方案参数 <span class="mono" style="font-size:11px;color:var(--mute)">${Object.keys(p).length} 项</span></summary>
+    <div class="tbl-wrap"><table><tbody>${rows}</tbody></table></div></details></div>`;
 }
 function paneF() {
   const own = new Set(state.files.map(fmtOf));
-  const rows = state.files.map((f) => `<div class="file"><span class="f">${esc(fmtOf(f).toUpperCase())}</span><span class="d">${esc(ROLE[f.role] || f.role || "")}</span>
+  const rows = state.files.map((f) => `<div class="file"><span class="f">${esc(fmtOf(f).toUpperCase())}</span><span class="d">${esc(ROLE[f.role] || f.role || "")}${f.tier === "engineering" ? `<span class="tag" style="margin-left:6px;font-size:10.5px;color:var(--faint)">工程档，不进分享</span>` : ""}</span>
     <button class="btn" data-dl="${esc(f.path)}">下载</button>
     <span class="m">${esc(FMT_NOTE[fmtOf(f)] || f.media_type || "")} · ${kb(f.bytes ? f.bytes.byteLength : 0)}${f.sha256 ? ` · sha256 ${esc(f.sha256.slice(0, 16))}…` : ""}</span></div>`).join("");
   const more = state.formats.filter((x) => !own.has(x));
   const moreRows = more.map((x) => `<div class="file"><span class="f">${esc(x.toUpperCase())}</span><span class="d">由平台按需导出</span><button class="btn" data-export="${esc(x)}">导出</button></div>`).join("");
   return `<div class="card"><h2>文件</h2>${rows}${moreRows}
     <div class="file-actions"><button class="btn primary" data-dl="__all" ${window.JSZip ? "" : "disabled"}>全部打包下载</button><span class="toast" id="toast">${window.JSZip ? "" : "打包用的 JSZip 没有加载成功；可以逐个下载。"}</span></div></div>
-  <div class="card prov">cad.build · 版本 ${esc(state.part.tool_version)}<br>计划 sha256 ${esc(state.part.build.plan_sha256)}<br>单位 mm · 同一计划导出的文件逐字节相同</div>`;
+  <div class="card prov">${state.asm ? "cad.assemble" : "cad.build"} · 版本 ${esc(state.part.tool_version)}<br>计划 sha256 ${esc(state.part.build.plan_sha256)}<br>单位 mm · 同一计划导出的文件逐字节相同</div>`;
 }
 function save(name, data) {
   const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data]));
@@ -4641,17 +4773,31 @@ async function doDownload(key) {
     if (toast) toast.textContent = "";
   } catch (e) { if (toast) toast.textContent = `没有保存：${e?.message || e}`; }
 }
+const ACTIONS = [{ id: "shot", label: "效果图", format: "png", hint: "把三维视图当前的样子存成图片" }];
+function doAction(id) {
+  if (id !== "shot" || !renderer || ctxLost) return;
+  renderer.render(scene, camera);                                    // 同一任务里画完就取，不必保留绘图缓冲
+  renderer.domElement.toBlob((b) => { if (b) save(`${state.part.name}.png`, b); }, "image/png");
+}
 async function renderPane() {
-  const html = { plan: paneP, measure: paneM, check: paneC, drawing: paneD, files: paneF }[state.tab]();
+  const html = { plan: paneP, measure: paneM, check: paneC, drawing: paneD, files: paneF, bom: paneB, checks: paneK, params: paneA }[state.tab]();
   $("#pane").innerHTML = await html;
   syncBreath();
+}
+function tabsNow() { return TABS[(state.asm ? "asm" : "part") + (state.share ? "Share" : "")]; }
+function renderTabs() {
+  const list = tabsNow();
+  if (!list.some(([k]) => k === state.tab)) state.tab = list[0][0];
+  $("#tabs").innerHTML = list.map(([k, label]) => `<button role="tab" data-tab="${k}" aria-selected="${k === state.tab}">${label}</button>`).join("");
 }
 function setTab(t) {
   state.tab = t;
   for (const b of $("#tabs").children) b.setAttribute("aria-selected", String(b.dataset.tab === t));
   return renderPane();
 }
+const sizeText = () => (state.size ? state.size.map((v) => Math.round(v).toLocaleString("zh-CN")).join(" × ") : "—");
 function renderHead() {
+  if (state.asm || !state.part.build.measure) return renderHeadFiles();
   const p = state.part, m = p.build.measure, c = p.check;
   $("#title").textContent = p.title;
   $("#kind").textContent = (p.kind || "").toUpperCase();
@@ -4669,13 +4815,33 @@ function renderHead() {
     <div><div class="k">特征</div><div class="v">${p.build.features.length}</div></div>` : "";
   $("#hudinfo").textContent = "拖动旋转 · 滚轮缩放 · 右键平移";
 }
+/* 只靠文件画的摘要：装配体（产出台与分享页同一份）与分享页上的零件 */
+function renderHeadFiles() {
+  const p = state.part, a = state.asmd;
+  $("#title").textContent = p.title;
+  $("#kind").textContent = (p.kind || "").toUpperCase();
+  const c = a?.checks;
+  $("#verdict").innerHTML = c ? `<span class="dot ${c.failed ? "fail" : "pass"}"></span>${c.failed ? `检查 ${c.failed} 项未过` : `检查 ${c.passed}/${c.total} 通过`}` : "";
+  const cells = [["外形 mm", sizeText(), 2]];
+  if (a) {
+    const qty = a.bom ? a.bom.rows.reduce((s, r) => s + (parseInt(r[r.length - 1], 10) || 0), 0) : null;
+    cells.push(["明细表", a.bom ? `${a.bom.rows.length} 行` : "—"], ["件数合计", qty == null ? "—" : num(qty)]);
+    if (c) cells.push(["检查通过", `${num(c.passed)} / ${num(c.total)}`], ["未过", num(c.failed)]);
+  }
+  $("#sum").innerHTML = cells.map(([k, v, span]) => `<div${span ? ` style="grid-column: span ${span}"` : ""}><div class="k">${k}</div><div class="v">${esc(v)}</div></div>`).join("");
+  $("#hudinfo").textContent = state.asm ? "拖动旋转 · 滚轮缩放 · 右键平移 · 点一处看名字" : "拖动旋转 · 滚轮缩放 · 右键平移";
+}
 
 /* ---------------- 嵌入视图 ---------------- */
+function asmMeta() {
+  const a = state.asmd || {}, c = a.checks;
+  return [a.bom ? `明细表 ${a.bom.rows.length} 行` : "", c ? (c.failed ? `检查 ${c.failed} 项未过` : `检查 ${c.passed}/${c.total} 通过`) : ""].filter(Boolean).join(" · ");
+}
 function renderEmbed() {
   const m = state.part.build.measure;
   const svg = drawingSvg();
   $("#embed").innerHTML = `<div class="e-title">${esc(state.part.title)}</div>
-    <div class="e-meta">${m ? `${m.bbox.size.map(num).join(" × ")} mm · ${m.holes.length} 孔 · ` : ""}${state.part.build.features.length} 个特征</div>
+    <div class="e-meta">${state.asm ? asmMeta() : `${m ? `${m.bbox.size.map(num).join(" × ")} mm · ${m.holes.length} 孔 · ` : ""}${state.part.build.features.length} 个特征`}</div>
     ${svg ? `<div class="e-draw">${svg}</div>` : ""}`;
   $("#embed").hidden = false;
   const send = () => post({ type: "mengos.resize", height: document.documentElement.scrollHeight });
@@ -4689,6 +4855,7 @@ $("#pane").addEventListener("click", (e) => {
   if (pl) { pickFromPlan(pl, e.shiftKey, e.ctrlKey || e.metaKey); return; }
   const tr = e.target.closest("tr.hole");
   if (tr) { const i = +tr.dataset.hole; state.hole = state.hole === i ? null : i; showHoleAxis(state.hole == null ? null : state.part.build.measure.holes[i]); renderPane(); return; }
+  if (e.target.closest("[data-big]")) { openBig(); return; }
   const dl = e.target.closest("[data-dl]");
   if (dl) { doDownload(dl.dataset.dl); return; }
   const ex = e.target.closest("[data-export]");
@@ -4711,7 +4878,7 @@ document.querySelector('[aria-label="剖切"]').addEventListener("click", (e) =>
 $("#cutpos").addEventListener("input", (e) => { state.cutPos = e.target.value / 1000; applyCut(); });
 $("#edges").addEventListener("click", (e) => {
   state.edges = !state.edges; e.currentTarget.setAttribute("aria-pressed", String(state.edges));
-  if (edgeObj) edgeObj.visible = state.edges;
+  for (const x of edgeObjs) x.visible = state.edges;
   requestRender();
 });
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themeColors);
@@ -4725,9 +4892,12 @@ async function onRender(msg) {
     adopt(msg);
     if (msg.view === "embed") { renderEmbed(); return; }
     $("#app").hidden = false;
-    state.sel = null; state.sels = []; state.open = false; state.hole = null; $("#pick").hidden = true;
+    state.sel = null; state.sels = []; state.open = false; state.hole = null; state.asmSel = null; state.size = null; $("#pick").hidden = true;
+    closeBig();
     renderHead();
+    renderTabs();
     await setTab(state.tab);
+    if (!state.share && msg.contract !== "0.1") post({ type: "mengos.actions", actions: ACTIONS });
     if (!started) { started = true; await load3d(); }
     await loadModel();
   } catch (e) {

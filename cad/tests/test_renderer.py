@@ -144,3 +144,46 @@ def test_pick_card_shows_name_and_params_also_in_host():
     assert '<span class="args">${esc(argsOf(g))}</span>' in own
     body = own[own.index("function argsOf(g)"):own.index("function revealInPane(el)")]
     assert 'split("#")[0]' in body
+
+
+# ---------------- 2.9.0：零件与装配体共用一页，契约 0.4，分享视图（架构组 2026-12-08 21:04 定） ----------------
+import json
+
+MANIFEST = json.loads((ROOT / "mengos-package.json").read_text(encoding="utf-8"))
+TYPES = {t["name"]: t for t in MANIFEST["types"]}
+
+
+def test_ready_declares_04_and_accepts_01_to_04():
+    assert 'type: "mengos.ready", contract: "0.4"' in PAGE
+    assert '["0.1", "0.2", "0.3", "0.4"].includes(m.contract)' in PAGE
+    assert 'contract: window.__mg.contract || "0.4"' in PAGE     # 回发带协商定的版本
+
+
+def test_one_renderer_for_parts_and_assemblies():
+    assert "renderer" in TYPES["cad_model"] and "renderer" not in TYPES["cad_part"] and "renderer" not in TYPES["cad_assembly"]
+    assert not (ROOT / "renderer" / "assembly").exists()
+
+
+def test_share_declarations_list_only_delivery_roles():
+    engineering = {"model.view.work", "assembly.instances", "assembly.checks", "assembly.params.derived", "assembly.plan", "assembly.contracts"}
+    for name in ("cad_part", "cad_assembly"):
+        sh = TYPES[name]["share"]
+        assert set(sh) == {"view_roles", "product_roles"}, name          # 下载两档，没有交付包
+        for k, items in sh.items():
+            assert items and all(set(x) <= {"role", "media_type"} and x["role"] not in engineering for x in items), (name, k)
+
+
+def test_share_view_sends_no_select_and_no_actions():
+    own = _own_code()
+    assert 'const obj = !share && msg.object' in own                  # 分享页 object 为 null，只靠文件画
+    assert "if (state.share) return;" in own                          # 点三维不发选中
+    assert "if (!state.share && msg.contract !== \"0.1\") post({ type: \"mengos.actions\"" in own
+    assert 'partShare: [["drawing", "三视图"]]' in own and '"files"' not in own.split("asmShare:")[1].split("]],")[0]
+
+
+def test_assembly_side_panel_reads_only_delivery_files():
+    own = _own_code()
+    for role in ("table.bom", "assembly.checks.summary", "assembly.params"):
+        assert f'byRole("{role}")' in own
+    assert "pf.params" in own and "source" not in own.split("function adoptAsm")[1].split("function adopt(")[0].replace("来历", "").replace("{params, source?}", "")
+    assert "<details class=\"params\">" in own and "<details class=\"params\" open" not in own   # 方案参数默认折叠

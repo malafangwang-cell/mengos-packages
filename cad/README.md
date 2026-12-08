@@ -3,10 +3,11 @@
 > 2.9.0（mengosv2 设-03 §十二 第 2 阶段；S1、S2 负责人 2026-12-08 签，formats 与 source 两句按 20:52 改定待重签）：`cad.assemble` 进登记。
 > - 新工具 `cad.assemble`：cad_assembly_plan → cad_assembly。零件计划与摆位表 → 装配模型（STEP）、网页模型（GLB）、明细表（CSV）、装配三视图（SVG、DXF，可分层、分组、标尺寸链）。说明文字逐字取自签过的稿，生成器是 `tools/make_registration.py`。
 > - 贡献型：`base` 槽；`parts` 按 id 合并、`layout` 按行名合并。`parts`、`layout`、`views`、`dims`、`bom`、`params`、`source`、`checks` 是数据位置，可整块引用上一步工具的回执。
-> - 新类型 `cad_assembly`（交付物，title 装配体，realizes multi_part_assembly，带分享声明）与 `cad_assembly_plan`（值）。装配体用自己的渲染器 `renderer/assembly/`（契约 0.4，含分享视图）。
+> - 新类型 `cad_assembly`（交付物，title 装配体，realizes multi_part_assembly，带分享声明）与 `cad_assembly_plan`（值）。
+> - 渲染器合一（架构组 2026-12-08 21:04 定）：`renderer/index.html` 零件与装配体共用，升到渲染器契约 0.4，认 `audience: "share"`；`cad_part`、`cad_assembly` 都声明 `share`（看：网页模型、三视图 SVG，装配体另加明细表、方案参数、检查摘要；下：STEP、三视图 DXF）。装配体按产出记录切到装配模式：侧栏是明细表、检查、参数（默认折叠）、三视图、文件，只靠交付档文件画，产出台与分享页同一份画面。三视图可在视口里放大看。完整视图加一项导出动作“效果图”（PNG）。自测用 `renderer/host_sim.py`。
 > - 出文件分交付档与工程档（`tier`）；工程档（工作用 GLB、件实例表）不进分享。来历 `source` 记进方案参数文件单独一栏。
 > - `cad.build` 的 base 说明改为两件共有句加单列句；non_goals 第一条改为“不做运动仿真”。包名改为“三维零件与装配建模”，加 summary。
-> - 与签稿不同的两处人看文字：cad.assemble 的 non_goals 去掉“尺寸标注”（现在能标尺寸链；non_goals 不进模型）；cad_assembly 的 note 写明用自己的渲染器（待补签）。
+> - 与签稿不同的一处人看文字：cad.assemble 的 non_goals 去掉“尺寸标注”（现在能标尺寸链；non_goals 不进模型）。
 > - lock 加 `assembly.py`、`assembly_draw.py`；registration 变，须重新认证与人签。
 
 > 2.8.1（架构线 71 号审过；模型可见字负责人 2026-12-08 01:45Z 逐字确认“同意”）：线上“生成 cad，材料 HT250”一题 cad.build 回 BAD_INPUT“第 18 行第 42 个字符‘[’无法识别”。离线重放查实：plan 说明用方括号表示可省的参数（如 `chamfer c= [edges=] [(x,y,z) …]`），模型把方括号照抄进计划，多出在倒角行。改三处：
@@ -117,7 +118,7 @@
 |---|---|---|---|
 | `cad_model` | — | 交付物 | 三维几何实体模型。`realizes: [assembly_model]`，即实现码本的这个形态（TL-27 拟定）。渲染器：完整视图是产出台，嵌入视图是三视图 SVG |
 | `cad_part` | cad_model | 交付物 | 单个零件，继承上位的 realizes 与渲染器。cad.build 只产出它（TL-16：登记在真正支持的类型上） |
-| `cad_assembly` | cad_model | 交付物 | 装配体（2.9.0）。`realizes: [multi_part_assembly]`；渲染器 `renderer/assembly/index.html`（契约 0.4），带 `share` 声明 |
+| `cad_assembly` | cad_model | 交付物 | 装配体（2.9.0）。`realizes: [multi_part_assembly]`；继承 cad_model 的渲染器，按产出记录切到装配模式；带 `share` 声明 |
 | `cad_assembly_plan` | — | 值 | 装配计划：若干零件计划与一张摆位表 |
 | `cad_plan`、`cad_spec`、`cad_file` | — | 值 | 计划、期望清单、导出的文件 |
 
@@ -311,7 +312,7 @@ feature boss                         # 这个特征还在零件上
 
 ## 7 产出物台的渲染（cad_model）
 
-产出物台按**产物类型**选渲染，不按工具（WP-A1 §5、WP-W6 §6）。`cad_model` 的渲染器原型已发布为"CAD 产出物台"页面，用的是本包真实产出的五个样件。`cad_part` 继承它。
+产出物台按**产物类型**选渲染，不按工具（WP-A1 §5、WP-W6 §6）。`cad_model` 的渲染器原型已发布为"CAD 产出物台"页面，用的是本包真实产出的五个样件。`cad_part` 与 `cad_assembly`（2.9.0）都继承它：装配体按产出记录切到装配模式（侧栏为明细表、检查、参数、三视图、文件，只靠交付档文件画）。分享页（契约 0.4 `audience: "share"`）不发规范对象，零件只有三维与三视图，装配体与产出台同一份画面；两者都不发选中与导出动作。
 
 **嵌入视图**用于这个零件出现在别的产出里，比如长文里的插图。嵌入时直接展示 role = drawing 的 SVG 三视图，不需要另写代码。
 

@@ -12,7 +12,7 @@
     "cad.compare": "比较零件改前改后的特征表",
     "cad.assemble": "装配多个零件"
   },
-  "content_hash": "1ad6e9dbac229f015dc8fd8a5919d3f6e70704b8a9bfebb506fe102089bc8215",
+  "content_hash": "c9b1bde0b098b52dddef9ed07ac20193008b43db6ef8f12345ae67977b0f9cca",
   "types": [
     {
       "name": "cad_model",
@@ -27,7 +27,7 @@
         "embed": {
           "file_role": "drawing"
         },
-        "status": "正式渲染器，按渲染器契约 v0.1（数据经 postMessage 由宿主传入，本页不取网络数据）"
+        "status": "零件与装配体共用的渲染器，按渲染器契约 v0.4（数据经 postMessage 由宿主传入，本页不取网络数据；认 audience: share）"
       },
       "note": "三维几何实体模型：零件或装配体。码本形态 assembly_model 由本类型实现（TL-27 拟定）"
     },
@@ -36,7 +36,27 @@
       "parent": "cad_model",
       "kind": "deliverable",
       "title": "零件三维模型",
-      "note": "单个零件。继承 cad_model 的 realizes 与渲染器。"
+      "note": "单个零件。继承 cad_model 的 realizes 与渲染器。",
+      "share": {
+        "view_roles": [
+          {
+            "role": "model.view"
+          },
+          {
+            "role": "drawing",
+            "media_type": "image/svg+xml"
+          }
+        ],
+        "product_roles": [
+          {
+            "role": "model.exact"
+          },
+          {
+            "role": "drawing",
+            "media_type": "image/vnd.dxf"
+          }
+        ]
+      }
     },
     {
       "name": "cad_assembly",
@@ -46,11 +66,7 @@
       "realizes": [
         "multi_part_assembly"
       ],
-      "renderer": {
-        "full": "renderer/assembly/index.html",
-        "embed": "renderer/assembly/index.html",
-        "status": "装配页渲染器，按渲染器契约 v0.4（产出台与分享页共用；只靠交付档文件画）"
-      },
+      "note": "多个零件按摆位装在一起的三维装配体，带零件明细表、干涉检查与装配三视图。继承 cad_model 的渲染器，产出台按产出记录切到装配模式",
       "share": {
         "view_roles": [
           {
@@ -79,8 +95,7 @@
             "media_type": "image/vnd.dxf"
           }
         ]
-      },
-      "note": "多个零件按摆位装在一起的三维装配体，带零件明细表、干涉检查与装配三视图。用自己的装配页渲染器（分享要契约 0.4），参数区默认折叠"
+      }
     },
     {
       "name": "cad_assembly_plan",
