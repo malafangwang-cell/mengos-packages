@@ -4888,7 +4888,7 @@ function paneF() {
   const more = state.formats.filter((x) => !own.has(x));
   const moreRows = more.map((x) => `<div class="file"><span class="f">${esc(x.toUpperCase())}</span><span class="d">由平台按需导出</span><button class="btn" data-export="${esc(x)}">导出</button></div>`).join("");
   return `<div class="card"><h2>文件</h2>${rows}${moreRows}
-    <div class="file-actions"><button class="btn primary" data-dl="__all" ${window.JSZip ? "" : "disabled"}>全部打包下载</button><span class="toast" id="toast">${window.JSZip ? "" : "打包用的 JSZip 没有加载成功；可以逐个下载。"}</span></div></div>
+    <div class="file-actions"><span class="toast" id="toast"></span></div></div>
   <div class="card prov">${state.asm ? "cad.assemble" : "cad.build"} · 版本 ${esc(state.part.tool_version)}<br>计划 sha256 ${esc(state.part.build.plan_sha256)}<br>单位 mm · 同一计划导出的文件逐字节相同</div>`;
 }
 function save(name, data) {
@@ -4900,15 +4900,10 @@ function save(name, data) {
 async function doDownload(key) {
   const toast = $("#toast");
   try {
-    if (key === "__all") {
-      const zip = new window.JSZip();
-      for (const f of state.files) if (f.bytes) zip.file(f.path, f.bytes, { date: new Date(1980, 0, 1) });
-      save(`${state.part.name}-cad.zip`, await zip.generateAsync({ type: "blob", compression: "DEFLATE" }));
-    } else {
-      const f = state.files.find((x) => x.path === key);
-      if (f && f.bytes) save(f.path, f.bytes);
-      else post({ type: "mengos.download", format: fmtOf(f || { path: key }) });   // 字节没随来（过大）时由宿主取
-    }
+    // 打包下载不在渲染器里（负责人 12-08 21:46、21:48：放到产出台右上角，由平台做）；这里只逐个下载
+    const f = state.files.find((x) => x.path === key);
+    if (f && f.bytes) save(f.path, f.bytes);
+    else post({ type: "mengos.download", format: fmtOf(f || { path: key }) });   // 字节没随来（过大）时由宿主取
     if (toast) toast.textContent = "";
   } catch (e) { if (toast) toast.textContent = `没有保存：${e?.message || e}`; }
 }
