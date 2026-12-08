@@ -2,7 +2,7 @@
 //
 // 渲染器以 srcdoc 装进不透明源的 sandbox iframe，浏览器缓存用不上，公共 CDN 在部分网络下连不上；
 // 所以 three.js 与 JSZip 随页内联，固定版本，按 npm 发布包的 sha256 核对后再打包。
-//   · three 0.170.0（MIT）：只打包本页用到的 THREE.* 名字（从页面脚本里扫出来）+ GLTFLoader + OrbitControls，
+//   · three 0.170.0（MIT）：只打包本页用到的 THREE.* 名字（从页面脚本里扫出来）+ GLTFLoader + OrbitControls + RoomEnvironment（2.9.0 起，环境光照），
 //     esbuild 压缩成一个函数 window.__cadLib()。函数体在调用前只做预解析，嵌入视图不付编译三维库的代价。
 //   · JSZip 3.10.1（MIT 或 GPLv3）：原样内联发布包里的 dist/jszip.min.js。
 //
@@ -63,8 +63,9 @@ try {
     `import { ${names.join(", ")} } from "three";`,
     `import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";`,
     `import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";`,
+    `import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";`,
     `export const THREE = { ${names.join(", ")} };`,
-    `export { GLTFLoader, OrbitControls };`,
+    `export { GLTFLoader, OrbitControls, RoomEnvironment };`,
     "",
   ].join("\n"));
   const out = join(tmp, "lib.js");
@@ -73,7 +74,7 @@ try {
   const lib = readFileSync(out, "utf8").trim();
   const jszip = readFileSync(join(tmp, "jszip/dist/jszip.min.js"), "utf8").trim();
   for (const [n, t] of [["three", lib], ["jszip", jszip]]) if (/<\/script|<!--|<script/i.test(t)) die(`${n} 里有会截断内联脚本的序列`);
-  const threeJs = `/*! three.js r170 (npm three@${PINS.three.version}) | MIT License | Copyright 2010-2024 three.js authors | 只含 ${names.length} 个名字 + GLTFLoader + OrbitControls */\n`
+  const threeJs = `/*! three.js r170 (npm three@${PINS.three.version}) | MIT License | Copyright 2010-2024 three.js authors | 只含 ${names.length} 个名字 + GLTFLoader + OrbitControls + RoomEnvironment */\n`
     + `window.__cadLib = function () {\n${lib}\nreturn __lib;\n};`;
   const block = [
     BEGIN,

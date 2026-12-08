@@ -33,8 +33,10 @@ def test_ready_is_posted_before_any_other_script():
 def test_render_on_demand():
     own = _own_code()
     assert "function loop()" not in own and "requestAnimationFrame(loop)" not in own
-    # 只有 requestRender（合并同帧请求）、悬停拾取、改动标注闪一下（起、续各一处，闪完即停）用 requestAnimationFrame
-    assert own.count("requestAnimationFrame(") == 4
+    # 只有 requestRender（合并同帧请求）、悬停拾取、改动标注闪一下（起、续各一处，闪完即停）、
+    # 漫游（2.9.0：只在方向键按着时逐帧走，起、续各一处，松手即停）用 requestAnimationFrame
+    assert own.count("requestAnimationFrame(") == 6
+    assert "if (!state.walk || !walk.keys.size) return;" in own
     assert 'controls.addEventListener("change", requestRender)' in own
     assert "preserveDrawingBuffer: true" not in own
 
@@ -187,3 +189,10 @@ def test_assembly_side_panel_reads_only_delivery_files():
         assert f'byRole("{role}")' in own
     assert "pf.params" in own and "source" not in own.split("function adoptAsm")[1].split("function adopt(")[0].replace("来历", "").replace("{params, source?}", "")
     assert "<details class=\"params\">" in own and "<details class=\"params\" open" not in own   # 方案参数默认折叠
+
+
+def test_walk_and_effects():
+    own = _own_code()
+    assert '"ArrowUp": "f"' in own.replace("ArrowUp:", '"ArrowUp":') and "function blocked(" in own   # 方向键漫游，碰到零件停下
+    assert "THREE.ACESFilmicToneMapping" in own and "THREE.PCFSoftShadowMap" in own and "new RoomEnvironment()" in own
+    assert 'id="sidebtn"' in own and ".main.wide .inspect { display: none; }" in own      # 侧栏可收起

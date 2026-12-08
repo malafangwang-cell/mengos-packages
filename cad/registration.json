@@ -1,7 +1,7 @@
 {
   "family": "cad",
   "family_version": "2.9.0",
-  "lock_hash": "5843e83e28ba0887",
+  "lock_hash": "14d098be98d1cc16",
   "note": "字段严格按 kernel-spec 17 章 TL-6；族名在顶层 family，由引擎下发到各件。cost 的 latency 与 timeout 单位为毫秒，price 为每次调用的平台计价单位。入参写法写在 signature.input_schema 的 description 里；选择金样（TL-12 ⑥）是认证材料，在 selection_cases.json。类型由本包的 mengos-package.json 声明、经安装器入册（TL-25），引擎不含这些名字；verdict 为平台类型。文件产出按 TL-9a。本包按安装包交付，仓库现行结构如需额外字段，报工具侧补入，施工方不改包内文件。",
   "units": [
     {
@@ -602,7 +602,7 @@
           "不标注尺寸与公差（三视图只有图线、中心线与标题栏）"
         ]
       },
-      "version": "5843e83e28ba0887"
+      "version": "14d098be98d1cc16"
     },
     {
       "tool_id": "cad.check",
@@ -790,7 +790,7 @@
           "value": "pass"
         }
       },
-      "version": "5843e83e28ba0887"
+      "version": "14d098be98d1cc16"
     },
     {
       "tool_id": "cad.export",
@@ -992,7 +992,7 @@
           "不做格式间的反向转换（不读入文件）"
         ]
       },
-      "version": "5843e83e28ba0887"
+      "version": "14d098be98d1cc16"
     },
     {
       "tool_id": "cad.compare",
@@ -1287,7 +1287,7 @@
           "不比较两个不同零件"
         ]
       },
-      "version": "5843e83e28ba0887"
+      "version": "14d098be98d1cc16"
     },
     {
       "tool_id": "cad.assemble",
@@ -1434,7 +1434,7 @@
             "params": {
               "type": "object",
               "maxProperties": 100,
-              "description": "方案参数，原样放进产出台的参数区和交付包，不参与装配。通常由上一步工具给出，整块引用即可。",
+              "description": "方案参数，原样放进产出台的参数区，不参与装配。通常由上一步工具给出，整块引用即可。",
               "x-mengos-data": true
             },
             "source": {
@@ -2048,7 +2048,7 @@
           "三视图不带序号气泡"
         ]
       },
-      "version": "5843e83e28ba0887"
+      "version": "14d098be98d1cc16"
     }
   ],
   "local_patch": {
