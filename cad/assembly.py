@@ -1120,6 +1120,24 @@ def _measure(L, compound):
             "parts": len({i.part.id for i in insts}), "instances": len(L.insts), "pieces": len(insts)}
 
 
+def _referable_features(part):
+    """回执里只列能被摆位表引用的特征：带平面或带轴的（r4 W 回执压缩）。"""
+    owners = {pl[2] for pl in part.planes()}
+    out = []
+    for f in part.res.features:
+        if "#" in f.id:
+            continue
+        ok = f.id in owners
+        if not ok:
+            try:
+                ok = part.axis_of(f.id) is not None
+            except ValueError:
+                ok = True        # 有几根轴，也能引用它的面或用它报错提示
+        if ok:
+            out.append(f.id)
+    return out
+
+
 def _part_summary(part):
     res = part.res
     bb = res.part.bounding_box()
@@ -1128,7 +1146,7 @@ def _part_summary(part):
             "mass_g": r6(res.part.volume / 1000 * res.density) if res.density else None,
             "volume_mm3": r6(res.part.volume),
             "size": [r3(bb.size.X), r3(bb.size.Y), r3(bb.size.Z)],
-            "features": [f.id for f in res.features if "#" not in f.id],
+            "features": _referable_features(part),
             **({"warnings": res.warnings} if res.warnings else {})}
 
 
@@ -1422,7 +1440,7 @@ def _checks_summary(given, own):
     passed = sum(1 for o in own if o[2]) + (given["passed"] if given else 0)
     failed = total - passed
     fl = list((given or {}).get("failures", [])) + [{"rule": o[0], "text": o[1] + "：未过"} for o in own if not o[2]]
-    return {"共查": total, "通过": passed, "未过": failed, "未过清单": fl[:20]}
+    return {"total": total, "passed": passed, "failed": failed, "failures": fl[:20]}
 
 
 def _source_strings(source):
@@ -1492,11 +1510,12 @@ def to_cadx(members, manifest):
 
 
 def _instances_csv(L):
-    rows = [["实例", "零件", "x", "y", "z", "转动矩阵", "图层", "组", "场景件", "摆位表行号"]]
+    rows = [["实例", "零件", "明细表序号", "x", "y", "z", "转动矩阵", "外框最小", "外框最大", "图层", "组", "场景件", "摆位表行号"]]
     for i in L.insts:
         R = ";".join(_fmtn(v) for row in i.pose.R for v in row)
-        rows.append([i.row, i.part.id, _fmtn(i.pose.t[0]), _fmtn(i.pose.t[1]), _fmtn(i.pose.t[2]), R,
-                     i.layer or "", i.group or "", "是" if i.part.scene else "", i.line])
+        lo, hi = (";".join(_fmtn(r3(v)) for v in b) for b in i.bbox)
+        rows.append([i.row, i.part.id, "" if i.item is None else i.item, _fmtn(i.pose.t[0]), _fmtn(i.pose.t[1]), _fmtn(i.pose.t[2]), R,
+                     lo, hi, i.layer or "", i.group or "", "是" if i.part.scene else "", i.line])
     return _csv_cells(rows)
 
 
@@ -1645,7 +1664,7 @@ def cad_assemble(payload, workdir=None):
         manifest = {"cadx": "cadx.cn/spec/0.1-draft", "kind": "assembly", "tier": "delivery", "title": name,
                     "source_id": cadx_id, "units": "mm", "generator": GENERATOR, "library": lib, "rulebooks": books,
                     "summary": {"instances": len(L.insts), "pieces": meas["pieces"],
-                                "checks": {"total": summary["共查"], "passed": summary["通过"], "failed": summary["未过"]}},
+                                "checks": {"total": summary["total"], "passed": summary["passed"], "failed": summary["failed"]}},
                     **({"source": extra["source"]} if extra["source"] else {})}
         media, ext, role = FORMATS["cadx"]
         put(name + ext, to_cadx(members, manifest), "cadx", role, media, "delivery")
@@ -1655,11 +1674,14 @@ def cad_assemble(payload, workdir=None):
     out = {
         "name": name, "plan_sha256": sha, "measure": meas, "bom": bom,
         "interference": inter, "mesh": meshes,
-        "constraints": L.table,
+        # 回执瘦身（架构组 2026-12-08 20:37 定）：约束表只列带备注或未满足的行，另给完整计数；
+        # 件实例只给行名、零件、明细表序号，坐标与外框在 assembly.instances 文件里
+        "constraint_counts": {"total": len(L.table), "satisfied": sum(1 for c in L.table if c["status"] == "满足"),
+                              "unsatisfied": sum(1 for c in L.table if c["status"] != "满足")},
+        "constraints": [c for c in L.table if c.get("notes") or c["status"] != "满足"],
         "parts": [_part_summary(parts[pid]) for pid in used],
-        "instances": [{"row": i.row, "part": i.part.id, "item": i.item, "line": i.line,
-                       "bbox": [[r3(v) for v in b] for b in i.bbox]} for i in L.insts],
-        "checks": {"total": summary["共查"], "passed": summary["通过"], "failed": summary["未过"]},
+        "instances": [{"row": i.row, "part": i.part.id, "item": i.item} for i in L.insts],
+        "checks": {"total": summary["total"], "passed": summary["passed"], "failed": summary["failed"]},
         "warnings": L.warnings, "files": files,
     }
     if bom_given is not None:

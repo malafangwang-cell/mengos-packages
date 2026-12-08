@@ -50,14 +50,16 @@ def err(payload):
 
 
 # ---------------------------------------------------------------- 复制件名
-def test_copies_are_named_and_referable():
-    p = frame_payload(layout=frame_payload()["layout"] + "b3: put 横梁 face=bottom to=b1.2.top face2=left to2=b1.2.left flush2 face3=front to3=b1.2.front flush3\n")
-    r = call(p)
+def test_copies_are_named_and_referable(tmp_path):
+    p = frame_payload(layout=frame_payload()["layout"] + "b3: put 横梁 face=bottom to=b1.2.top face2=left to2=b1.2.left flush2 face3=front to3=b1.2.front flush3\n",
+                      formats=["csv"])
+    r = call(p, tmp_path)
     assert r["ok"], r
     rows = [i["row"] for i in r["output"]["instances"]]
     assert rows == ["u1", "u2", "b1", "b1.2", "c", "b3"]
-    b3 = next(i for i in r["output"]["instances"] if i["row"] == "b3")
-    assert b3["bbox"][0][2] == 1080.0          # 贴在第二层横梁顶面上：400 + 600 + 80
+    csv = (tmp_path / "frame.instances.csv").read_bytes().decode("utf-8-sig").split("\r\n")
+    b3 = next(ln.split(",") for ln in csv if ln.startswith("b3,"))
+    assert b3[7] == "60;5;1080"          # 外框最小：贴在第二层横梁顶面上，400 + 600 + 80
 
 
 def test_copy_one_and_copy_of_copy_are_errors():
@@ -127,7 +129,7 @@ def test_checks_summary_adds_own_checks(tmp_path):
     assert r["ok"], r
     assert r["output"]["checks"] == {"total": 33, "passed": 32, "failed": 1}      # 干涉、实例对表、明细表对数
     s = json.loads((tmp_path / "frame.checks.summary.json").read_bytes())
-    assert (s["共查"], s["通过"], s["未过"]) == (33, 32, 1) and s["未过清单"][0]["rule"] == "F7"
+    assert s == {"total": 33, "passed": 32, "failed": 1, "failures": [checks["failures"][0]]}
     assert json.loads((tmp_path / "frame.params.json").read_bytes()) == {"层数": 2}
     roles = {f["role"]: f["tier"] for f in r["output"]["files"]}
     assert roles == {"model.view": "delivery", "model.view.work": "engineering", "assembly.params": "delivery",

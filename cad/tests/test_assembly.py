@@ -50,6 +50,15 @@ def _out(runs, name):
     return res["output"], runs[name][2]
 
 
+def _bboxes(d, name):
+    """件实例的外框（2.9.0 起回执不带外框，取 assembly.instances 文件）：{行名: (最小, 最大)}。"""
+    text = (d / f"{name}.instances.csv").read_bytes().decode("utf-8-sig")
+    rows = [ln.split(",") for ln in text.strip().split("\r\n")]
+    h = rows[0]
+    i, lo, hi = h.index("实例"), h.index("外框最小"), h.index("外框最大")
+    return {r[i]: ([float(v) for v in r[lo].split(";")], [float(v) for v in r[hi].split(";")]) for r in rows[1:]}
+
+
 def _layout_variant(name, old, new, formats=()):
     doc = copy.deepcopy(SAMPLES[name])
     assert old in doc["layout"], old
@@ -65,7 +74,8 @@ def test_builds_with_planned_counts(runs, name):
     kinds, insts = EXPECT[name]
     assert o["measure"]["parts"] == kinds == len(o["bom"]) == len(SAMPLES[name]["parts"])
     assert o["measure"]["instances"] == insts == len(o["instances"]) == sum(r["qty"] for r in o["bom"])
-    assert all(c["status"] == "满足" and c["dof"] == 0 for c in o["constraints"])
+    assert o["constraint_counts"]["unsatisfied"] == 0 and o["constraint_counts"]["satisfied"] == o["constraint_counts"]["total"]
+    assert all(c["status"] == "满足" and c["dof"] == 0 and c.get("notes") for c in o["constraints"])   # 只列带备注的
     assert o["warnings"] == []
 
 
@@ -141,9 +151,10 @@ def test_step_readback_volume_and_labels(runs, name):
     assert a.label == name
     assert [k.label for k in kids] == [i["part"] for i in o["instances"]]
     assert abs(a.volume - o["measure"]["volume_mm3"]) / o["measure"]["volume_mm3"] < 1e-6
+    boxes = _bboxes(d, name)
     for k, inst in zip(kids, o["instances"]):
         bb = k.bounding_box()
-        lo, hi = inst["bbox"]
+        lo, hi = boxes[inst["row"]]
         assert all(abs(x - y) < 0.05 for x, y in zip((bb.min.X, bb.min.Y, bb.min.Z), lo)), (inst["row"], bb, lo)
         assert all(abs(x - y) < 0.05 for x, y in zip((bb.max.X, bb.max.Y, bb.max.Z), hi)), (inst["row"], bb, hi)
 
@@ -301,7 +312,7 @@ def test_reducer_ratio_and_center_distances(runs):
 
 def test_vise_opening_is_80(runs):
     o, _ = _out(runs, "vise")
-    bb = {i["row"]: i["bbox"] for i in o["instances"]}
+    bb = _bboxes(_, "vise")
     assert abs(bb["p1"][0][0] - bb["p2"][1][0] - 80) < 1e-6        # 两钳口板夹持面之间
     assert abs((bb["p1"][1][1] - bb["p1"][0][1]) - 100) < 1e-6      # 钳口宽 100
 
@@ -427,23 +438,24 @@ def test_spin_default_warns_only_for_non_axisymmetric():
     assert [x["row"] for x in w] == ["k"] and w[0]["code"] == "spin_default"
 
 
-def test_circular_pattern_and_given_pose():
+def test_circular_pattern_and_given_pose(tmp_path):
     plans = [{"id": "disc", "plan": "d: cylinder d=100 h=10\nc: cut cylinder d=20 h=12 at=(0,0,-1)\nh: hole d=8 at=(40,0) from=top through\npattern h circular n=6 center=(0,0)"},
              {"id": "bolt", "plan": "s: cylinder d=8 h=10\nhead: add cylinder d=13 h=5 at=(0,0,10)"}]
-    r = run({"tool": "cad.assemble", "payload": {"parts": plans, "formats": [], "layout":
+    r = run({"tool": "cad.assemble", "workdir": str(tmp_path), "payload": {"parts": plans, "formats": ["csv"], "name": "p", "layout":
              "d: fix disc rot=(0,0,0) at=(0,0,0)\nb1: put bolt coaxial=d.h face=head.bottom to=d.top\npattern b1 circular n=6 axis=d.c"}})
     assert r["ok"], r
     o = r["output"]
     assert o["measure"]["instances"] == 7 and o["interference"]["count"] == 0
-    ctr = [((i["bbox"][0][0] + i["bbox"][1][0]) / 2, (i["bbox"][0][1] + i["bbox"][1][1]) / 2) for i in o["instances"][1:]]
+    bb = _bboxes(tmp_path, "p")
+    ctr = [((bb[i["row"]][0][0] + bb[i["row"]][1][0]) / 2, (bb[i["row"]][0][1] + bb[i["row"]][1][1]) / 2) for i in o["instances"][1:]]
     for k, (x, y) in enumerate(ctr):
         ang = math.radians(60 * k)
         assert abs(x - 40 * math.cos(ang)) < 1e-3 and abs(y - 40 * math.sin(ang)) < 1e-3
     # 给定位姿：at、rot 都写
-    r = run({"tool": "cad.assemble", "payload": {"parts": plans, "formats": [], "layout":
+    r = run({"tool": "cad.assemble", "workdir": str(tmp_path), "payload": {"parts": plans, "formats": ["csv"], "name": "q", "layout":
              "d: fix disc\nb: put bolt at=(0,0,50) rot=(90,0,0)"}})
     assert r["ok"]
-    lo, hi = r["output"]["instances"][1]["bbox"]
+    lo, hi = _bboxes(tmp_path, "q")["b"]
     assert abs(lo[1] - (-15)) < 1e-3 and abs(hi[1] - 0) < 1e-3       # z 轴转到 -y
 
 
