@@ -154,6 +154,8 @@ def test_whole_mode_schema_equals_2_4_4_schema():
     s["required"] = s.pop("else")["required"]
     s["properties"].pop("base")
     plan_desc = s["properties"]["plan"].pop("description")
+    # 2.8.1 只改了 formats 的说明（去方括号）；换回改前原文再比，其余字段仍须与 2.4.4 逐字节相同
+    s["properties"]["formats"]["description"] = "formats 缺省 [step, glb, svg]；文件写入引擎给的 workdir。"
     assert plan_desc.startswith(UNITS["cad.check"]["signature"]["input_schema"]["properties"]["plan"]["description"])   # 原说明原样在前
     assert sha(canonical_json(s).encode()) == V244_BUILD_INPUT_SCHEMA_NO_PLAN_DESC_SHA256
 

@@ -1,6 +1,6 @@
 {
   "package": "cad",
-  "version": "2.7.3",
+  "version": "2.8.1",
   "publisher": "mengos",
   "scope": "public",
   "title": "三维零件建模",
@@ -10,7 +10,7 @@
     "cad.export": "导出零件加工与图纸文件",
     "cad.compare": "比较零件改前改后的特征表"
   },
-  "content_hash": "14b2d84a7703ff5527a11393779c0159473547232848dd89ccecd6825602a574",
+  "content_hash": "746d7f24e48e48048a1d6636c812bba521f05bf2f08a145b08648ba222562a57",
   "types": [
     {
       "name": "cad_model",
@@ -84,6 +84,17 @@
     ],
     "note": "工具 version（lock hash）只覆盖这些文件；renderer/、samples/、tests/、README 不在其内，改它们不使认证失效（TL-25）"
   },
+  "operations": [
+    {
+      "object": "cad_part",
+      "op": "local_edit",
+      "tool": "cad.build",
+      "method": "tooled",
+      "selection": "named-parts",
+      "requires": "cad-pro",
+      "requires_hint": "这个工作区还没有安装‘CAD追问Pro’，暂时不能局部修改三维零件。"
+    }
+  ],
   "certification_material": {
     "golden_cases": "golden_cases.json",
     "selection_cases": "selection_cases.json",
