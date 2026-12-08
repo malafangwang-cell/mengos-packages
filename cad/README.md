@@ -6,6 +6,7 @@
 > - 新类型 `cad_assembly`（交付物，title 装配体，realizes multi_part_assembly，带分享声明）与 `cad_assembly_plan`（值）。装配体用自己的渲染器 `renderer/assembly/`（契约 0.4，含分享视图）。
 > - 出文件分交付档与工程档（`tier`）；工程档（工作用 GLB、件实例表）不进分享。来历 `source` 记进方案参数文件单独一栏。
 > - `cad.build` 的 base 说明改为两件共有句加单列句；non_goals 第一条改为“不做运动仿真”。包名改为“三维零件与装配建模”，加 summary。
+> - 与签稿不同的两处人看文字：cad.assemble 的 non_goals 去掉“尺寸标注”（现在能标尺寸链；non_goals 不进模型）；cad_assembly 的 note 写明用自己的渲染器（待补签）。
 > - lock 加 `assembly.py`、`assembly_draw.py`；registration 变，须重新认证与人签。
 
 > 2.8.1（架构线 71 号审过；模型可见字负责人 2026-12-08 01:45Z 逐字确认“同意”）：线上“生成 cad，材料 HT250”一题 cad.build 回 BAD_INPUT“第 18 行第 42 个字符‘[’无法识别”。离线重放查实：plan 说明用方括号表示可省的参数（如 `chamfer c= [edges=] [(x,y,z) …]`），模型把方括号照抄进计划，多出在倒角行。改三处：
