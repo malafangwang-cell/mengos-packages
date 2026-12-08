@@ -20,30 +20,32 @@ T = json.loads((BASE / "design" / "tables.json").read_text(encoding="utf-8"))
 X = json.loads((ROOT / "design" / "model.json").read_text(encoding="utf-8"))
 RT = json.loads((ROOT / "design" / "reading_tables.json").read_text(encoding="utf-8"))
 RM = json.loads((ROOT / "design" / "读法模板.json").read_text(encoding="utf-8"))
+RR = json.loads((ROOT / "design" / "行规则表.json").read_text(encoding="utf-8"))
+KV = json.loads((ROOT / "design" / "定值.json").read_text(encoding="utf-8"))
 NB = len(B["norms"])
 L = gen_pack.lane_tables(T, X)                     # 0.8.0：排数由巷道数推，共用 tables.json 在本包里换过的那份
 F1 = next(n for n in M["norms"] if "（F1）" in n)
 
 
 def test_identity():
-    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.8.0", "beta", ["table"])
+    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.8.1", "beta", ["table"])
     assert M["tools"] == [] and M["types"] == [] and M["tools_lock"] == {"covers": []}
 
 
 def test_shared_norms_and_checks_identical_to_base():
     """S5-3：共用条文、核对项与共用包同源；title、summary 照原文。本包对共用条文只改 D13、F1、G5 三条：
-    D13 照 12-03 用户裁定（读数表的格）与 0.8.0 名单（排数由巷道数推），F1 由生成器按 lane 式子重写，G5 改读侧视图具名尺寸。
+    D13 照 12-03 用户裁定（读数表的格）与 0.8.0 名单（排数由巷道数推），F1 由生成器按 lane 式子重写，G5 改读侧视图具名尺寸；0.8.1 删 G1、G2、G3、G9 与 D13 里的经验提示和 2.1 旧话（75 号第七节第 3 处）。
     核对项：共用包的 F1 式子、读出核对（架深由托盘推）与排数自查换成 lane 的式子，其余逐字不动、次序不变。"""
     for k in ("for", "title", "summary", "publisher", "scope", "uses_platform_types"):
         assert M[k] == B[k], k
     diff = [i for i, (a, b) in enumerate(zip(M["norms"][:NB], B["norms"])) if a != b]
-    assert [re.search(r"（([^）]+)）", B["norms"][i]).group(1) for i in diff] == ["D13", "F1", "G5"]
+    assert [re.search(r"（([^）]+)）", B["norms"][i]).group(1) for i in diff] == ["D13", "F1", "G1", "G2", "G3", "G5", "G9"]
     d13 = M["norms"][diff[0]]
     assert "读出量（按 G 开头的读图规则读，值格用出表式子引用读数表的格；" in d13 and "托盘数" not in d13 and "托盘区二巷道数" in d13
     assert F1.split("：", 1)[1] == "；".join(gen_pack._eq(f) for f in L["facts_formulas"])
     g5 = next(n for n in M["norms"] if "（G5）" in n)
     assert "托盘区二巷道宽" in g5 and "最多两个托盘区" in g5 and "比该托盘沿架深方向边长小 100" not in g5
-    assert M["norms"][NB:] == gen_pack.build_norms(RT, L, RM)
+    assert M["norms"][NB:] == gen_pack.build_norms(RT, L, RM, RR)
     exp = M["checks"][0]["expect"]
     assert exp[:len(RT["checks_head"])] == RT["checks_head"]
     assert not any(re.search("托盘数|托盘平面尺寸|每格每层", e) for e in exp)
@@ -57,7 +59,7 @@ def test_shared_norms_and_checks_identical_to_base():
 
 def test_manifest_is_generated():
     """清单就是生成器的产物（改 tables.json、model.json、reading_tables.json、读法模板或共用条文后没重跑生成器 ⟹ 红）。"""
-    want = gen_pack.build(B, T, X, RT, RM, M["content_hash"])
+    want = gen_pack.build(B, T, X, RT, RM, M["content_hash"], RR)
     assert json.dumps(want, ensure_ascii=False, indent=2) == json.dumps(M, ensure_ascii=False, indent=2)
 
 
@@ -251,7 +253,7 @@ def test_own_norms():
     assert own[1:8] == K4
     assert own[8] == gen_pack.source_norm(L, RM)
     assert own[9].startswith("[形态] （RD11）")
-    assert own[10] == gen_pack.quantity_norm(L)
+    assert own[10] == gen_pack.quantity_norm(L, rr=RR)
 
 
 def test_quantity_source_every_master_part_once():
@@ -301,11 +303,15 @@ def test_rd13_unnamed_rows_algorithm():
     groups = list(dict.fromkeys(nets))                                 # 值相同的归一组，按第一次出现的次序编号
     assert groups == [700, 500] and [nets.count(g) * edge for g in groups] == [40, 20]
     assert ((faces - len(nets)) * edge, (faces - len(nets)) * mid) == (40, 20)
-    w1, w2 = 1500, 1400
-    spec = lambda x: x - 100 if x > 5000 else (x + 10 if x in (w1, w2) else x)
-    assert [spec(x) for x in (1400, 1500, 1650, 6200)] == [1410, 1510, 1650, 6100]
+    # 0.8.1：长短吊梁按 G6 几何分（长吊梁盖住两组、每组前后 2 排 ⟹ 线长不小于 巷道宽 + 2 × 2 × 架深，两区取较小），不用长度阈值；单区不引第二区
+    w1, w2, d1, d2 = 1500, 1400, 1000, 900
+    def spec(x, zones=2):
+        lim = min(w1 + 2 * 2 * d1, w2 + 2 * 2 * d2) if zones == 2 else w1 + 2 * 2 * d1
+        return x - 100 if x >= lim else (x + 10 if x == w1 or (zones == 2 and x == w2) else x)
+    assert [spec(x) for x in (1400, 1500, 1650, 4999, 5000, 6200)] == [1410, 1510, 1650, 4999, 4900, 6100]
+    assert [spec(x, 1) for x in (1400, 1500, 5000, 5500)] == [1400, 1510, 5000, 5400]
     rd13 = next(n for n in M["norms"] if "（RD13）" in n)
-    for k in ("2775", "169", "5000", "- 100", "+ 10", "countif(readings.value,"):
+    for k in ("2775", "169", "长吊梁下限", "2 * 2 *", "托盘区二巷道数/值 > 0", "- 100", "+ 10", "countif(readings.value,"):
         assert k in rd13, k
     t9 = next(n for n in M["norms"] if "（T9）" in n)
     assert all(x in t9 for x in ("2775", "169", "吊梁端部扣减 100", "短吊梁加长 10"))
@@ -440,3 +446,44 @@ def test_relation_numbers_stated_in_clause_like_installer():
         for side in (r["lhs"], r["rhs"]):
             for x in re.findall(r"(?<![A-Za-z0-9_.一-鿿])\d+(?:\.\d+)?", side):
                 assert float(x) in stated, (r["id"], x)
+
+
+def test_no_rule_of_thumb_or_21_words():
+    """0.8.1（75 号第七节第 3 处）：模型可见的条文里不再有从一两张图看出来的经验提示和 2.1 时代的说法。"""
+    text = "\n".join(M["norms"])
+    for w in ("线段统计", "count.series", "数串", "比列距小约", "行数最多", "5000", "单元标题不一定是图名"):
+        assert w not in text, w
+    g9 = next(n for n in M["norms"] if "（G9）" in n)
+    assert "不小于该区巷道宽 + 2 × 2 × 该区架深" in g9 and "每组前后 2 排（G6）" in g9 and "长度不小于 1000" in g9
+
+
+def test_rows_from_rule_table():
+    """0.8.1（75 号第七节第 4 处）：总清单点名行由行规则表生成；每行注条号，条号都是本包的条文；按区的行对 G5 的每个区各一行。"""
+    rows = gen_pack.rows_of(RR)
+    assert [(r["cell"], r["formula"], r["clause"]) for r in rows] == [(q["cell"], q["formula"], q["clause"]) for q in T["quantity_formulas"]]
+    rd12 = next(n for n in M["norms"] if n.split("）", 1)[0].endswith("（RD12"))
+    tags = {n.split("）", 1)[0].split("（", 1)[1] for n in M["norms"]}
+    for r in rows:
+        assert f"{r['cell'].split('/')[1]} = {r['formula']}（{r['clause']}）" in rd12
+        assert r["clause"] in tags, r["clause"]
+    zones = RR["区"]["名"]
+    per = [r for r in RR["规则"] if r.get("按区")]
+    assert sum(1 for r in rows if r["cell"].split("/")[1].startswith(tuple(zones))) == len(zones) * sum(len(r["件"]) for r in per)
+    assert "只有一个托盘区时不出托盘区二的行" in rd12 and "最多两个托盘区" in next(n for n in M["norms"] if "（G5）" in n)
+
+
+def test_constants_have_provenance():
+    """0.8.1（75 号第七节第 2 处与末尾“补”）：T9 列的每个定值都在定值表里、有出处与计分口径；定值表每项都在所写条文里写明。"""
+    clause = lambda c: next(n for n in M["norms"] if n.split("）", 1)[0].endswith(f"（{c}"))
+    for k in KV["定值"]:
+        assert k["出处"] and k["状态"] in ("计成绩", "单列不计，待客户确认"), k
+        for c in k["条"]:
+            assert k["值"] in clause(c).split("）", 1)[1], (k["值"], c)
+    t9 = clause("T9").split("：", 1)[1]
+    items = [x for x in t9.split("；") if "见 R6.6" not in x]
+    named = {k["T9名"]: k for k in KV["定值"] if k["T9名"]}
+    assert len(items) == len(named)
+    for x in items:
+        hit = [n for n in named if x.startswith(n)]
+        assert len(hit) == 1 and named[hit[0]]["值"] in x, x
+    assert sorted(k["值"] for k in KV["定值"] if k["状态"] != "计成绩") == ["10", "100", "169"]
