@@ -10,7 +10,7 @@
     "cad.export": "导出零件加工与图纸文件",
     "cad.compare": "比较零件改前改后的特征表"
   },
-  "content_hash": "36502b650e262b3687f8956748b4247eb85276313ebbe3e3958f27fc94fa43dd",
+  "content_hash": "1af786ff878049cd043b5196af006d518a234fb2fc218724ca575479fbc95fe0",
   "types": [
     {
       "name": "cad_model",
