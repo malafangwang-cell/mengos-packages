@@ -76,7 +76,7 @@ def test_double_run_bytes(runs, name):
     assert json.loads(oa)["ok"], oa
     assert oa == ob
     files = sorted(os.listdir(a))
-    assert files == sorted(os.listdir(b)) and len(files) == 5
+    assert files == sorted(os.listdir(b)) and len(files) == 8   # 2.9.0：五种格式 + 工程档网页模型、检查摘要、件实例表
     for f in files:
         assert (a / f).read_bytes() == (b / f).read_bytes(), f
 
@@ -310,7 +310,7 @@ def test_vise_opening_is_80(runs):
 def test_glb_two_level_nodes_and_shared_meshes(runs):
     import struct
     o, d = _out(runs, "reducer")
-    data = (d / "reducer.glb").read_bytes()
+    data = (d / "reducer.work.glb").read_bytes()      # 2.9.0：带 extras 的是工程档网页模型；交付档去掉 extras
     n = struct.unpack("<I", data[12:16])[0]
     g = json.loads(data[20:20 + n])
     root = g["nodes"][0]
@@ -384,8 +384,8 @@ def test_no_eval_exec_in_assembly_source():
 @pytest.mark.parametrize("payload,frag", [
     ({}, "parts"),
     ({"parts": [], "layout": "b: fix x"}, "parts"),
-    ({"parts": [{"id": "a.b", "plan": "b: box 1 1 1"}], "layout": "b: fix a.b"}, "不含点"),
-    ({"parts": [{"id": "a", "plan": "b: box 1 1 1"}, {"id": "a", "plan": "b: box 1 1 1"}], "layout": "b: fix a"}, "重复"),
+    ({"parts": [{"id": "a.b", "plan": "b: box 1 1 1"}], "layout": "b: fix a.b"}, "中间没有点"),
+    ({"parts": [{"id": "a", "plan": "b: box 1 1 1"}, {"id": "a", "plan": "b: box 1 1 1"}], "layout": "b: fix a"}, "写了两次"),
     ({"parts": [{"id": "a", "plan": "b: box 1 1 1"}], "layout": ""}, "layout"),
     ({"parts": [{"id": "a", "plan": "b: box 1 1 1"}], "layout": "b: fix a", "formats": ["stl"]}, "不支持的格式"),
     ({"parts": [{"id": "a", "plan": "b: box 1 1 1"}], "layout": "b: fix a", "base": "x"}, "不认识的字段"),
@@ -393,7 +393,7 @@ def test_no_eval_exec_in_assembly_source():
     ({"parts": [{"id": "a", "plan": "b: box 1 1 1"}], "layout": "b: fix a\nc: put a"}, "欠约束"),
     ({"parts": [{"id": "a", "plan": "b: box 1 1 1"}], "layout": "b: fix a\nc: put a coaxial=b"}, "没有可用的轴"),
     ({"parts": [{"id": "a", "plan": "b: box 1 1 1"}], "layout": "b: fix a\nb: fix a"}, "已经用过"),
-    ({"parts": [{"id": "a", "plan": "b: box 1 1 1"}], "layout": "b.c: fix a"}, "不能带点"),
+    ({"parts": [{"id": "a", "plan": "b: box 1 1 1"}], "layout": "b.c: fix a"}, "中间有点"),
     ({"parts": [{"id": "a", "plan": "b: box 1 1 1"}], "layout": "b: fix a\npattern b linear n=100000 dx=1"}, "2–100"),
     ({"parts": [{"id": "a", "plan": "b: box 1 1 1"}], "layout": "b: fix a\nc: put a face=top to=b.nosuch"}, "nosuch"),
 ])
@@ -407,7 +407,7 @@ def test_bad_inputs_fail_structured(payload, frag):
 
 def test_files_need_workdir():
     r = run({"tool": "cad.assemble", "payload": {"parts": [{"id": "a", "plan": "b: box 1 1 1"}], "layout": "b: fix a"}})
-    assert not r["ok"] and "workdir" in r["error"]["message"]
+    assert not r["ok"] and "没有可写的目录" in r["error"]["message"]
 
 
 def test_unused_part_warns():

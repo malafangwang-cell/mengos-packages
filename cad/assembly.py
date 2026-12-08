@@ -29,6 +29,7 @@ DXF 用 ezdxf 的固定元数据开关；进程入口固定 PYTHONHASHSEED=0）�
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import math
 import os
@@ -51,7 +52,8 @@ FORMATS = {"step": ("model/step", ".step", "model.exact"),
            "glb": ("model/gltf-binary", ".glb", "model.view"),
            "csv": ("text/csv", ".bom.csv", "table.bom"),
            "svg": ("image/svg+xml", ".svg", "drawing"),
-           "dxf": ("image/vnd.dxf", ".dxf", "drawing")}
+           "dxf": ("image/vnd.dxf", ".dxf", "drawing"),
+           "cadx": ("application/vnd.cadx+zip", ".cadx", "cadx.delivery")}
 DEFAULT_FORMATS = ["step", "glb", "csv", "svg"]
 ID_RE = re.compile(r"[A-Za-z_一-鿿][A-Za-z0-9_一-鿿]{0,63}")
 DIRS = {"top": (0.0, 0.0, 1.0), "bottom": (0.0, 0.0, -1.0), "front": (0.0, -1.0, 0.0),
@@ -205,6 +207,7 @@ class Part:
         self._axis_cache = {}
         self._planes = None
         self.instances = 0
+        self.scene = False
 
     # 平面：[(normal, d, feature_id)]，按曲面键去重
     def planes(self):
@@ -252,7 +255,7 @@ class Part:
                 if key not in [a[0] for a in axes]:
                     axes.append((key, (p, d)))
             if len(axes) > 1:
-                msg = f"特征 {fid} 上有 {len(axes)} 根不同的轴（阵列或多个孔），指不出是哪一根"
+                msg = f"特征 {fid} 上有 {len(axes)} 根不同的轴（阵列或多个孔）；指一根单独命名的孔或圆柱，例如先给源孔起名再阵列"
                 self._axis_cache[fid] = msg
                 raise ValueError(msg)
             if axes:
@@ -315,9 +318,10 @@ class Part:
 
 
 class Inst:
-    def __init__(self, row, part, pose, line, index=0, source=None):
+    def __init__(self, row, part, pose, line, index=0, source=None, layer=None, group=None):
         self.row, self.part, self.pose, self.line = row, part, pose, line
         self.index, self.source = index, source
+        self.layer, self.group = layer, group
         self.item = None
         self._shape = None
 
@@ -330,11 +334,27 @@ class Inst:
 
 
 # ---------------------------------------------------------------- 入参
+FIELDS = ("name", "parts", "layout", "formats", "views", "dims", "bom", "params", "source", "checks")
+LABEL_RE = re.compile(r"[A-Za-z0-9_\-一-鿿]{1,64}")      # 图层名、组名（E79、E96）
+MAX_DIMS = 20
+MAX_VIEWS = 12
+MAX_SOURCE = 10
+MAX_BLOCK_ITEMS = 100   # params 的项数上限，与整块引用同（08 PD-1e）
+
+
+def _items(v):
+    """整块引用的计项法：数组每个元素一项、对象每个成员一项，各层合计；字符串不计。"""
+    if isinstance(v, dict):
+        return len(v) + sum(_items(x) for x in v.values() if isinstance(x, (dict, list)))
+    if isinstance(v, list):
+        return len(v) + sum(_items(x) for x in v if isinstance(x, (dict, list)))
+    return 0
+
+
 def _payload(payload):
-    allowed = {"name", "parts", "layout", "formats"}
-    extra = set(payload) - allowed
+    extra = set(payload) - set(FIELDS)
     if extra:
-        raise BadInput(f"不认识的字段：{', '.join(sorted(extra))}")
+        raise BadInput(f"不认识的字段：{', '.join(sorted(extra))}；可用的字段是 base、{'、'.join(FIELDS)}")
     name = payload.get("name", "assembly")
     if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_\-]{1,64}", name):
         raise BadInput("name 只能由字母、数字、下划线、连字符组成，1–64 个字符")
@@ -342,15 +362,17 @@ def _payload(payload):
     if not isinstance(parts, list) or not parts:
         raise BadInput("parts 必须是非空数组：每项 {id: 零件名, plan: 零件计划}")
     if len(parts) > MAX_PARTS:
-        raise BadInput(f"零件种数超过 {MAX_PARTS}")
+        raise BadInput(f"零件超过 {MAX_PARTS} 种；同一种零件装在几处只写一项")
     seen, total = set(), 0
     for i, p in enumerate(parts):
-        if not isinstance(p, dict) or set(p) != {"id", "plan"}:
-            raise BadInput(f"parts[{i}] 应当是 {{id, plan}} 两个字段")
-        if not isinstance(p["id"], str) or not ID_RE.fullmatch(p["id"]):
-            raise BadInput(f"parts[{i}].id 只能用字母、数字、下划线、汉字，不以数字开头，不含点")
+        if not isinstance(p, dict) or not {"id", "plan"} <= set(p) or not set(p) <= {"id", "plan", "scene"}:
+            raise BadInput(f"parts[{i}] 应当是 {{id, plan}} 两个字段，可加 scene")
+        if "scene" in p and not isinstance(p["scene"], bool):
+            raise BadInput(f"parts[{i}].scene 应当是真或假")
+        if not isinstance(p["id"], str) or not ID_RE.fullmatch(p["id"]) or p["id"][0].isdigit():
+            raise BadInput(f"parts[{i}].id 只能用字母、数字、下划线或汉字，以字母或汉字开头，中间没有点")
         if p["id"] in seen:
-            raise BadInput(f"零件名“{p['id']}”重复")
+            raise BadInput(f"零件名“{p['id']}”写了两次；同一种零件只写一项")
         seen.add(p["id"])
         if not isinstance(p["plan"], str) or not p["plan"].strip():
             raise BadInput(f"零件“{p['id']}”的 plan 必须是非空字符串")
@@ -374,7 +396,38 @@ def _payload(payload):
     for f in fs:
         if f not in formats:
             formats.append(f)
-    return name, parts, layout, formats
+    extra_in = {}
+    for k in ("views", "dims", "bom"):
+        if k in payload and not isinstance(payload[k], str):
+            raise BadInput(f"{k} 应当是字符串")
+        if k in payload and len(payload[k]) > MAX_LAYOUT_CHARS:
+            raise BadInput(f"{k} 超过 {MAX_LAYOUT_CHARS} 个字符")
+        extra_in[k] = payload.get(k)
+    params = payload.get("params")
+    if params is not None:
+        if not isinstance(params, dict):
+            raise BadInput("params 应当是对象")
+        n = _items(params)
+        if n > MAX_BLOCK_ITEMS:
+            raise BadInput(f"params 超过 {MAX_BLOCK_ITEMS} 项")
+    source = payload.get("source")
+    if source is not None and (not isinstance(source, list) or len(source) > MAX_SOURCE
+                               or any(not isinstance(x, str) or not x.strip() or len(x) > 400 for x in source)):
+        raise BadInput(f"source 应当是文字的列表，至多 {MAX_SOURCE} 条")
+    checks = payload.get("checks")
+    if checks is not None:
+        ok = isinstance(checks, dict) and set(checks) <= {"total", "passed", "failed", "failures"} \
+            and all(isinstance(checks.get(k), int) and not isinstance(checks.get(k), bool) and checks.get(k) >= 0
+                    for k in ("total", "passed", "failed")) \
+            and checks["passed"] + checks["failed"] == checks["total"]
+        if not ok:
+            raise BadInput("checks 应当有 total、passed、failed 三个整数，且 passed + failed = total")
+        fl = checks.get("failures", [])
+        if not isinstance(fl, list) or len(fl) > 20 or any(
+                not isinstance(x, dict) or set(x) != {"rule", "text"} or not all(isinstance(x[k], str) for k in x) for x in fl):
+            raise BadInput("checks.failures 至多 20 条，每条有 rule 和 text 两项")
+    extra_in.update(params=params, source=source, checks=checks)
+    return name, parts, layout, formats, extra_in
 
 
 def _canonical_sha(parts, layout):
@@ -397,6 +450,7 @@ def _build_parts(parts):
             errors.append(item)
             continue
         out[p["id"]] = Part(p["id"], p["plan"], res, i)
+        out[p["id"]].scene = bool(p.get("scene"))
     if errors:
         first = errors[0]
         raise BadInput(f"{len(errors)} 个零件的计划有错：" + "；".join(e["message"] for e in errors),
@@ -421,6 +475,7 @@ class Layout:
         self.mesh_pairs = []    # (inst_a, inst_b, info)
         self.problems = []
         self.failed = set()     # 出错的行：后面引用它时只说“先改那一行”，不连锁报一串
+        self._lg = (None, None)  # 当前行的 layer=、group=
 
     # ---- 引用解析
     def _target_inst(self, head, ln):
@@ -433,21 +488,31 @@ class Layout:
             if len(placed) == 1:
                 return placed[0]
             if not placed:
-                raise _Problem("引用错误", f"零件“{head}”还没有摆放（只能引用前面已经摆好的行）")
+                raise _Problem("引用错误", f"零件“{head}”还没有摆放；只能引用前面已经摆好的行")
             raise _Problem("引用错误", f"零件“{head}”摆了 {len(placed)} 处，请写行名："
                            + "、".join(r.row for r in placed))
         raise _Problem("引用错误", f"“{head}”既不是前面已经摆好的行名，也不是零件名")
 
     def _split_ref(self, ref, own_part=None):
-        """→ (inst 或 None 表示本件, 余下部分)。"""
+        """→ (行名或复制件名, 余下部分)；本件时第一项为 None。
+        解析次序（r4 r3）：按点切段，第一段是行名；紧跟的一段全是数字时是复制件序号；余下原样（特征名可以带点，末段可以是方位）。"""
         if not isinstance(ref, str):
-            raise _Problem("引用错误", f"引用应当是名字，实际是 {ref!r}")
-        head, _, rest = ref.partition(".")
+            raise _Problem("引用错误", "这里应当写行名、面或轴的名字，例如 b.top；实际写的是一个数")
         if own_part is not None:
+            head, _, rest = ref.partition(".")
             if head == own_part.id and rest:
                 return None, rest
             return None, ref
-        return head, rest
+        segs = ref.split(".")
+        head, rest = segs[0], segs[1:]
+        if rest and rest[0].isdigit():
+            k = int(rest[0])
+            if k == 1:
+                raise _Problem("引用错误", f"{head}.1 就是 {head} 本身，原来那处就写 {head}")
+            if len(rest) > 1 and rest[1].isdigit():
+                raise _Problem("引用错误", f"复制出来的 {head}.{k} 不能再作阵列的来源；对原来那处 {head} 阵列，n 写总件数")
+            head, rest = f"{head}.{k}", rest[1:]
+        return head, ".".join(rest)
 
     def _feature_names(self, part):
         names = [f.id for f in part.res.features if "#" not in f.id]
@@ -465,8 +530,8 @@ class Layout:
             if last in DIRS and base in part.feats:
                 feat, dirw = base, last
             else:
-                raise _Problem("引用错误", f"零件“{part.id}”里没有“{spec}”这个特征或方位",
-                               free=None) from None
+                raise _Problem("引用错误", f"零件“{part.id}”里没有“{spec}”这个特征或方位；可用的名字：{self._feature_names(part)}；"
+                               "方位：top、bottom、front、back、left、right", free=None) from None
         cands = [pl for pl in part.planes() if feat is None or pl[2] == feat]
         if dirw is not None:
             want = DIRS[dirw]
@@ -499,7 +564,7 @@ class Layout:
         except ValueError as e:
             raise _Problem("引用错误", str(e)) from None
         if ax is None:
-            raise _Problem("引用错误", f"特征 {spec} 没有轴（不是圆柱、孔、回转体或齿轮）")
+            raise _Problem("引用错误", f"特征 {spec} 没有轴；轴取自圆柱、孔、回转体或齿轮")
         return spec, ax
 
     def world_axis(self, ref, ln):
@@ -528,7 +593,7 @@ class Layout:
         ln = st.line
         try:
             if st.name is not None and "." in st.name:
-                raise _Problem("写法错误", f"行名“{st.name}”不能带点")
+                raise _Problem("写法错误", f"行名“{st.name}”中间有点；行名只用字母、数字、下划线或汉字")
             if st.op == "pattern":
                 self._pattern(st)
                 return
@@ -545,10 +610,10 @@ class Layout:
             okflags = {"flush", "flush2", "flush3"} if st.op == "put" else set()
             extra = [w for w in st.pos[1:] if w not in okflags]
             if extra:
-                raise _Problem("写法错误", f"多余的参数：{'、'.join(str(w) for w in extra)}")
+                raise _Problem("写法错误", f"多余的参数：{'、'.join(str(w) for w in extra)}；约束都写成 键=值，只有 flush、flush2、flush3 单独写")
             self._mesh_rot = None
             pose, notes = (self._fix if st.op == "fix" else self._put)(st, part)
-            inst = Inst(st.name, part, pose, ln)
+            inst = Inst(st.name, part, pose, ln, layer=self._lg[0], group=self._lg[1])
             self.rows[st.name] = inst
             self.insts.append(inst)
             row = {"line": ln, "row": st.name, "part": part.id, "op": st.op, "status": "满足", "dof": 0}
@@ -568,7 +633,7 @@ class Layout:
     def _keys(self, st, allowed):
         extra = sorted(set(st.kw) - set(allowed))
         if extra:
-            raise _Problem("写法错误", f"{st.op} 不认识的参数：{'、'.join(extra)}")
+            raise _Problem("写法错误", f"{st.op} 不认识的参数：{'、'.join(extra)}；可用：{'、'.join(list(allowed) + ['layer', 'group'])}")
 
     def _fix(self, st, part):
         self._keys(st, ["at", "rot"])
@@ -614,7 +679,8 @@ class Layout:
         if "coaxial" in st.kw:
             return self._coaxial(st, part, mates)
         if not mates:
-            raise _Problem("欠约束", "没有给任何约束", free=["沿 x、y、z 移动", "绕 x、y、z 转动"])
+            raise _Problem("欠约束", "没有给任何约束；至少写 at=，或 coaxial= 加一对 face= to=，或三对面贴合",
+                           free=["沿 x、y、z 移动", "绕 x、y、z 转动"])
         if any(k in st.kw for k in ("angle", "mesh", "axis", "gear")):
             bad = [k for k in ("angle", "mesh", "axis", "gear") if k in st.kw]
             raise _Problem("写法错误", f"{'、'.join(bad)} 要和 coaxial= 一起用")
@@ -636,7 +702,7 @@ class Layout:
         N, Q = self.world_plane(t, ln)
         if abs(abs(_dot(N, D)) - 1) > ANG_TOL:
             deg = math.degrees(math.acos(min(1.0, abs(_dot(N, D)))))
-            raise _Problem("冲突", f"贴合面 {t} 的法向与同轴的轴不平行（差 {deg:.3f}°），沿轴的位置定不下来")
+            raise _Problem("冲突", f"贴合面 {t} 的朝向与同轴的轴不平行（差 {deg:.3f}°），沿轴的位置定不下来；换一个与轴垂直的面")
         nw = R.dir(n_own)
         if abs(abs(_dot(nw, D)) - 1) > ANG_TOL:
             deg = math.degrees(math.acos(min(1.0, abs(_dot(nw, D)))))
@@ -676,7 +742,7 @@ class Layout:
             return gears[0]
         if not gears:
             raise _Problem("引用错误", f"{side}零件“{part.id}”里没有齿轮")
-        raise _Problem("引用错误", f"{side}零件“{part.id}”里有 {len(gears)} 个齿轮，请指明："
+        raise _Problem("引用错误", f"{side}零件“{part.id}”里有 {len(gears)} 个齿轮，用 gear=（本件）或 mesh=行名.特征名（对方）指明："
                        + "、".join(g.id for g in gears))
 
     def _mesh(self, st, part, pose, P, D):
@@ -761,7 +827,7 @@ class Layout:
             if comp:
                 # 与已定方向不独立：检查是否自洽
                 if any(abs(abs(_dot(x, N)) - 1) > ANG_TOL for x in comp):
-                    raise _Problem("冲突", f"face{idx}= 的法向与前面贴合面的法向既不平行也不垂直，第一版不支持")
+                    raise _Problem("冲突", f"face{idx}= 的朝向要与前面贴合面的朝向平行或垂直")
                 if abs(s) > POS_TOL:
                     raise _Problem("冲突", f"face{idx}= 要求的位置与前面的贴合差 {s:+.3f} mm")
                 continue
@@ -782,13 +848,18 @@ class Layout:
         ln = st.line
         if st.pos and isinstance(st.pos[0], str) and st.pos[0] in self.failed:
             raise _Problem("引用错误", f"引用的行 {st.pos[0]} 本身有错，先改那一行")
+        if st.pos and isinstance(st.pos[0], str) and "." in st.pos[0]:
+            head, _, k = st.pos[0].partition(".")
+            if k == "1":
+                raise _Problem("引用错误", f"{head}.1 就是 {head} 本身，原来那处就写 {head}")
+            raise _Problem("引用错误", f"复制出来的 {st.pos[0]} 不能再作阵列的来源；对原来那处 {head} 阵列，n 写总件数")
         if not st.pos or not isinstance(st.pos[0], str) or st.pos[0] not in self.rows:
             raise _Problem("引用错误", "pattern 后面写前面已经摆好的行名，例如 pattern c1 linear n=4 dx=30")
         src = self.rows[st.pos[0]]
         mode = st.pos[1] if len(st.pos) > 1 else None
         n = st.kw.get("n")
         if not isinstance(n, float) or abs(n - round(n)) > 1e-9 or not (2 <= n <= 100):
-            raise _Problem("写法错误", "n 应当是 2–100 的整数（含源件）")
+            raise _Problem("写法错误", "n 应当是 2–100 的整数（含原来那处）")
         n = int(round(n))
         poses = []
         if mode == "linear":
@@ -811,24 +882,56 @@ class Layout:
         if st.name is not None:
             if st.name in self.rows:
                 raise _Problem("写法错误", f"行名“{st.name}”已经用过")
+        layer = self._lg[0] if self._lg[0] is not None else src.layer
+        group = self._lg[1] if self._lg[1] is not None else src.group
         for i, p in enumerate(poses, 1):
-            inst = Inst(f"{src.row}#{i + 1}", src.part, p, ln, index=i, source=src.row)
+            inst = Inst(f"{src.row}.{i + 1}", src.part, p, ln, index=i, source=src.row, layer=layer, group=group)
+            self.rows[inst.row] = inst
             self.insts.append(inst)
         self.table.append({"line": ln, "row": row, "part": src.part.id, "op": "pattern", "status": "满足", "dof": 0,
                            "copies": len(poses)})
 
 
+_LG_RE = re.compile(r"(?<=\s)(layer|group)=(\S*)")
+
+
+def _strip_layer_group(text):
+    """摆位行里的 layer=、group= 先取出来再交解析器（图层名可以带连字符，解析器会当成减号）。行号不变。"""
+    out, tags, bad = [], {}, []
+    for ln, raw in enumerate(text.split("\n"), 1):
+        body, hash_, comment = raw.partition("#")
+        found = {}
+        for m in _LG_RE.finditer(body):
+            key, val = m.group(1), m.group(2)
+            if not LABEL_RE.fullmatch(val):
+                what = "图层名" if key == "layer" else "组名"
+                bad.append({"line": ln, "row": None, "status": "写法错误",
+                            "message": f"第 {ln} 行：{what}“{val}”只能用字母、数字、下划线、连字符或汉字，1 至 64 个字符"})
+            found[key] = val
+        if found:
+            tags[ln] = found
+            body = _LG_RE.sub("", body)
+        out.append(body + hash_ + comment)
+    return "\n".join(out), tags, bad
+
+
 def _layout(parts, text):
     from cad_dsl import DslError, parse
+    text, tags, bad = _strip_layer_group(text)
+    if bad:
+        raise BadInput(f"摆位表有 {len(bad)} 处问题（写法错误）：" + "；".join(p["message"] for p in bad),
+                       line=bad[0]["line"], problems=bad)
     try:
         stmts = parse(text)
     except DslError as e:
         raise BadInput("摆位表：" + e.message, e.line, e.hint) from None
     L = Layout(parts)
     for st in stmts:
+        t = tags.get(st.line, {})
+        L._lg = (t.get("layer"), t.get("group"))
         L.add(st)
         if len(L.insts) > MAX_INSTANCES:
-            raise ResourceLimit(f"实例数超过 {MAX_INSTANCES}")
+            raise ResourceLimit(f"摆放的件数超过 {MAX_INSTANCES}")
     if not L.problems and not any(t["op"] == "fix" for t in L.table):
         L.problems.append({"line": 0, "row": None, "status": "欠约束",
                            "message": "摆位表里没有 fix 行：至少要有一个基准件（第一行写 fix 零件名）"})
@@ -919,9 +1022,10 @@ def _interference(L):
 
 # ---------------------------------------------------------------- 测量、明细表
 def _bom(L):
+    """模型自己的明细表：每种零件一行，按第一次摆放的先后；场景件不列。"""
     order = []
     for inst in L.insts:
-        if inst.part.id not in order:
+        if inst.part.id not in order and not inst.part.scene:
             order.append(inst.part.id)
     items = {pid: k + 1 for k, pid in enumerate(order)}
     rows = []
@@ -933,19 +1037,61 @@ def _bom(L):
         rows.append({"item": items[pid], "part": pid, "qty": qty, "material": res.material,
                      "unit_mass_g": unit, "total_mass_g": r6(unit * qty) if unit is not None else None})
     for inst in L.insts:
-        inst.item = items[inst.part.id]
+        inst.item = items.get(inst.part.id)
     return rows
 
 
+def _bom_table(text, L):
+    """给定的明细表（竖线分列）：核表头、列数、数量；模型里的每种零件恰好一行、数量相符（E97–E103）。
+    → (表头, 行, 不建模的行数)。"""
+    lines = [ln.strip() for ln in text.strip().splitlines() if ln.strip()]
+    head = [c.strip() for c in lines[0].split("|")] if lines else []
+    if len(head) < 2 or not all(head):
+        raise BadInput("bom 第一行要是表头，至少两列，第一列是零件名、最后一列是数量")
+    rows = []
+    for k, ln in enumerate(lines[1:], 2):
+        cells = [c.strip() for c in ln.split("|")]
+        if len(cells) != len(head):
+            raise BadInput(f"bom 第 {k} 行：列数与表头不同")
+        if not re.fullmatch(r"[1-9][0-9]{0,8}", cells[-1]):
+            raise BadInput(f"bom 第 {k} 行：数量应当是正整数")
+        rows.append(cells)
+    qty = {}
+    for i in L.insts:
+        qty[i.part.id] = qty.get(i.part.id, 0) + 1
+    for pid, part in L.parts.items():
+        if part.scene and any(r[0] == pid for r in rows):
+            raise BadInput(f"零件“{pid}”是场景件，不进 bom，请删去这一行")
+    for pid, n in qty.items():
+        if L.parts[pid].scene:
+            continue
+        mine = [r for r in rows if r[0] == pid]
+        if len(mine) != 1:
+            raise BadInput(f"零件“{pid}”在 bom 里有 {len(mine)} 行，应当恰好一行")
+        if int(mine[0][-1]) != n:
+            raise BadInput(f"零件“{pid}”在 bom 里数量是 {mine[0][-1]}，模型里摆了 {n} 处")
+    unmodeled = sum(1 for r in rows if r[0] not in L.parts)
+    return head, rows, unmodeled
+
+
+def _csv_cells(rows):
+    def cell(v):
+        s = "" if v is None else (f"{v:.3f}" if isinstance(v, float) else str(v))
+        return '"' + s.replace('"', '""') + '"' if any(c in s for c in ',"\n') else s
+    return ("\ufeff" + "\r\n".join(",".join(cell(v) for v in r) for r in rows) + "\r\n").encode("utf-8")
+
+
 def _measure(L, compound):
+    """整体外形、体积、质量、重心：场景件不算（它不是装配体的一部分）；instances 含场景件，pieces 不含。"""
     from OCP.BRepGProp import BRepGProp
     from OCP.GProp import GProp_GProps
     lo, hi = _bbox(compound)
     vol = 0.0
+    insts = [i for i in L.insts if not i.part.scene]
     mass, mass_known = 0.0, True
     wsum, cx, cy, cz = 0.0, 0.0, 0.0, 0.0
     cache = {}
-    for inst in L.insts:
+    for inst in insts:
         part = inst.part
         if part.id not in cache:
             g = GProp_GProps()
@@ -961,7 +1107,7 @@ def _measure(L, compound):
         else:
             mass_known = False
     basis = "mass" if mass_known else "volume"
-    for inst in L.insts:
+    for inst in insts:
         v, c = cache[inst.part.id]
         w = v * (inst.part.res.density if basis == "mass" else 1.0)
         cw = inst.pose.pt(c)
@@ -971,7 +1117,7 @@ def _measure(L, compound):
                      "size": [r6(hi[i] - lo[i]) for i in range(3)]},
             "volume_mm3": r6(vol), "mass_g": r6(mass) if mass_known else None,
             "center_of_mass": [r6(cx / wsum), r6(cy / wsum), r6(cz / wsum)], "com_basis": basis,
-            "parts": len({i.part.id for i in L.insts}), "instances": len(L.insts)}
+            "parts": len({i.part.id for i in insts}), "instances": len(L.insts), "pieces": len(insts)}
 
 
 def _part_summary(part):
@@ -987,15 +1133,6 @@ def _part_summary(part):
 
 
 # ---------------------------------------------------------------- 文件
-def _write(workdir, rel, data, fmt):
-    if len(data) > MAX_FILE_BYTES:
-        raise ResourceLimit(f"{fmt} 文件超过 {MAX_FILE_BYTES // 1024 // 1024} MB")
-    with open(os.path.join(workdir, rel), "wb") as fh:
-        fh.write(data)
-    media, _, role = FORMATS[fmt]
-    return {"path": rel, "format": fmt, "role": role, "media_type": media,
-            "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
-
 
 def to_csv(bom, total_mass):
     def cell(v):
@@ -1232,59 +1369,193 @@ def to_glb(L, meshes, inter_shapes):
             + struct.pack("<II", len(binb), 0x004E4942) + binb)
 
 
-def _files(L, name, formats, workdir, pmesh, inter_shapes, bom, meas, compound, meta, T):
-    import geometry
-    files = []
-    for fmt in formats:
-        t = time.perf_counter()
-        rel = name + FORMATS[fmt][1]
-        if fmt == "step":
-            data = to_step(L, name)
-        elif fmt == "glb":
-            data = to_glb(L, pmesh, inter_shapes)
-        elif fmt == "csv":
-            data = to_csv(bom, meas["mass_g"])
-        elif fmt == "svg":
-            data = geometry.to_svg(_DrawRes(compound), meta)
-        else:
-            data = geometry.to_dxf(_DrawRes(compound), meta)
-        files.append(_write(workdir, rel, data, fmt))
-        T["files"][fmt] = time.perf_counter() - t
-    return files
-
-
 class _DrawRes:
     """借用零件三视图程序：只用到 part 与 material（标题栏）。"""
     def __init__(self, part):
         self.part, self.material = part, "见明细表"
 
 
+def delivery_glb(src: bytes) -> bytes:
+    """交付档网页模型：只留几何、零件名与实例名。去掉全部 extras（特征名、计划行号、面键等），特征节点名改为 body。"""
+    magic, ver, _ = struct.unpack("<III", src[:12])
+    jlen, jtype = struct.unpack("<II", src[12:20])
+    j = json.loads(src[20:20 + jlen])
+    rest = src[20 + jlen:]
+
+    def strip(o):
+        if isinstance(o, dict):
+            o.pop("extras", None)
+            for v in o.values():
+                strip(v)
+        elif isinstance(o, list):
+            for v in o:
+                strip(v)
+    strip(j)
+    for n in j.get("nodes", []):
+        if "mesh" in n and n.get("name") not in (None, "edges", "interference"):
+            n["name"] = "body"
+    for m in j.get("meshes", []):
+        if "name" in m:
+            m["name"] = m["name"].split("/")[0]
+    jb = json.dumps(j, separators=(",", ":"), sort_keys=True, ensure_ascii=True).encode()
+    jb += b" " * ((-len(jb)) % 4)
+    total = 12 + 8 + len(jb) + len(rest)
+    return struct.pack("<III", magic, ver, total) + struct.pack("<II", len(jb), jtype) + jb + rest
+
+
+def _canon(o, indent=None):
+    return json.dumps(o, ensure_ascii=False, sort_keys=True, indent=indent,
+                      separators=None if indent else (",", ":")).encode("utf-8")
+
+
+def _own_checks(inter, L, bom_checked):
+    """本工具自己检查的项：零件之间不互相穿透；件实例与摆位表逐行对应；给了 bom 时明细表数量与模型相符。"""
+    items = [("干涉", "零件之间没有互相穿透", inter["count"] == 0)]
+    items.append(("实例对表", "摆位表的每一处都摆出了一个件", len({i.row for i in L.insts}) == len(L.insts)))
+    if bom_checked:
+        items.append(("明细表对数", "明细表里每种零件的数量等于模型里摆的处数", True))
+    return items
+
+
+def _checks_summary(given, own):
+    total = sum(1 for _ in own) + (given["total"] if given else 0)
+    passed = sum(1 for o in own if o[2]) + (given["passed"] if given else 0)
+    failed = total - passed
+    fl = list((given or {}).get("failures", [])) + [{"rule": o[0], "text": o[1] + "：未过"} for o in own if not o[2]]
+    return {"共查": total, "通过": passed, "未过": failed, "未过清单": fl[:20]}
+
+
+def _source_strings(source):
+    """source 里约定写法的几条取成结构：“规格库 <库号> <版本> <哈希>”“规则册 [<编号>] <版本> <哈希>”；其余原样留在 source 里。"""
+    lib, books = None, []
+    for s in source or []:
+        t = s.split()
+        if len(t) == 4 and t[0] == "规格库":
+            lib = {"id": t[1], "version": t[2], "sha256": t[3]}
+        elif len(t) in (3, 4) and t[0] == "规则册":
+            books.append({**({"id": t[1]} if len(t) == 4 else {}), "version": t[-2], "sha256": t[-1]})
+    return lib, books
+
+
+def source_id_of(parts_in, layout_text, extra):
+    blob = {"plan": {"parts": [[p["id"], p["plan"], bool(p.get("scene"))] for p in parts_in], "layout": layout_text,
+                     "views": extra.get("views"), "dims": extra.get("dims"), "bom": extra.get("bom")},
+            "params": extra.get("params"), "source": extra.get("source"), "generator": GENERATOR}
+    return hashlib.sha256(_canon(blob)).hexdigest()
+
+
+def _mark_step(data, backref):
+    old = b"FILE_DESCRIPTION(('Open CASCADE Model'),'2;1');"
+    if old not in data:
+        raise RuntimeError("STEP 文件头和预期不同")
+    return data.replace(old, f"FILE_DESCRIPTION(('Open CASCADE Model','{backref}'),'2;1');".encode("ascii"), 1)
+
+
+def _mark_dxf(data, backref):
+    import ezdxf
+    from assembly_draw import sort_dxf_classes
+    doc = ezdxf.read(io.StringIO(data.decode("utf-8")))
+    doc.header.custom_vars.append("CADX", backref)
+    prev = ezdxf.options.write_fixed_meta_data_for_testing
+    ezdxf.options.write_fixed_meta_data_for_testing = True
+    try:
+        buf = io.StringIO()
+        doc.write(buf)
+    finally:
+        ezdxf.options.write_fixed_meta_data_for_testing = prev
+    return sort_dxf_classes(buf.getvalue()).encode("utf-8")
+
+
+CADX_PATHS = {"model.exact": "model/assembly.step", "model.view": "model/assembly.glb", "drawing/dxf": "drawing/views.dxf",
+              "drawing/svg": "drawing/views.svg", "table.bom": "bom/bom.csv", "assembly.params": "params.json",
+              "assembly.checks.summary": "checks.summary.json"}
+CADX_ORDER = ["model.exact", "model.view", "drawing/dxf", "drawing/svg", "table.bom", "assembly.params", "assembly.checks.summary"]
+ZIP_DT = (1980, 1, 1, 0, 0, 0)
+
+
+def to_cadx(members, manifest):
+    """cadx 0.1 草案（设-04）：zip；第一个条目 cadx.json 不压缩；条目按清单次序；时间戳固定 1980-01-01；不写额外字段。"""
+    import zipfile
+    files = [{"path": p, "role": role, "media_type": mt, "sha256": hashlib.sha256(d).hexdigest(), "bytes": len(d)}
+             for p, role, mt, d in members]
+    man = dict(manifest, files=files)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for i, (name, data) in enumerate([("cadx.json", _canon(man, 1))] + [(p, d) for p, _, _, d in members]):
+            zi = zipfile.ZipInfo(name, date_time=ZIP_DT)
+            zi.compress_type = zipfile.ZIP_STORED if i == 0 else zipfile.ZIP_DEFLATED
+            zi.create_system = 3
+            zi.external_attr = 0o644 << 16
+            zi.flag_bits |= 0x800
+            z.writestr(zi, data)
+    return buf.getvalue()
+
+
+def _instances_csv(L):
+    rows = [["实例", "零件", "x", "y", "z", "转动矩阵", "图层", "组", "场景件", "摆位表行号"]]
+    for i in L.insts:
+        R = ";".join(_fmtn(v) for row in i.pose.R for v in row)
+        rows.append([i.row, i.part.id, _fmtn(i.pose.t[0]), _fmtn(i.pose.t[1]), _fmtn(i.pose.t[2]), R,
+                     i.layer or "", i.group or "", "是" if i.part.scene else "", i.line])
+    return _csv_cells(rows)
+
+
+def _fmtn(v):
+    s = f"{r6(v):.6f}".rstrip("0").rstrip(".")
+    return "0" if s in ("-0", "") else s
+
+
 # ---------------------------------------------------------------- 主流程
+GENERATOR = {"name": "mengos cad.assemble", "version": "2.9.0"}
+
+
 def cad_assemble(payload, workdir=None):
     import geometry
+    import assembly_draw
     T = {}
     t0 = time.perf_counter()
-    name, parts_in, layout_text, formats = _payload(payload)
+    name, parts_in, layout_text, formats, extra = _payload(payload)
+    if "cadx" in formats:   # 交付包含全部看用与成品文件
+        formats = ["step", "glb", "csv", "svg", "dxf", "cadx"]
     if formats:
         if not workdir:
-            raise BadInput("要产出文件时必须提供 workdir（引擎为每次调用新建的空目录）")
+            raise BadInput("要产出文件，但这次调用没有可写的目录")
         if not os.path.isabs(workdir) or not os.path.isdir(workdir):
-            raise BadInput("workdir 必须是已存在目录的绝对路径")
+            raise BadInput("这次调用给的写入目录不可用")
     parts = _build_parts(parts_in)
     T["build_parts"] = time.perf_counter() - t0
     t = time.perf_counter()
     L = _layout(parts, layout_text)
     T["layout"] = time.perf_counter() - t
+    for i in L.insts:
+        i.bbox = _bbox(i.shape)
+    groups = {i.group for i in L.insts if i.group}
+    drawn = extra["views"] is not None or extra["dims"] is not None or any(i.layer or i.group for i in L.insts)
+    views = None
+    if drawn:
+        try:
+            views = assembly_draw.parse_views(extra["views"], groups)
+            assembly_draw.parse_dims(extra["dims"], views, _rows_of(L))
+        except assembly_draw.DrawError as e:
+            raise BadInput(str(e)) from None
+    bom_given = None
+    if extra["bom"] is not None:
+        bom_given = _bom_table(extra["bom"], L)
     t = time.perf_counter()
     inter, meshes, inter_shapes = _interference(L)
     T["interference"] = time.perf_counter() - t
     t = time.perf_counter()
     bom = _bom(L)
     from build123d import Compound
-    compound = Compound([i.shape for i in L.insts])
+    body = [i.shape for i in L.insts if not i.part.scene] or [i.shape for i in L.insts]
+    compound = Compound(body)
     meas = _measure(L, compound)
     T["measure"] = time.perf_counter() - t
     sha = _canonical_sha(parts_in, layout_text)
+    own = _own_checks(inter, L, bom_given is not None)
+    summary = _checks_summary(extra["checks"], own)
+    cadx_id = source_id_of(parts_in, layout_text, extra) if "cadx" in formats else None
+    backref = f"cadx:{cadx_id}" if cadx_id else None
     tri_unique, tri_shown = 0, 0
     T["files"] = {}
     used = []
@@ -1299,21 +1570,85 @@ def cad_assemble(payload, workdir=None):
             tri_unique += pmesh[pid]["n_tri"]
         tri_shown = sum(pmesh[i.part.id]["n_tri"] for i in L.insts)
         if tri_shown > MAX_TRIANGLES:
-            raise ResourceLimit(f"网格超过 {MAX_TRIANGLES} 个三角形")
+            raise ResourceLimit(f"网页模型超过 {MAX_TRIANGLES // 10000} 万个三角形；减少齿轮、弹簧这类曲面多的零件的件数，或 formats 不要 glb")
         T["files"]["tessellate"] = time.perf_counter() - t
     meta = {"name": name, "plan_sha": sha}
-    # 三视图：SVG 与 DXF 用同一份消隐投影，本次调用内只算一次（不改 geometry.py，调用结束即还原）
+    files, blobs = [], {}
+
+    def put(rel, data, fmt, role, media, tier):
+        if len(data) > MAX_FILE_BYTES:
+            raise ResourceLimit(f"{fmt} 文件超过 {MAX_FILE_BYTES // 1024 // 1024} MB；减少件数，或不要这种格式")
+        with open(os.path.join(workdir, rel), "wb") as fh:
+            fh.write(data)
+        files.append({"path": rel, "format": fmt, "role": role, "media_type": media, "tier": tier,
+                      "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()})
+        blobs[rel] = data
+
+    drawing = None
+    if drawn and ("svg" in formats or "dxf" in formats):
+        t = time.perf_counter()
+        drawing = assembly_draw.build(L, views, extra["dims"])
+        T["files"]["views"] = time.perf_counter() - t
     orig_layout, memo = geometry._layout, {}
 
     def _layout_once(part):
         if id(part) not in memo:
             memo[id(part)] = orig_layout(part)
         return memo[id(part)]
-    geometry._layout = _layout_once
+    geometry._layout = _layout_once     # 三视图：SVG 与 DXF 用同一份消隐投影，本次调用内只算一次
     try:
-        files = _files(L, name, formats, workdir, pmesh, inter_shapes, bom, meas, compound, meta, T)
+        for fmt in formats:
+            if fmt == "cadx":
+                continue
+            t = time.perf_counter()
+            media, ext, role = FORMATS[fmt]
+            if fmt == "step":
+                data = to_step(L, name)
+                put(name + ext, _mark_step(data, backref) if backref else data, fmt, role, media, "delivery")
+            elif fmt == "glb":
+                work = to_glb(L, pmesh, inter_shapes)
+                put(name + ext, delivery_glb(work), fmt, "model.view", media, "delivery")
+                put(name + ".work.glb", work, fmt, "model.view.work", media, "engineering")
+            elif fmt == "csv":
+                if bom_given is not None:
+                    head, rows, _ = bom_given
+                    put(name + ext, _csv_cells([head] + rows), fmt, role, media, "delivery")
+                else:
+                    put(name + ext, to_csv(bom, meas["mass_g"]), fmt, role, media, "delivery")
+            elif fmt == "svg":
+                data = assembly_draw.to_svg(drawing, _title_lines(name, meas, sha)) if drawing else geometry.to_svg(_DrawRes(compound), meta)
+                put(name + ext, data, fmt, role, media, "delivery")
+            else:
+                if drawing:
+                    data = assembly_draw.to_dxf(drawing, backref)
+                else:
+                    data = geometry.to_dxf(_DrawRes(compound), meta)
+                    if backref:
+                        data = _mark_dxf(data, backref)
+                put(name + ext, data, fmt, role, media, "delivery")
+            T["files"][fmt] = time.perf_counter() - t
     finally:
         geometry._layout = orig_layout
+    if formats:
+        if extra["params"] is not None:
+            put(name + ".params.json", _canon(extra["params"], 1), "json", "assembly.params", "application/json", "delivery")
+        put(name + ".checks.summary.json", _canon(summary, 1), "json", "assembly.checks.summary", "application/json", "delivery")
+        put(name + ".instances.csv", _instances_csv(L), "csv", "assembly.instances", "text/csv", "engineering")
+    if "cadx" in formats:
+        lib, books = _source_strings(extra["source"])
+        members = []
+        for key in CADX_ORDER:
+            role, _, sub = key.partition("/")
+            for f in files:
+                if f["role"] == role and f["tier"] == "delivery" and (not sub or f["format"] == sub):
+                    members.append((CADX_PATHS[key], role, f["media_type"], blobs[f["path"]]))
+        manifest = {"cadx": "cadx.cn/spec/0.1-draft", "kind": "assembly", "tier": "delivery", "title": name,
+                    "source_id": cadx_id, "units": "mm", "generator": GENERATOR, "library": lib, "rulebooks": books,
+                    "summary": {"instances": len(L.insts), "pieces": meas["pieces"],
+                                "checks": {"total": summary["共查"], "passed": summary["通过"], "failed": summary["未过"]}},
+                    **({"source": extra["source"]} if extra["source"] else {})}
+        media, ext, role = FORMATS["cadx"]
+        put(name + ext, to_cadx(members, manifest), "cadx", role, media, "delivery")
     T["total"] = time.perf_counter() - t0
     LAST_TIMINGS.clear()
     LAST_TIMINGS.update(T)
@@ -1323,12 +1658,32 @@ def cad_assemble(payload, workdir=None):
         "constraints": L.table,
         "parts": [_part_summary(parts[pid]) for pid in used],
         "instances": [{"row": i.row, "part": i.part.id, "item": i.item, "line": i.line,
-                       "bbox": [[r3(v) for v in b] for b in _bbox(i.shape)]} for i in L.insts],
+                       "bbox": [[r3(v) for v in b] for b in i.bbox]} for i in L.insts],
+        "checks": {"total": summary["共查"], "passed": summary["通过"], "failed": summary["未过"]},
         "warnings": L.warnings, "files": files,
     }
+    if bom_given is not None:
+        out["bom_table"] = {"rows": len(bom_given[1]), "unmodeled_rows": bom_given[2]}
+    if cadx_id:
+        out["source_id"] = cadx_id
     if "glb" in formats:
         out["triangles"] = {"unique": tri_unique, "shown": tri_shown}
     return out
+
+
+def _rows_of(L):
+    rows = {}
+    for inst in L.insts:
+        rows.setdefault(inst.source or inst.row, []).append(inst)
+        if inst.source:
+            rows.setdefault(inst.row, []).append(inst)
+    return rows
+
+
+def _title_lines(name, meas, sha):
+    s = meas["bbox"]["size"]
+    return [f"{name}    单位 mm    第一角画法    件 {meas['pieces']} 个",
+            f"外形 {s[0]:.0f} × {s[1]:.0f} × {s[2]:.0f}    plan sha256 {sha[:12]}"]
 
 
 TOOLS = {"cad.assemble": cad_assemble}
@@ -1372,7 +1727,7 @@ def run(envelope, tool_from_argv=None, workdir_from_argv=None) -> dict:
     try:
         return {"ok": True, "output": fn(payload, workdir)}
     except _Timeout:
-        return _fail("TIMEOUT", f"超过 {timeout_ms} ms")
+        return _fail("TIMEOUT", f"这次装配超过了 {float(timeout_ms) / 1000:g} 秒；先只要 glb（formats: [glb]），或减少零件")
     except BadInput as e:
         return _fail("BAD_INPUT", str(e), e.line, e.hint, e.problems)
     except ResourceLimit as e:
@@ -1380,7 +1735,8 @@ def run(envelope, tool_from_argv=None, workdir_from_argv=None) -> dict:
     except RecursionError:
         return _fail("RESOURCE_LIMIT", "嵌套过深")
     except Exception as exc:  # noqa: BLE001
-        return _fail("INTERNAL", f"{type(exc).__name__}: {exc}")
+        sys.stderr.write(f"cad.assemble INTERNAL {type(exc).__name__}: {exc}\n")    # 异常类型与原文只进日志，不进回执
+        return _fail("INTERNAL", "装配时出了意外的错误；换一种摆法或零件写法再试")
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)
 
