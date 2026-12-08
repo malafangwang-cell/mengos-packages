@@ -29,7 +29,7 @@ F1 = next(n for n in M["norms"] if "（F1）" in n)
 
 
 def test_identity():
-    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.9.3", "beta", ["table"])
+    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.9.4", "beta", ["table"])
     assert M["tools"] == [] and M["types"] == [] and M["tools_lock"] == {"covers": []}
 
 
@@ -103,9 +103,9 @@ def test_relations_extra_only_t11():
 
 
 def test_params_are_d13_names():
-    """参数名照 D13（lane 换过的名册）加立柱根数、背靠背合用处数与两个列表项；关系里的名字都已声明；integers 即 kind 为 integer 的参数。"""
+    """参数名照 D13（lane 换过的名册）加立柱根数、背靠背合用处数与两个分组项；关系里的名字都已声明；integers 即 kind 为 integer 的参数。"""
     names = [p["name"] for p in M["model"]["params"]]
-    assert names == list(L["facts_read"]) + list(L["facts_derived"]) + ["立柱根数", "背靠背合用处数", "背靠背净距", "平面图长线", "平面图水平吊梁", "平面图竖直吊梁"]
+    assert names == list(L["facts_read"]) + list(L["facts_derived"]) + ["立柱根数", "背靠背合用处数", "背靠背净距", "平面图吊梁"]
     declared = set(names)
     for r in M["model"]["relations"]:
         for side in (r["lhs"], r["rhs"]):
@@ -188,14 +188,17 @@ def test_branches_are_template_closed_set():
 
 
 def test_branches_level_gate():
-    """生成器只收 since 不高于 drawq 的模板：认 1.3.1 时没有 1.4.0 的原语（dims all、mode、filter、bands）；1.4.0 没有 group 等未并入的原语。"""
+    """生成器只收 since 不高于 drawq 的模板：认 1.3.1 时没有 1.4.0 的原语（dims all、mode、filter、bands）；认 1.4.0 时没有 1.6.0 的
+    group 与 dir=@步名；1.6.0 也没有施工方那些未并入的原语。"""
     old = gen_pack.build_branches({**RM, "drawq": "1.3.1"})
     assert old and len(old) < len(M["model"]["branches"])
     for b in old:
         assert not re.search(r"dims all|: mode |: filter |: bands ", b["query"]), b
-    assert RM["drawq"] == "1.4.0"
+    mid = gen_pack.build_branches({**RM, "drawq": "1.4.0"})
+    assert len(mid) == len(M["model"]["branches"]) - 2 and not any(re.search(r": group |dir=@", b["query"]) for b in mid)
+    assert RM["drawq"] == "1.6.0"
     for b in M["model"]["branches"]:
-        assert not re.search(r": (group|pick|exclude|card|match) |texts match", b["query"]), b["id"]
+        assert not re.search(r": (pick|exclude|card|match) |texts match", b["query"]), b["id"]
 
 
 def test_branches_param_distribution():
@@ -206,15 +209,15 @@ def test_branches_param_distribution():
         got[b["param"]] = got.get(b["param"], 0) + 1
     assert got == {"总长": 1, "列距": 1, "横梁净长CE": 2, "层段数": 2, "层间距": 2, "下立柱高": 1, "上立柱高": 1,
                    "托盘区一架深": 1, "托盘区二架深": 1, "托盘区一巷道宽": 1, "托盘区二巷道宽": 1, "合计巷道数": 1, "托盘区二巷道数": 1,
-                   "列数": 2, "设水平交叉拉杆的层数": 1, "设水平交叉拉杆的列数": 1, "背靠背合用处数": 2, "背靠背净距": 2, "平面图长线": 1, "平面图水平吊梁": 1, "平面图竖直吊梁": 1}
+                   "列数": 2, "设水平交叉拉杆的层数": 1, "设水平交叉拉杆的列数": 1, "背靠背合用处数": 1, "背靠背净距": 1, "平面图吊梁": 1}
     assert {"立柱根数", "背交叉面数", "设背交叉的列数", "合计排数"} <= set(RM["未带读法"])
-    lists = [b["param"] for b in M["model"]["branches"] if b["query"].split("\n")[-1].split(":", 1)[1].split()[0] == "list"]
-    assert lists == ["背靠背净距", "背靠背净距", "平面图长线", "平面图水平吊梁", "平面图竖直吊梁"]
-    # 0.9.2：巷道方向由读法给（G9）：平面图长线不筛图层与方向，长度不小于总长；G9 写明方向不一或没有行时吊梁不写、进问题表
-    q = next(b["query"] for b in M["model"]["branches"] if b["param"] == "平面图长线")
-    assert "segs in=@u" in q and "range=(@t, @h)" in q and "dir" not in q and "layer" not in q
+    last = {b["param"]: b["query"].split("\n")[-1].split(":", 1)[1].split()[0] for b in M["model"]["branches"]}
+    assert [p for p, op in last.items() if op in ("list", "group")] == ["背靠背净距", "平面图吊梁"] and last["平面图吊梁"] == "group"
+    # 0.9.4：巷道方向由读法定（G9）：吊梁按长线（长度不小于总长、不筛图层与方向）的方向筛 rel=垂直；G9 不再点名长线、水平/竖直两张列表
+    q = next(b["query"] for b in M["model"]["branches"] if b["param"] == "平面图吊梁")
+    assert "a: segs in=@u\nr: filter of=@a by=value range=(@t, @h)" in q and "dir=@r rel=垂直" in q
     g9 = next(n for n in M["norms"] if TAG(n) == "G9")
-    assert "平面图长线各行的方向" in g9 and "取哪一张见 RD13" in g9 and "竖直”" not in g9
+    assert "平面图吊梁的各组" in g9 and "平面图长线" not in g9 and "取哪一张" not in g9
 
 
 # ---------------------------------------------------------------- 读图器落地 D-2
@@ -297,21 +300,21 @@ def test_unread_goes_to_problem_table_not_guessed():
     rd = {c: next(n for n in M["norms"] if n.split("）", 1)[0].endswith(f"（{c}")) for c in ("RD3", "RD5", "RD12", "RD13", "RD14")}
     assert "留空并写进问题表" in rd["RD5"] and "不得自行估算或从别处抄" in rd["RD5"]
     assert "不得估" in rd["RD3"] and "不得填 1 或估一个数" in rd["RD12"] and "不拿托盘尺寸推架深" in rd["RD12"]
-    assert "数量留空，写进问题表" in rd["RD13"]
+    assert "数量留空，写进问题表" in rd["RD5"] or "天轨吊梁各行不写，写进问题表" in rd["RD13"]
     assert "不挑其中一个" in rd["RD14"] and "留空，写进问题表" in rd["RD14"]
 
 
 def test_rd13_unnamed_rows_algorithm():
     """0.8.0 RD13：背交叉连接件与天轨吊梁的算法照 T3.1、T3.2、T4.1、T9；数全是虚构的。
-    虚构：立柱总高 12000、设背交叉的列数 4、合计巷道数 4、背靠背净距逐处 700、500、700；巷道宽两区 1500、1400。"""
+    虚构：立柱总高 12000、设背交叉的列数 4、合计巷道数 4、背靠背净距逐处 700、500、700（另有一处 1200 不合用）；巷道宽两区 1500、1400。"""
     import math
     H, cols, aisles, nets = 12000, 4, 4, [700, 500, 700]
     layers = math.floor(H / 2775) + 1
     edge, mid = cols / 2 * 2 * layers, cols / 2 * layers
     faces = 2 * aisles - len(nets)
     assert (layers, edge, mid, faces) == (5, 20, 10, 5)
-    groups = list(dict.fromkeys(nets))                                 # 值相同的归一组，按第一次出现的次序编号
-    assert groups == [700, 500] and [nets.count(g) * edge for g in groups] == [40, 20]
+    groups = sorted(set(nets + [1200]))                                # 0.9.4：drawq group 按值从小到大分组；值大于 1000 的组不是合用处（T3.1）
+    assert [g for g in groups if g <= 1000] == [500, 700] and [nets.count(g) * edge for g in (500, 700)] == [20, 40]
     assert ((faces - len(nets)) * edge, (faces - len(nets)) * mid) == (40, 20)
     # 0.8.1：长短吊梁按 G6 几何分（长吊梁盖住两组、每组前后 2 排 ⟹ 线长不小于 巷道宽 + 2 × 2 × 架深，两区取较小），不用长度阈值；单区不引第二区
     w1, w2, d1, d2 = 1500, 1400, 1000, 900
@@ -321,7 +324,7 @@ def test_rd13_unnamed_rows_algorithm():
     assert [spec(x) for x in (1400, 1500, 1650, 4999, 5000, 6200)] == [1410, 1510, 1650, 4999, 4900, 6100]
     assert [spec(x, 1) for x in (1400, 1500, 5000, 5500)] == [1400, 1510, 5000, 5400]
     rd13 = next(n for n in M["norms"] if "（RD13）" in n)
-    for k in ("2775", "169", "长吊梁下限", "2 * 2 *", "托盘区二巷道数/值 > 0", "- 100", "+ 10", "数量格留空", "现有工具数不出", "背靠背净距.a", "平面图水平吊梁", "平面图竖直吊梁"):
+    for k in ("2775", "169", "长吊梁下限", "2 * 2 *", "托盘区二巷道数/值 > 0", "- 100", "+ 10", "值大于 1000 的组不是合用处", "背靠背净距k处数", "平面图吊梁的各组"):
         assert k in rd13, k
     t9 = next(n for n in M["norms"] if "（T9）" in n)
     assert all(x in t9 for x in ("2775", "169", "吊梁端部扣减 100", "短吊梁加长 10"))
@@ -359,7 +362,7 @@ def test_e11_tool_inputs_reads_from_branches():
     """E11（17 TL-31 tool_inputs）：只这一段；from 指得到 model.branches，fields 三个包字段每条读法都有。"""
     assert M["tool_inputs"] == [{"tool": "drawq.readings", "at": "/reads", "from": "/model/branches",
                                  "fields": {"key": "id", "name": "param", "query": "query"}}]
-    assert list(M)[-3:] == ["tool_inputs", "console", "drawings_by_tool"] and list(M)[-4] == "ref_only"
+    assert list(M)[-4:] == ["tool_inputs", "console", "drawings_by_tool", "uses_tools"] and list(M)[-5] == "ref_only"
     for b in M["model"]["branches"]:
         assert all(k in b for k in ("id", "param", "query")) and "$" not in b["query"]
 
@@ -370,8 +373,17 @@ def test_sc1_console_is_drawq_console():
 
 
 def test_drawings_by_tool():
-    """62 号、#1131：图纸这类附件由工具读、不进模型；只认 true，排在最后（计入 tools lock）。"""
-    assert M["drawings_by_tool"] is True and list(M)[-1] == "drawings_by_tool"
+    """62 号、#1131：图纸这类附件由工具读、不进模型；只认 true（计入 tools lock）。0.9.4 起后面接 uses_tools。"""
+    assert M["drawings_by_tool"] is True and list(M)[-2] == "drawings_by_tool"
+
+
+def test_094_uses_tools_names_lookup():
+    """0.9.4（88 号写法 A、引擎 #1142）：清单点名查卡工具 stdlib.lookup，排在最后；1 到 32 个、不重复、非空（照引擎 norms.ts 的形状核）。
+    lock 由引擎装包时计入（recomputeToolsLock 追加 (uses_tools)），包仓不另存 lock。不进条文与核对项。"""
+    u = M["uses_tools"]
+    assert u == ["stdlib.lookup"] and list(M)[-1] == "uses_tools"
+    assert 1 <= len(u) <= 32 and len(set(u)) == len(u) and all(isinstance(t, str) and 0 < len(t) <= 128 for t in u)
+    assert "uses_tools" not in "\n".join(M["norms"])
 
 
 def test_head_checks_missing_sheets_first():
@@ -501,11 +513,13 @@ def test_constants_have_provenance():
 
 
 def test_back_to_back_count_not_hand_built():
-    """0.9.3（88 号补、重跑线程实测 table 2.7.2）：格公式里 countif 与“if 逐行相加”都算不出（if 的两支不收数字常数），
-    列公式算出的格又不能被别的格公式引用。所以双边、双中的数量格不再让模型拼算式：留空进问题表，等 drawq 能按值分组。"""
+    """0.9.3（88 号补、重跑线程实测 table 2.7.2）：格公式里 countif 与“if 逐行相加”都算不出。0.9.4：处数由 drawq 1.6.0 group 出（每组条数），
+    模型只引读数表那一行，不拼算式；背靠背净距按名取直接分组，不过值域筛（手写读不出数的尺寸在 group 报 hand_text，架构线 12-08）。"""
     rd13 = next(n for n in M["norms"] if "（RD13）" in n)
-    assert "countif" not in rd13 and ", 1, 0)" not in rd13
-    assert "这两行的数量格留空，写进问题表" in rd13 and "不手数、不估" in rd13
+    assert "countif" not in rd13 and ", 1, 0)" not in rd13 and "数量格留空" not in rd13
+    assert "背靠背净距k处数 的值格分别引该组值、条数那一行" in rd13
+    q = [b["query"] for b in M["model"]["branches"] if b["param"] == "背靠背净距"]
+    assert q == ['u: units class="侧视图"\nd: dims name="背靠背净距" in=@u\ng: group of=@d']
 
 
 PART_INFO = re.compile(r"BZ\d|Q235|C40\*29|φ25\*|YB120|10#角钢|445\*400|345\*252|110\*40\*4|100\*95\*1|60\*40\*1\.5|40\*40\*1\.5")
@@ -565,18 +579,14 @@ def test_093_columns_and_refs_one_name():
     assert '"key"' not in rd11 and "不写 key" in rd11
 
 
-def test_093_hanger_lists_by_lane_direction():
-    """0.9.3（88 号退路一）：吊梁读法水平、竖直对称各一条（drawq 1.4.0 的方向只能写字面）；RD13 写死对照：长线竖直取水平吊梁、长线水平取竖直吊梁；方向不一或没有长线时不写、进问题表。"""
-    q = {b["param"]: b["query"] for b in M["model"]["branches"]}
-    assert "dir=水平" in q["平面图水平吊梁"] and "dir=竖直" in q["平面图竖直吊梁"]
-    assert q["平面图水平吊梁"].replace("dir=水平", "") == q["平面图竖直吊梁"].replace("dir=竖直", "")
+def test_094_hanger_one_reading_by_lane_direction():
+    """0.9.4（drawq 1.6.0）：吊梁并回一条，方向按长线筛（rel=垂直）、按长度分组；RD13 不再写死方向对照。
+    背靠背两量只留按名读法（值域后备撤掉，与 RD14 不再顶着：RD14 管的是同一量几条读法读数不一）。"""
+    ids = [x["id"] for x in M["model"]["branches"] if x["param"] in ("背靠背净距", "背靠背合用处数", "平面图吊梁")]
+    assert ids == ["背靠背合用处数.a", "背靠背净距.a", "平面图吊梁.a"]
     rd13 = next(n for n in M["norms"] if TAG(n) == "RD13")
-    assert "都是竖直，取读数表里平面图水平吊梁的各组；都是水平，取平面图竖直吊梁的各组" in rd13
-    assert "天轨吊梁各行不写，写进问题表" in rd13 and "垂直的那些组" not in rd13
-    # 背靠背净距按名读在前，值域读法留作后备
-    b = [x["id"] for x in M["model"]["branches"] if x["param"] in ("背靠背净距", "背靠背合用处数")]
-    assert b == ["背靠背合用处数.a", "背靠背合用处数.b", "背靠背净距.a", "背靠背净距.b"]
-    assert 'name="背靠背净距"' in q["背靠背净距"] or any('name="背靠背净距"' in x["query"] for x in M["model"]["branches"] if x["id"] == "背靠背净距.a")
+    assert "读法已按 G9 只留与巷道方向垂直的" in rd13 and "都是竖直" not in rd13 and ".b" not in rd13
+    assert "平面图吊梁没读出（巷道方向定不了或没有吊梁）时，天轨吊梁各行不写，写进问题表" in rd13
 
 
 def test_093_length_rows_checked():

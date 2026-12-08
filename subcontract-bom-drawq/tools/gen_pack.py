@@ -15,7 +15,7 @@ from pathlib import Path
 # impl: S5-3, 承立法草案 S5-3 包名（待裁 L 已裁：subcontract-bom-drawq）——包名只在这里定义一次
 PACKAGE = "subcontract-bom-drawq"
 # impl: S5-3, 承立法草案 S5-3 版本；D-2 加专有条文 ⟹ 0.2.0；E11 加 tool_inputs ⟹ 0.3.0；S-C1 加 console ⟹ 0.4.0
-VERSION = "0.9.3"   # 0.9.3（88 号）：列只写标题、引用一律表名/行名/列名、排布事实去掉取数/算式列；背靠背净距按名读（值域留作后备）；吊梁拆水平、竖直两条，按平面图长线方向整条取；R2.5/R2.6 写清适用；RD5 点出 T1.3、T2.1、R2.5；加问题表存在核对；0.9.2：加平面图长线读法（G9 巷道方向由读法给，82 号理论上限里这一项原是人看图定）；0.9.1：背交叉水平拉杆、背交叉接地拉杆不注件型（规格库那张 ∅38 卡只标斜拉，81 号），T3.2 括号句收窄到斜拉杆；0.9.0：域包只放方法（80 号）：撤 K1–K7 与共用核对项里的件资料 text 核对，图纸号、规格、材质只从规格库查卡回执取（RD15，图上读件与按件型名查两条路），行规则表注件型、T2.1/T3.2 件型叫法照规格库产品名称（79 号补），条文去掉件的截面；不含 0.8.3 的核对项；0.8.2：双边、双中背交叉连接件的处数只在背靠背净距那几行里数（if 逐行相加），不用 countif 数整张读数表（73 号第 2 处）；0.8.1：删读图规则里的经验提示与 2.1 旧话（G1、G2、G3、G9、D13），长短吊梁改按 G6 几何分（RD13 长吊梁下限）、单区不引第二区，总清单点名行由 design/行规则表.json 生成并注条号（75 号第七节第 3、4 处）；0.8.0：排数由巷道数推（lane，F1 重写、G5 改读具名架深与巷道数、D13 名单同步）、读法按视图类写（G3，去掉 drawq 1.4.0 不认的 group）、补背交叉连接件与天轨吊梁 22 行（RD13）、drawings_by_tool、控制台只带 drawq.readings、去掉 RD9（不用认件）； 0.7.4：RD11 示例去掉占位、改虚构数，截面整段照抄；RD12 横撑斜撑各抄各的、合用处数读不出不填 0；0.7.3：RD12 规格格只写算好的数（不写 {=…}）、架深按 G5 写 $expr（托盘较大边 − 100）；RD5 列出条文已定、不问的事；0.7.2：背交叉面数关系挂 RD12（正文写明 * 2；挂 G7 时安装器拒：数 2 不在 G7 正文）；0.7.1：RD5 改为图上能读、条文写明的不问发起人（实验：德智佳被问 5–11 题时过检 17–34，1–2 题时 66–74，10 题那次输入超限整次失败）；0.7.0：drawq 1.5.0 读法：设水平交叉拉杆的层数、列数（bands 分带），背靠背合用处数（G7 侧视图值域计数）→ 背交叉面数 = 2 × 合计巷道数 − 合用处数（关系 G7、核对 2 条）；RD12 加规格长度算式行；0.6.4：生成 RD12（总清单 22 个数量格的算式照写、横梁 1–4 的型号与深位、规格长度按条文取整、读不出的读出量留空）；0.6.3：口径待定的 10 个数量行（P14/P15/P19）在本包生成核对项（会签图答案逐项复算相符），RD11 加规格里不写厚度 t、直径写 φ；0.6.2：去掉标准件表、问题表 min=0（GATE 误拒），RD11 加规格写法；0.6.1：总清单判据（22 行、13 列次序）、去掉 readings 行数判据、加出表示例 RD11；0.6.0：架构评审 G5、G6 与 ingest 不进任务（RD3 改写、加 RD9、RD10）；0.5.0：model.branches 换成通用读法
+VERSION = "0.9.4"   # 0.9.4（drawq 1.6.0）：背靠背净距按名取直接分组、撤值域后备（与 RD14 不顶）、双边双中补数量；平面图吊梁并回一条按长线方向筛、按长度分组；RD13 缩短；清单加 uses_tools: ["stdlib.lookup"]（引擎 #1142）；0.9.3（88 号）：列只写标题、引用一律表名/行名/列名、排布事实去掉取数/算式列；背靠背净距按名读（值域留作后备）；吊梁拆水平、竖直两条，按平面图长线方向整条取；R2.5/R2.6 写清适用；RD5 点出 T1.3、T2.1、R2.5；加问题表存在核对；0.9.2：加平面图长线读法（G9 巷道方向由读法给，82 号理论上限里这一项原是人看图定）；0.9.1：背交叉水平拉杆、背交叉接地拉杆不注件型（规格库那张 ∅38 卡只标斜拉，81 号），T3.2 括号句收窄到斜拉杆；0.9.0：域包只放方法（80 号）：撤 K1–K7 与共用核对项里的件资料 text 核对，图纸号、规格、材质只从规格库查卡回执取（RD15，图上读件与按件型名查两条路），行规则表注件型、T2.1/T3.2 件型叫法照规格库产品名称（79 号补），条文去掉件的截面；不含 0.8.3 的核对项；0.8.2：双边、双中背交叉连接件的处数只在背靠背净距那几行里数（if 逐行相加），不用 countif 数整张读数表（73 号第 2 处）；0.8.1：删读图规则里的经验提示与 2.1 旧话（G1、G2、G3、G9、D13），长短吊梁改按 G6 几何分（RD13 长吊梁下限）、单区不引第二区，总清单点名行由 design/行规则表.json 生成并注条号（75 号第七节第 3、4 处）；0.8.0：排数由巷道数推（lane，F1 重写、G5 改读具名架深与巷道数、D13 名单同步）、读法按视图类写（G3，去掉 drawq 1.4.0 不认的 group）、补背交叉连接件与天轨吊梁 22 行（RD13）、drawings_by_tool、控制台只带 drawq.readings、去掉 RD9（不用认件）； 0.7.4：RD11 示例去掉占位、改虚构数，截面整段照抄；RD12 横撑斜撑各抄各的、合用处数读不出不填 0；0.7.3：RD12 规格格只写算好的数（不写 {=…}）、架深按 G5 写 $expr（托盘较大边 − 100）；RD5 列出条文已定、不问的事；0.7.2：背交叉面数关系挂 RD12（正文写明 * 2；挂 G7 时安装器拒：数 2 不在 G7 正文）；0.7.1：RD5 改为图上能读、条文写明的不问发起人（实验：德智佳被问 5–11 题时过检 17–34，1–2 题时 66–74，10 题那次输入超限整次失败）；0.7.0：drawq 1.5.0 读法：设水平交叉拉杆的层数、列数（bands 分带），背靠背合用处数（G7 侧视图值域计数）→ 背交叉面数 = 2 × 合计巷道数 − 合用处数（关系 G7、核对 2 条）；RD12 加规格长度算式行；0.6.4：生成 RD12（总清单 22 个数量格的算式照写、横梁 1–4 的型号与深位、规格长度按条文取整、读不出的读出量留空）；0.6.3：口径待定的 10 个数量行（P14/P15/P19）在本包生成核对项（会签图答案逐项复算相符），RD11 加规格里不写厚度 t、直径写 φ；0.6.2：去掉标准件表、问题表 min=0（GATE 误拒），RD11 加规格写法；0.6.1：总清单判据（22 行、13 列次序）、去掉 readings 行数判据、加出表示例 RD11；0.6.0：架构评审 G5、G6 与 ingest 不进任务（RD3 改写、加 RD9、RD10）；0.5.0：model.branches 换成通用读法
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT.parent / "subcontract-bom"          # 同源：0.6.x 的清单与 tables.json，只读
@@ -242,7 +242,7 @@ def pending_quantity_checks(tables: dict) -> list:
 
 def build_manifest(base: dict, model: dict, content_hash: str, own_norms: list, ref_only: list | None = None,
                    own_checks: list | None = None, tool_inputs: list | None = None, console: dict | None = None,
-                   head_checks: list | None = None, drawings_by_tool: bool = False) -> dict:
+                   head_checks: list | None = None, drawings_by_tool: bool = False, uses_tools: list | None = None) -> dict:
     out = {}
     for k, v in base.items():
         out[k] = {"package": PACKAGE, "version": VERSION, "content_hash": content_hash}.get(k, v)
@@ -260,6 +260,8 @@ def build_manifest(base: dict, model: dict, content_hash: str, own_norms: list, 
         out["console"] = dict(console)
     if drawings_by_tool:                              # 62 号、#1131：图纸这类附件由工具读、不进模型；只认 true，计入 tools lock，接在 console 之后
         out["drawings_by_tool"] = True
+    if uses_tools:                                    # 88 号写法 A（引擎 #1142）：本包点名要用的工具，接在 drawings_by_tool 之后；引擎计入 lock，不进模型
+        out["uses_tools"] = list(uses_tools)
     return out
 
 
@@ -269,7 +271,7 @@ def build(base: dict, tables0: dict, extra: dict, own: dict, reads: dict, conten
     shared = apply_shared_edits(lane_shared(base, tables0, tables), own)
     return build_manifest(shared, build_model(tables, extra, build_branches(reads)), content_hash, build_norms(own, tables, reads, rr),
                           own.get("ref_only"), list(own.get("checks") or []) + pending_quantity_checks(tables) + G7_CHECKS + length_checks(tables),
-                          own.get("tool_inputs"), own.get("console"), own.get("checks_head"), bool(own.get("drawings_by_tool")))
+                          own.get("tool_inputs"), own.get("console"), own.get("checks_head"), bool(own.get("drawings_by_tool")), own.get("uses_tools"))
 
 
 if __name__ == "__main__":
