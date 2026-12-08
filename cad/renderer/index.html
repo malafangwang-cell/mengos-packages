@@ -81,6 +81,7 @@ header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
 .hud .pick { background: var(--card); color: var(--ink); border-radius: 8px; padding: 6px 10px; box-shadow: 0 0 0 1px var(--line); font: 12px var(--sans); max-width: 70%; }
 .hud .pick b { font-weight: 500; }
 .hud .pick .mono { color: var(--mute); font-size: 11px; }
+#hudinfo { background: var(--card); color: var(--ink-2); border-radius: 6px; padding: 2px 8px; box-shadow: 0 0 0 1px var(--line); }
 .loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--mute); font-size: 13px; }
 
 /* 检视 */
@@ -4141,7 +4142,7 @@ const OP_NAME = { box: "长方体", cylinder: "圆柱", sphere: "球", cone: "�
 
 const state = { part: null, files: [], formats: [], tab: "plan", sel: null, hole: null, view: "iso", cut: "none", cutPos: 0.5, edges: true,
   sels: [], open: false, busy: new Set(), marks: null,
-  asm: false, share: false, asmd: null, asmSel: null, size: null, walk: false };
+  asm: false, share: false, asmd: null, asmSel: null, size: null, pieces: null, walk: false };
 // 页签：零件与装配体、产出台与分享页各一组；分享页没有文件页签（下载由宿主按分享人允许的档画），也没有计划、测量这类要规范对象的页签
 const TABS = {
   part: [["plan", "计划"], ["measure", "测量"], ["check", "核对"], ["drawing", "三视图"], ["files", "文件"]],
@@ -4416,7 +4417,7 @@ function frame(view) {
 }
 function fit() {
   if (!camera) return;
-  const w = vp.clientWidth, h = vp.clientHeight, a = w / Math.max(h, 1), r = radius * 1.18;
+  const w = vp.clientWidth, h = vp.clientHeight, a = w / Math.max(h, 1), r = radius * 1.02;
   if (a >= 1) Object.assign(camera, { left: -r * a, right: r * a, top: r, bottom: -r });
   else Object.assign(camera, { left: -r, right: r, top: r / a, bottom: -r / a });
   camera.updateProjectionMatrix();
@@ -4558,8 +4559,13 @@ async function loadModel() {
   placeGround();
   if (state.walk) setNav("orbit");
   for (const e of edgeObjs) e.visible = state.edges;
-  const sz = box.getSize(new THREE.Vector3());
+  // 外形与件数只算进明细表的零件：场景件（如厂房柱、墙）和干涉处不算，与回执的 measure 同口径；没有明细表时算全部
+  const inBom = state.asmd?.bom ? new Set(state.asmd.bom.rows.map((r) => r[0])) : null;
+  const own = featMeshes.filter((m) => m.userData.row !== "干涉处" && (!inBom || inBom.has(m.userData.part)));
+  const ob = new THREE.Box3(); for (const m of own.length ? own : featMeshes) ob.union(m.userData.wbox);
+  const sz = ob.getSize(new THREE.Vector3());
   state.size = [sz.x, sz.z, sz.y].map((v) => v * 1000);            // glTF 米、y 向上 → 模型毫米、z 向上
+  state.pieces = state.asm ? new Set(own.map((m) => m.userData.row)).size : null;
   if (state.asm || !state.part.build.measure) renderHead();        // 只靠文件画的摘要里，外形取自网页模型
   themeColors(); applyCut(); frame(state.view);
   $("#loading").hidden = true;
@@ -4864,7 +4870,7 @@ function paneK() {
   if (!c) return `<div class="card note">这份产出没有检查摘要。</div>`;
   const fl = c.failures.map((x) => `<div class="ck fail"><span class="ic">${ICON.fail}</span><span class="t">${esc(x.rule ?? "")}</span><span class="a"></span><span class="r">${esc(x.text ?? "")}</span></div>`).join("");
   return `<div class="card"><h2>检查</h2><div class="checks3"><div><span>共查</span><b>${c.total}</b></div><div><span>通过</span><b>${c.passed}</b></div><div class="${c.failed ? "bad" : ""}"><span>未过</span><b>${c.failed}</b></div></div>
-    ${fl ? fl : `<p class="note" style="margin:8px 0 0">${c.failed ? "未过的条目没有随文件给出。" : "全部通过：零件之间没有互相穿透，摆位与明细表对得上。"}</p>`}
+    ${fl ? fl : `<p class="note" style="margin:8px 0 0">${c.failed ? "未过的条目没有随文件给出。" : `${c.total} 项检查全部通过。`}</p>`}
     ${c.failed > c.failures.length && c.failures.length ? `<p class="note" style="margin:8px 0 0">只列前 ${c.failures.length} 条，共 ${c.failed} 条未过。</p>` : ""}</div>`;
 }
 function paneA() {
@@ -4957,8 +4963,7 @@ function renderHeadFiles() {
   $("#verdict").innerHTML = c ? `<span class="dot ${c.failed ? "fail" : "pass"}"></span>${c.failed ? `检查 ${c.failed} 项未过` : `检查 ${c.passed}/${c.total} 通过`}` : "";
   const cells = [["外形 mm", sizeText(), 2]];
   if (a) {
-    const qty = a.bom ? a.bom.rows.reduce((s, r) => s + (parseInt(r[r.length - 1], 10) || 0), 0) : null;
-    cells.push(["明细表", a.bom ? `${a.bom.rows.length} 行` : "—"], ["件数合计", qty == null ? "—" : num(qty)]);
+    cells.push(["明细表", a.bom ? `${a.bom.rows.length} 行` : "—"], ["件数", state.pieces == null ? "—" : num(state.pieces)]);   // 模型里摆的件，不含场景件与只进明细表的配套件
     if (c) cells.push(["检查通过", `${num(c.passed)} / ${num(c.total)}`], ["未过", num(c.failed)]);
   }
   $("#sum").innerHTML = cells.map(([k, v, span]) => `<div${span ? ` style="grid-column: span ${span}"` : ""}><div class="k">${k}</div><div class="v">${esc(v)}</div></div>`).join("");

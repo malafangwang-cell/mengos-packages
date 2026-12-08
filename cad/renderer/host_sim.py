@@ -35,6 +35,7 @@ doc = f'<meta http-equiv="Content-Security-Policy" content="{csp}">' + open(os.p
 obj = None if share else rec
 artifact = {"type": typ, "title": rec["output"]["name"]} if share else {"type": typ, "target": rec["output"]["name"], "artifact_id": "a1", "run_id": "r1"}
 page = """<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%}</style></head><body>
+<button id="act" hidden style="position:fixed;right:8px;bottom:8px;z-index:9">效果图（模拟宿主菜单）</button>
 <iframe id="f" sandbox="allow-scripts allow-downloads"></iframe><pre id="log" style="display:none"></pre>
 <script>
 const F = __FILES__, VIEW = "__VIEW__", THEME = "__THEME__", SHARE = __SHARE__, OBJ = __OBJ__, ART = __ART__;
@@ -42,6 +43,8 @@ const f = document.getElementById('f'), log = document.getElementById('log');
 f.srcdoc = __DOC__;
 addEventListener('message', e => {
   if (e.source !== f.contentWindow) return; const m = e.data; log.textContent += JSON.stringify(m) + "\\n";
+  if (m.type === 'mengos.actions') { const b = document.getElementById('act'); b.hidden = !m.actions.length;
+    b.onclick = () => f.contentWindow.postMessage({type: 'mengos.action', id: m.actions[0].id, contract: m.contract}, '*'); }
   if (m.type === 'mengos.ready') {
     const files = F.map(x => { const b = atob(x.b64), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
       return {role: x.role, path: x.path, media_type: x.media_type, hash: x.hash, bytes: u.buffer}; });
