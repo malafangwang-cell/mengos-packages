@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ENTRY = "cad_tool.py"   # 相对包目录（TL-25）；命令为 ⟨包环境的 python⟩ ⟨包目录⟩/cad_tool.py
 PLAN_DOMAIN = (
     "plan：零件计划，一行一个操作，# 之后不读。单位 mm；x 向右、y 向后、z 向上。至多 300 行，每行至多 400 字符，至多 400 个特征，单个尺寸 0.01–10000 mm。\n"
-    "行：名字: 操作 参数…，名字可以不写。参数为位置参数或 键=值。值为数、表达式（+ - * / %、括号、pi、let 变量，以及函数 sin cos tan（参数按度）、asin acos atan atan2（结果按度）、sqrt abs min max）、括号元组 (a,b,…) 或单词。"
+    "行：操作 参数…；行首可以加“名字:”给这一步起名。参数为位置参数或 键=值。值为数、表达式（+ - * / %、括号、pi、let 变量，以及函数 sin cos tan（参数按度）、asin acos atan atan2（结果按度）、sqrt abs min max）、括号元组 (a,b,…) 或单词。"
     "名字由字母、数字、下划线组成，是特征的句柄，倒角、阵列、镜像、核对都按名字引用。\n"
     "声明：units mm；material 牌号（6061-T6、7075、Q235、45、304、316、TC4、HT200、HT250、QT450、ABS、PLA、PETG 等，用于算质量）；let 变量 = 表达式，一行只写一个 let。\n"
     "下文各操作里，“可加”后面列的参数可以不写。\n"
@@ -164,7 +164,7 @@ units = [
         "executor": EXECUTOR,
         "cost": {"latency": "简单零件约 0.3 s；齿轮、多孔阵列约 1–3 s（含 STEP、GLB、三视图）", "price": 0, "timeout": 60000},
         "description": "做出可以加工或 3D 打印的三维零件：给出外形、体积、质量、孔位等测量值，以及精确模型（STEP）、网页可看的模型（GLB）和三视图（SVG）。",
-        "input_domain": PLAN_DOMAIN + " formats 缺省 [step, glb, svg]；文件写入引擎给的 workdir。",
+        "input_domain": PLAN_DOMAIN + " formats 缺省为 step、glb、svg；formats 与 plan 并列写，不写进 plan；文件写入引擎给的 workdir。",
         "input_example": {
             "plan": "material 6061-T6\nbase: box 80 50 20\nh1: hole d=20 at=center from=top through\nc1: chamfer c=0.5 edges=h1",
             "name": "plate", "formats": ["step", "glb"]},

@@ -1,10 +1,10 @@
 # cad v2（W3 的 CAD 工具包）
 
-> 2.8.1（草，候选字待架构线审、负责人逐字确认，未入册；负责人 2026-12-08 同意出候选并离线验证）：线上“生成 cad，材料 HT250”一题 cad.build 回 BAD_INPUT“第 18 行第 42 个字符‘[’无法识别”。离线重放查实：plan 说明用方括号表示可省的参数（如 `chamfer c= [edges=] [(x,y,z) …]`），模型把方括号照抄进计划，都出在倒角行。改三处：
-> - ① plan 说明（cad.build、cad.check、cad.export 共用）不再用方括号：可省的参数改写成“可加 …”，加一句“下文各操作里，“可加”后面列的参数可以不写。”；`[名字:]` 改为“名字: 操作 参数…，名字可以不写”；倒角、圆角按点选边改写，写明点要落在边上、圆孔口取孔口圆上的一点、不取圆心；`let` 后加“一行只写一个 let”；material 举例加 HT200、HT250、QT450。formats 说明里的 `[step, glb, svg]` 是 JSON 数组，不动。
-> - ② 报错提示 `_HINTS` 加 `[`、`]`：“计划里不写方括号；可以不写的参数要写时直接写在行里，点写成 (x,y,z)，例如 c1: chamfer c=1 edges=h1 (50,25,20)”。
+> 2.8.1（草，架构线 71 号审过，待负责人逐字确认，未入册；负责人 2026-12-08 同意出候选并离线验证）：线上“生成 cad，材料 HT250”一题 cad.build 回 BAD_INPUT“第 18 行第 42 个字符‘[’无法识别”。离线重放查实：plan 说明用方括号表示可省的参数（如 `chamfer c= [edges=] [(x,y,z) …]`），模型把方括号照抄进计划，多出在倒角行。改三处：
+> - ① plan 说明（cad.build、cad.check、cad.export 共用）不再用方括号：可省的参数改写成“可加 …”，加一句“下文各操作里，“可加”后面列的参数可以不写。”；`[名字:] 操作` 改为“行：操作 参数…；行首可以加“名字:”给这一步起名。”；倒角、圆角按点选边改写，写明点要落在边上、圆孔口取孔口圆上的一点、不取圆心；`let` 后加“一行只写一个 let”（解析器本就拒收一行多个 let）；material 举例加 HT200、HT250、QT450；formats 说明里的 `[step, glb, svg]` 改为“缺省为 step、glb、svg；formats 与 plan 并列写，不写进 plan”。
+> - ② 报错提示 `_HINTS` 加 `[`、`]`、`|` 三条（只在报错时出现）。
 > - ③ 密度表加灰铸铁 HT150 7.20、HT200 7.20、HT250 7.25、HT300 7.30，球铁 QT400、QT450、QT500 7.10（g/cm³，常用工程值）。
-> - 只放宽：解析与建模对以前能建的计划不变。registration 在 lock 内，lock `3999b46a1630596f` → 见 registration.json；须重新认证与人签。`tests/test_operations.py` 的“去掉操作表时的 lock”随之换值。
+> - 只放宽：解析与建模对以前能建的计划不变。registration 在 lock 内，lock 变，须重新认证与人签。`tests/test_operations.py` 的“去掉操作表时的 lock”随之换值。
 
 > 2.8.0（mengosv2 EG-7 操作由包声明，规格 17 T-6，架构线格式件 17 §二，架构线 2026-12-03 20:42 定三包各带操作表、随 EG-7 同次上线）：在 cad 2.7.3 上只给包清单加 `operations` 段（操作表）。一行：`local_edit`（对象 `cad_part`，`cad.build`，`tooled`，`named-parts`，`requires` `cad-pro`）。`requires_hint` 是 mengosv2 原 pro-gate 的提示句原样搬来，一字不改。`lock.py` 照安装器 `recomputeToolsLock` 把 `operations` 追加进 lock（登记资产之后，⟨"(operations)"\0 规范 JSON\0⟩），lock `5a0749adb33ea73f` → `3999b46a1630596f`；去掉这一段算回 5a0749adb33ea73f。执行体与给模型看的文字都没改，登记资产只换 lock 值；lock 变，须重新认证与人签。在册条目由装包流程按本清单生成，不手填。验收在 `tests/test_operations.py`。
 
