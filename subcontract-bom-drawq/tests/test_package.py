@@ -22,13 +22,14 @@ RT = json.loads((ROOT / "design" / "reading_tables.json").read_text(encoding="ut
 RM = json.loads((ROOT / "design" / "读法模板.json").read_text(encoding="utf-8"))
 RR = json.loads((ROOT / "design" / "行规则表.json").read_text(encoding="utf-8"))
 KV = json.loads((ROOT / "design" / "定值.json").read_text(encoding="utf-8"))
-NB = len(B["norms"])
+NB = len(B["norms"]) - sum(1 for e in RT["shared_edits"] if e.get("drop"))   # 0.9.0：K1–K7 整条撤（80 号）
+TAG = lambda n: n.split("）", 1)[0].split("（", 1)[1]
 L = gen_pack.lane_tables(T, X)                     # 0.8.0：排数由巷道数推，共用 tables.json 在本包里换过的那份
 F1 = next(n for n in M["norms"] if "（F1）" in n)
 
 
 def test_identity():
-    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.8.2", "beta", ["table"])
+    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.9.0", "beta", ["table"])
     assert M["tools"] == [] and M["types"] == [] and M["tools_lock"] == {"covers": []}
 
 
@@ -38,9 +39,13 @@ def test_shared_norms_and_checks_identical_to_base():
     核对项：共用包的 F1 式子、读出核对（架深由托盘推）与排数自查换成 lane 的式子，其余逐字不动、次序不变。"""
     for k in ("for", "title", "summary", "publisher", "scope", "uses_platform_types"):
         assert M[k] == B[k], k
-    diff = [i for i, (a, b) in enumerate(zip(M["norms"][:NB], B["norms"])) if a != b]
-    assert [re.search(r"（([^）]+)）", B["norms"][i]).group(1) for i in diff] == ["D13", "F1", "G1", "G2", "G3", "G5", "G9"]
-    d13 = M["norms"][diff[0]]
+    dropped = [e["clause"] for e in RT["shared_edits"] if e.get("drop")]
+    assert dropped == ["K1", "K2", "K3", "K4", "K5", "K6", "K7"]
+    bm = {TAG(n): n for n in B["norms"]}
+    assert [TAG(n) for n in M["norms"][:NB]] == [TAG(n) for n in B["norms"] if TAG(n) not in dropped]
+    diff = [TAG(n) for n in M["norms"][:NB] if n != bm[TAG(n)]]
+    assert diff == ["D8", "R7.0", "R8.1", "R8.2", "D13", "F1", "G1", "G2", "G3", "G5", "G9", "T1.1", "T1.3", "T2.1", "T2.2", "T3.2"]
+    d13 = next(n for n in M["norms"] if TAG(n) == "D13")
     assert "读出量（按 G 开头的读图规则读，值格用出表式子引用读数表的格；" in d13 and "托盘数" not in d13 and "托盘区二巷道数" in d13
     assert F1.split("：", 1)[1] == "；".join(gen_pack._eq(f) for f in L["facts_formulas"])
     g5 = next(n for n in M["norms"] if "（G5）" in n)
@@ -52,7 +57,7 @@ def test_shared_norms_and_checks_identical_to_base():
     for f in L["facts_formulas"]:
         assert f"cell {f['cell']} = {f['formula']}" in exp
     gone = [f"cell {f['cell']} = {f['formula']}" for f in T["facts_formulas"]] + [gen_pack._check_line(c) for c in T["reading_checks"]]
-    kept = [e for e in B["checks"][0]["expect"] if e not in gone and not re.search("托盘区[一二]排数/值 = floor", e)]
+    kept = [e for e in B["checks"][0]["expect"] if e not in gone and not re.search("托盘区[一二]排数/值 = floor", e) and not e.startswith("text 总清单/")]
     lane = {f"cell {f['cell']} = {f['formula']}" for f in L["facts_formulas"]}
     assert [e for e in exp if e in B["checks"][0]["expect"] and e not in lane] == [e for e in kept if e not in lane]
 
@@ -219,7 +224,7 @@ K4 = [
     "[约束] （RD2）读数表的数只许整块引用取数工具的回执，不得逐格填写，不得改写。",
     "[约束] （RD3）总清单与各分部表的数量格只写格公式 {\"$expr\": 式} 或回执引用 {\"$ref\": 回执id#路径}，不得手填数：由排布推算的件，式子只引排布事实表的格（R6.4、RD10）；图上逐件的件，引认件回执里那张卡的件数。引到的格或回执行读不出时，这一格留空并写进问题表（RD5、R9.3），不得估。",
     "[定义] （RD4）读数表有待办：取数回执的未填项清单不为空。",
-    "[约束] （RD5）读数表有待办时，缺的量不得自行估算或从别处抄，留空并写进问题表。图上能读的量（尺寸、文字、图层、视图里画的东西）和条文已写明算法、定值的，不问发起人，自己读、照条文算；只有图上和条文都没有、必须由发起人定的事（如客户口径）才问，一次问齐。条文已定、不要问的：T9 的定值、K5 与 K7 的规格与图纸号、横梁 X 值与深位次序、斜撑节距与扣减、背靠背净距与背交叉面的算法、交付哪些表（总清单、排布事实与各分部表）。",
+    "[约束] （RD5）读数表有待办时，缺的量不得自行估算或从别处抄，留空并写进问题表。图上能读的量（尺寸、文字、图层、视图里画的东西）和条文已写明算法、定值的，不问发起人，自己读、照条文算；只有图上和条文都没有、必须由发起人定的事（如客户口径）才问，一次问齐。条文已定、不要问的：T9 的定值、横梁 X 值与深位次序、斜撑节距与扣减、背靠背净距与背交叉面的算法、交付哪些表（总清单、排布事实与各分部表）。",
     "[定义] （RD6）读数表过期：导出的读数表所对的图纸与本任务的图纸不是同一份。过期的读数表不用，告知发起人重新导出。",
     "[约束] （RD7）量清单里的量，只用取数回执的读数表；不得再用别的工具单独取同一个量。",
     "[约束] （RD8）量清单里没有的量，才用查询工具单独取。",
@@ -246,7 +251,7 @@ def test_own_norms():
     own = M["norms"][NB:]
     shared_ids = set(re.findall(r"^\[[^\]]+\] （([^）]+)）", "\n".join(B["norms"]), re.M))
     nums = [int(re.match(r"^\[[^\]]+\] （RD(\d+)）", n).group(1)) for n in own]
-    assert nums == [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14]
+    assert nums == [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15]
     for n in own:
         assert NORM_FORM.fullmatch(n) and PENDING not in n, n
     assert not shared_ids & {f"RD{i}" for i in nums}
@@ -422,7 +427,7 @@ def test_rd12_lists_every_quantity_formula():
         assert f"cell {q['cell']} = {q['formula']}" in M["checks"][0]["expect"]
     dwg = {t["cell"].split("/")[1]: t["template"] for t in T["text_templates"] if t["cell"].endswith("/图纸号") and "横梁" in t["cell"]}
     assert [("AC" if "AC" in dwg[f"横梁{i}"] else "BC") for i in range(1, 5)] == ["AC", "AC", "BC", "BC"]
-    assert "横梁1、横梁2、横梁3、横梁4 依次是 A-C 型第 1 深位（X=65）、A-C 型第 2 深位（X=10）、B-C 型第 1 深位（X=65）、B-C 型第 2 深位（X=10）" in rd12
+    assert "横梁1、横梁2、横梁3、横梁4 依次是 横梁A-C型第 1 深位（X=65）、横梁A-C型第 2 深位（X=10）、横梁B-C型第 1 深位（X=65）、横梁B-C型第 2 深位（X=10）" in rd12
 
 
 def test_g7_checks_reproduce_hq_back_faces():
@@ -464,7 +469,7 @@ def test_rows_from_rule_table():
     rd12 = next(n for n in M["norms"] if n.split("）", 1)[0].endswith("（RD12"))
     tags = {n.split("）", 1)[0].split("（", 1)[1] for n in M["norms"]}
     for r in rows:
-        assert f"{r['cell'].split('/')[1]} = {r['formula']}（{r['clause']}）" in rd12
+        assert f"{r['cell'].split('/')[1]} = {r['formula']}（{r['clause']}" + (f"，{r['type']}）" if r.get("type") else "）") in rd12
         assert r["clause"] in tags, r["clause"]
     zones = RR["区"]["名"]
     per = [r for r in RR["规则"] if r.get("按区")]
@@ -504,3 +509,33 @@ def test_back_to_back_count_only_within_its_rows():
         src = re.sub(r"<[^>]+>", "k_000000000001", ex)
         node = TF.parse(src, lambda n: ("col", n), lambda s, r, c: ("loc", s, r, c), None, lambda p: ("loc", p))
         assert node is not None
+
+
+PART_INFO = re.compile(r"BZ\d|Q235|C40\*29|φ25\*|YB120|10#角钢|445\*400|345\*252|110\*40\*4|100\*95\*1|60\*40\*1\.5|40\*40\*1\.5")
+
+
+def test_package_holds_method_not_part_info():
+    """0.9.0（80 号）：域包只放方法。条文与核对项里找不到 K 条和任何件的规格、图纸号、材质（取自旧 K5、K7 与共用 text 核对的那些常数）；
+    件只留查库用的件型名，件型名都在所注 T 条文正文里原样有（79 号补）。"""
+    text = "\n".join(M["norms"]) + "\n" + "\n".join(M["checks"][0]["expect"])
+    assert not PART_INFO.search(text), PART_INFO.search(text)
+    assert not any(re.match(r"K\d", TAG(n)) for n in M["norms"])
+    assert not any(e.startswith("text 总清单/") for e in M["checks"][0]["expect"])
+    old = "\n".join(n for n in B["norms"] if re.match(r"K\d", TAG(n)))
+    assert PART_INFO.search(old)                                         # 检测式子在旧 K 条上确实认得出
+    clause = {TAG(n): n.split("）", 1)[1] for n in M["norms"]}
+    for r in gen_pack.rows_of(RR):
+        if r.get("type"):
+            assert r["type"] in clause[r["clause"]], (r["cell"], r["type"])
+    types = {r.get("type") for r in gen_pack.rows_of(RR)}
+    assert {"横梁A-C型", "横梁B-C型", "∅38拉杆A型", "背拉接地件A型", "∅25拉杆A型"} <= types
+
+
+def test_rd15_lookup_rules():
+    """0.9.0 RD15（80 号、79 号）：两条路查卡；库号由任务给；只认“认定”“名称对上”；不一致、多张、空字段、定长与按图算冲突都留空进问题表；不加行；数量不引 count。"""
+    rd15 = next(n for n in M["norms"] if TAG(n) == "RD15")
+    for k in ("stdlib.parts", "stdlib.lookup", "names", "任务里给的规格库库号", "任务没给就问发起人", "认定", "名称对上",
+              "#/matched/rows/<k>/card_drawing_no", "#/named/rows/<k>/card_drawing_no", "material", "spec_text",
+              "两条路给的卡号不同", "对上不止一张卡", "写进问题表", "不加行", "不引件表的 count"):
+        assert k in rd15, k
+    assert "test" not in rd15 and not PART_INFO.search(rd15)
