@@ -29,7 +29,7 @@ F1 = next(n for n in M["norms"] if "（F1）" in n)
 
 
 def test_identity():
-    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.9.1", "beta", ["table"])
+    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.9.2", "beta", ["table"])
     assert M["tools"] == [] and M["types"] == [] and M["tools_lock"] == {"covers": []}
 
 
@@ -105,7 +105,7 @@ def test_relations_extra_only_t11():
 def test_params_are_d13_names():
     """参数名照 D13（lane 换过的名册）加立柱根数、背靠背合用处数与两个列表项；关系里的名字都已声明；integers 即 kind 为 integer 的参数。"""
     names = [p["name"] for p in M["model"]["params"]]
-    assert names == list(L["facts_read"]) + list(L["facts_derived"]) + ["立柱根数", "背靠背合用处数", "背靠背净距", "平面图吊梁"]
+    assert names == list(L["facts_read"]) + list(L["facts_derived"]) + ["立柱根数", "背靠背合用处数", "背靠背净距", "平面图长线", "平面图吊梁"]
     declared = set(names)
     for r in M["model"]["relations"]:
         for side in (r["lhs"], r["rhs"]):
@@ -206,10 +206,15 @@ def test_branches_param_distribution():
         got[b["param"]] = got.get(b["param"], 0) + 1
     assert got == {"总长": 1, "列距": 1, "横梁净长CE": 2, "层段数": 2, "层间距": 2, "下立柱高": 1, "上立柱高": 1,
                    "托盘区一架深": 1, "托盘区二架深": 1, "托盘区一巷道宽": 1, "托盘区二巷道宽": 1, "合计巷道数": 1, "托盘区二巷道数": 1,
-                   "列数": 2, "设水平交叉拉杆的层数": 1, "设水平交叉拉杆的列数": 1, "背靠背合用处数": 1, "背靠背净距": 1, "平面图吊梁": 1}
+                   "列数": 2, "设水平交叉拉杆的层数": 1, "设水平交叉拉杆的列数": 1, "背靠背合用处数": 1, "背靠背净距": 1, "平面图长线": 1, "平面图吊梁": 1}
     assert {"立柱根数", "背交叉面数", "设背交叉的列数", "合计排数"} <= set(RM["未带读法"])
     lists = [b["param"] for b in M["model"]["branches"] if b["query"].split("\n")[-1].split(":", 1)[1].split()[0] == "list"]
-    assert lists == ["背靠背净距", "平面图吊梁"]
+    assert lists == ["背靠背净距", "平面图长线", "平面图吊梁"]
+    # 0.9.2：巷道方向由读法给（G9）：平面图长线不筛图层与方向，长度不小于总长；G9 写明方向不一或没有行时吊梁不写、进问题表
+    q = next(b["query"] for b in M["model"]["branches"] if b["param"] == "平面图长线")
+    assert "segs in=@u" in q and "range=(@t, @h)" in q and "dir" not in q and "layer" not in q
+    g9 = next(n for n in M["norms"] if TAG(n) == "G9")
+    assert "平面图长线各行的方向" in g9 and "巷道方向定不了" in g9 and "竖直”" not in g9
 
 
 # ---------------------------------------------------------------- 读图器落地 D-2
