@@ -4,7 +4,7 @@
 > - 新工具 `cad.assemble`：cad_assembly_plan → cad_assembly。零件计划与摆位表 → 装配模型（STEP）、网页模型（GLB）、明细表（CSV）、装配三视图（SVG、DXF，可分层、分组、标尺寸链）。说明文字逐字取自签过的稿，生成器是 `tools/make_registration.py`。
 > - 贡献型：`base` 槽；`parts` 按 id 合并、`layout` 按行名合并。`parts`、`layout`、`views`、`dims`、`bom`、`params`、`source`、`checks` 是数据位置，可整块引用上一步工具的回执。
 > - 新类型 `cad_assembly`（交付物，title 装配体，realizes multi_part_assembly，带分享声明）与 `cad_assembly_plan`（值）。
-> - 渲染器合一（架构组 2026-12-08 21:04 定）：`renderer/index.html` 零件与装配体共用，升到渲染器契约 0.4，认 `audience: "share"`；`cad_part`、`cad_assembly` 都声明 `share`（看：网页模型、三视图 SVG，装配体另加明细表、方案参数、检查摘要；下：STEP、三视图 DXF）。装配体按产出记录切到装配模式：侧栏是明细表、检查、参数（默认折叠）、三视图、文件，只靠交付档文件画，产出台与分享页同一份画面。三视图可在视口里放大看。完整视图加一项导出动作“效果图”（PNG）。自测用 `renderer/host_sim.py`。
+> - 渲染器合一（架构组 2026-12-08 21:04 定）：`renderer/index.html` 零件与装配体共用，升到渲染器契约 0.4，认 `audience: "share"`；`cad_part`、`cad_assembly` 都声明 `share`（看：网页模型、三视图 SVG，装配体另加明细表、方案参数、检查摘要；分享只看不下载，STEP、DXF 等产品文件不进分享，21:55 重签）。装配体按产出记录切到装配模式：侧栏是明细表、检查、参数（默认折叠）、三视图、文件，只靠交付档文件画，产出台与分享页同一份画面。三视图可在视口里放大看。完整视图加一项导出动作“效果图”（PNG）。自测用 `renderer/host_sim.py`。
 > - 出文件分交付档与工程档（`tier`）；工程档（工作用 GLB、件实例表）不进分享。来历 `source` 记进方案参数文件单独一栏。
 > - `cad.build` 的 base 说明改为两件共有句加单列句；non_goals 第一条改为“不做运动仿真”。包名改为“三维零件与装配建模”，加 summary。
 > - 漫游与效果（负责人要求，零件与装配体共用）：方向键或 W A S D 漫游，拖动看四周，碰到零件会停下，起点按零件外框沿深度找最宽的空当；环境光照（房间环境在页内生成，不连外网）、柔和阴影、ACES 色调、地面阴影。侧栏可收起，三维视图占满。

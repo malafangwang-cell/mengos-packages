@@ -12,7 +12,7 @@
     "cad.compare": "比较零件改前改后的特征表",
     "cad.assemble": "装配多个零件"
   },
-  "content_hash": "0b06830e708dc5a99ea46f0b28c2191007d7f93b1d301c02ce52de2bc6388ea7",
+  "content_hash": "8a840d7bb19a5e60844e70dc67756b20513d6d2cd729a2972b907bd60266ace3",
   "types": [
     {
       "name": "cad_model",
@@ -46,15 +46,6 @@
             "role": "drawing",
             "media_type": "image/svg+xml"
           }
-        ],
-        "product_roles": [
-          {
-            "role": "model.exact"
-          },
-          {
-            "role": "drawing",
-            "media_type": "image/vnd.dxf"
-          }
         ]
       }
     },
@@ -84,15 +75,6 @@
           },
           {
             "role": "assembly.checks.summary"
-          }
-        ],
-        "product_roles": [
-          {
-            "role": "model.exact"
-          },
-          {
-            "role": "drawing",
-            "media_type": "image/vnd.dxf"
           }
         ]
       }

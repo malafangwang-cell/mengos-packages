@@ -170,7 +170,7 @@ def test_share_declarations_list_only_delivery_roles():
     engineering = {"model.view.work", "assembly.instances", "assembly.checks", "assembly.params.derived", "assembly.plan", "assembly.contracts"}
     for name in ("cad_part", "cad_assembly"):
         sh = TYPES[name]["share"]
-        assert set(sh) == {"view_roles", "product_roles"}, name          # 下载两档，没有交付包
+        assert set(sh) == {"view_roles"}, name                           # 分享只看不下载（21:55 重签）：STEP、DXF 等产品文件不进分享
         for k, items in sh.items():
             assert items and all(set(x) <= {"role", "media_type"} and x["role"] not in engineering for x in items), (name, k)
 
