@@ -326,7 +326,7 @@ feature boss                         # 这个特征还在零件上
 | 测量 | 外形、体积、表面积、质量、质心、拓扑、有效与水密。孔表可以点选，点中后在模型上显示孔轴 | `measure` |
 | 核对 | 逐条显示：✓、✕ 或空心点，实测值，失败原因 | `cad.check` 的 checks |
 | 三视图 | 图纸 | role = drawing 的 SVG |
-| 文件 | 每种格式一行，写明用途、大小、sha256 前缀，可下载，也可全部打包下载；还有出处（工具版本、计划 sha256、内核版本） | `files` |
+| 文件 | 每种格式一行，写明用途、大小、sha256 前缀，可逐个下载（打包下载在产出台右上角，由平台做）；还有出处（工具版本、计划 sha256、内核版本） | `files` |
 
 原型源码在 `renderer/index.html`，样件数据用 `python tools/make_viewer_data.py renderer` 生成，然后起一个静态服务器打开。页面用 three.js 0.170 与 JSZip 3.10，随页内联（2.6.2 起，见 `renderer/build_vendor.mjs`），不取外网资源。
 

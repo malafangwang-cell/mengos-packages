@@ -12,7 +12,7 @@
     "cad.compare": "比较零件改前改后的特征表",
     "cad.assemble": "装配多个零件"
   },
-  "content_hash": "a03bf733d9c5c37a1b9be798ab87018b98a660b50fb27f9c18078d3efe16f17e",
+  "content_hash": "a864892f18e647f0da1f937163b478f84c124a9a65a86f8e66d3a5a76db52eab",
   "types": [
     {
       "name": "cad_model",
