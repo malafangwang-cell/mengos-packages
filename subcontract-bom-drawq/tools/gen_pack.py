@@ -15,7 +15,7 @@ from pathlib import Path
 # impl: S5-3, 承立法草案 S5-3 包名（待裁 L 已裁：subcontract-bom-drawq）——包名只在这里定义一次
 PACKAGE = "subcontract-bom-drawq"
 # impl: S5-3, 承立法草案 S5-3 版本；D-2 加专有条文 ⟹ 0.2.0；E11 加 tool_inputs ⟹ 0.3.0；S-C1 加 console ⟹ 0.4.0
-VERSION = "0.7.4"   # 0.7.4：RD11 示例去掉占位、改虚构数，截面整段照抄；RD12 横撑斜撑各抄各的、合用处数读不出不填 0；0.7.3：RD12 规格格只写算好的数（不写 {=…}）、架深按 G5 写 $expr（托盘较大边 − 100）；RD5 列出条文已定、不问的事；0.7.2：背交叉面数关系挂 RD12（正文写明 * 2；挂 G7 时安装器拒：数 2 不在 G7 正文）；0.7.1：RD5 改为图上能读、条文写明的不问发起人（实验：德智佳被问 5–11 题时过检 17–34，1–2 题时 66–74，10 题那次输入超限整次失败）；0.7.0：drawq 1.5.0 读法：设水平交叉拉杆的层数、列数（bands 分带），背靠背合用处数（G7 侧视图值域计数）→ 背交叉面数 = 2 × 合计巷道数 − 合用处数（关系 G7、核对 2 条）；RD12 加规格长度算式行；0.6.4：生成 RD12（总清单 22 个数量格的算式照写、横梁 1–4 的型号与深位、规格长度按条文取整、读不出的读出量留空）；0.6.3：口径待定的 10 个数量行（P14/P15/P19）在本包生成核对项（会签图答案逐项复算相符），RD11 加规格里不写厚度 t、直径写 φ；0.6.2：去掉标准件表、问题表 min=0（GATE 误拒），RD11 加规格写法；0.6.1：总清单判据（22 行、13 列次序）、去掉 readings 行数判据、加出表示例 RD11；0.6.0：架构评审 G5、G6 与 ingest 不进任务（RD3 改写、加 RD9、RD10）；0.5.0：model.branches 换成通用读法
+VERSION = "0.8.0"   # 0.8.0：排数由巷道数推（lane，F1 重写、G5 改读具名架深与巷道数、D13 名单同步）、读法按视图类写（G3，去掉 drawq 1.4.0 不认的 group）、补背交叉连接件与天轨吊梁 22 行（RD13）、drawings_by_tool、控制台只带 drawq.readings、去掉 RD9（不用认件）； 0.7.4：RD11 示例去掉占位、改虚构数，截面整段照抄；RD12 横撑斜撑各抄各的、合用处数读不出不填 0；0.7.3：RD12 规格格只写算好的数（不写 {=…}）、架深按 G5 写 $expr（托盘较大边 − 100）；RD5 列出条文已定、不问的事；0.7.2：背交叉面数关系挂 RD12（正文写明 * 2；挂 G7 时安装器拒：数 2 不在 G7 正文）；0.7.1：RD5 改为图上能读、条文写明的不问发起人（实验：德智佳被问 5–11 题时过检 17–34，1–2 题时 66–74，10 题那次输入超限整次失败）；0.7.0：drawq 1.5.0 读法：设水平交叉拉杆的层数、列数（bands 分带），背靠背合用处数（G7 侧视图值域计数）→ 背交叉面数 = 2 × 合计巷道数 − 合用处数（关系 G7、核对 2 条）；RD12 加规格长度算式行；0.6.4：生成 RD12（总清单 22 个数量格的算式照写、横梁 1–4 的型号与深位、规格长度按条文取整、读不出的读出量留空）；0.6.3：口径待定的 10 个数量行（P14/P15/P19）在本包生成核对项（会签图答案逐项复算相符），RD11 加规格里不写厚度 t、直径写 φ；0.6.2：去掉标准件表、问题表 min=0（GATE 误拒），RD11 加规格写法；0.6.1：总清单判据（22 行、13 列次序）、去掉 readings 行数判据、加出表示例 RD11；0.6.0：架构评审 G5、G6 与 ingest 不进任务（RD3 改写、加 RD9、RD10）；0.5.0：model.branches 换成通用读法
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT.parent / "subcontract-bom"          # 同源：0.6.x 的清单与 tables.json，只读
@@ -45,6 +45,55 @@ def build_branches(rt: dict) -> list:
                 query = query.replace("{" + k + "}", v)
             out.append({"param": q["量"], "query": query})
     return out
+
+
+F1_HEAD = "（F1）立库货架排布事实表里的推算量，各按下面的算式得出（算式里的名字指排布事实表里同名那一行的值）："
+
+
+def _eq(f: dict) -> str:
+    """F1 条文里的一个等式：与 test_relations_same_source_as_f1 同一写法（* → ×，/ → ÷）。"""
+    rhs = CELL.sub(r"\1", f["formula"]).replace(" * ", " × ").replace(" / ", " ÷ ")
+    return f"{CELL.fullmatch(f['cell']).group(1)} = {rhs}"
+
+
+# impl: 0.8.0（51 号第六节第 2 步第 3 段、协调方 12-08）：排数由巷道数推。共用 tables.json 一字不改，本包按 model.json 的 lane 一节替换
+def lane_tables(tables: dict, extra: dict) -> dict:
+    lane = extra.get("lane")
+    if not lane:
+        return tables
+    drop, add = set(lane["drop"]), list(lane["read_add"])
+    read = {k: v for k, v in tables["facts_read"].items() if k not in drop}
+    for k in add:
+        read[k] = "G5"
+    derived = [k for k in tables["facts_derived"] if k not in drop and k not in add]
+    gone = drop | {"托盘区一排数", "托盘区二排数"}       # 排数由组数 × 2 推，必为整数：不再带“排数应为整数”的自查
+    return {**tables, "facts_read": read, "facts_derived": derived, "facts_formulas": list(lane["facts_formulas"]),
+            "reading_checks": [], "self_checks": [c for c in tables["self_checks"] if CELL.fullmatch(c["cell"]).group(1) not in gone]}
+
+
+def _check_line(c: dict) -> str:
+    return f"cell {c['cell']} = {c['formula']}" + (f" # 提示：{c['hint']}" if c.get("hint") else "")
+
+
+def lane_shared(base: dict, old: dict, new: dict) -> dict:
+    """共用清单里由 tables.json 生成的两处跟着换：F1 条文的等式串，核对项里的 F1 式子、读出核对与自查（旧的逐条找到再去掉，找不到就报错）。"""
+    if old is new:
+        return base
+    norms = list(base["norms"])
+    i = next(i for i, n in enumerate(norms) if F1_HEAD in n)
+    assert norms[i].split(F1_HEAD, 1)[1] == "；".join(_eq(f) for f in old["facts_formulas"]), "F1 正文与 tables.json 不同源"
+    norms[i] = norms[i].split(F1_HEAD, 1)[0] + F1_HEAD + "；".join(_eq(f) for f in new["facts_formulas"])
+    exp = list(base["checks"][0]["expect"])
+    olds = [f"cell {f['cell']} = {f['formula']}" for f in old["facts_formulas"]] + [_check_line(c) for c in old["reading_checks"]] \
+        + [_check_line(c) for c in old["self_checks"] if c not in new["self_checks"]]
+    at = None
+    for ln in olds:
+        assert exp.count(ln) == 1, ln
+        k = exp.index(ln)
+        at = k if at is None else min(at, k)
+        exp.pop(k)
+    exp[at:at] = [f"cell {f['cell']} = {f['formula']}" for f in new["facts_formulas"]]
+    return {**base, "norms": norms, "checks": [{**base["checks"][0], "expect": exp}] + list(base["checks"][1:])}
 
 
 # impl: S5-3, 承立法草案 S5-2 ⑫（params、relations 两层 id、branches、settings）
@@ -115,8 +164,7 @@ def quantity_norm(tables: dict, clause: str = "RD12") -> str:
             f"规格里要算的长度不心算：先在排布事实表加一行（项名写“件名长度”，如“托盘区一立柱拉杆斜撑长度”），值格照下列算式写 $expr，再把算出的数照写进规格：{lens}。"
             "条文写四舍五入到 0.5 的（T2.2、T3.2 的拉杆长度）算到 0.5，例如 2742.49 写 2742.5，不得取整到个位。"
             "规格格里只写字和算好的数（照那一行算出的值原样抄，带 .5 的照写 .5），不写 {=…}、不写算式；同一件的横撑、斜撑各抄各的那一行，不互相顶替。"
-            "长度算式里的架深用排布事实的托盘区架深：托盘区一架深、托盘区二架深的值格写 $expr“max(排布事实/托盘区一托盘平面尺寸甲/值, 排布事实/托盘区一托盘平面尺寸乙/值) - 100”（托盘区二同样），"
-            "再在侧视图上找这个值的尺寸核对（G5），找不到就写进问题表；不拿托盘尺寸本身当架深。"
+            "长度算式里的架深用排布事实的托盘区一架深、托盘区二架深（读出量，值格引读数表里该区架深那一行，G5）；读不出就留空写进问题表，不拿托盘尺寸推架深。"
             "背交叉面数不直接读：排布事实加一行背靠背合用处数，值格引读数表里背靠背合用处数那一行；背交叉面数的值格写 $expr“排布事实/合计巷道数/值 * 2 - 排布事实/背靠背合用处数/值”（G7、T3.1）；"
             "背靠背合用处数读不出（读数表那一行没有值），排布事实里这一行也留空，不填 0；读不出或大于合计巷道数 − 1（G7 对不上），背交叉面数留空，写进问题表。"
             "排布事实里别的读不出的读出量也一样：值格留空，写进问题表，不得填 1 或估一个数。")
@@ -138,6 +186,8 @@ def build_norms(extra: dict, tables: dict | None = None, reads: dict | None = No
         out.append(source_norm(tables, reads))
     if tables is not None:
         out.append(quantity_norm(tables))
+    for n in extra.get("norms_after", []):            # 0.8.0：接在 RD12 之后的条文（RD13 背交叉连接件与天轨吊梁）
+        out.append(f"[{n['kind']}] （{n['clause']}）{n['text']}")
     return out
 
 
@@ -150,7 +200,7 @@ def pending_quantity_checks(tables: dict) -> list:
 
 def build_manifest(base: dict, model: dict, content_hash: str, own_norms: list, ref_only: list | None = None,
                    own_checks: list | None = None, tool_inputs: list | None = None, console: dict | None = None,
-                   head_checks: list | None = None) -> dict:
+                   head_checks: list | None = None, drawings_by_tool: bool = False) -> dict:
     out = {}
     for k, v in base.items():
         out[k] = {"package": PACKAGE, "version": VERSION, "content_hash": content_hash}.get(k, v)
@@ -166,7 +216,18 @@ def build_manifest(base: dict, model: dict, content_hash: str, own_norms: list, 
         out["tool_inputs"] = list(tool_inputs)
     if console:                                       # S-C1（EG-5，17 TL-31 console）：本包所用的 drawq.readings 对应超级线控制台，接在 tool_inputs 之后
         out["console"] = dict(console)
+    if drawings_by_tool:                              # 62 号、#1131：图纸这类附件由工具读、不进模型；只认 true，计入 tools lock，接在 console 之后
+        out["drawings_by_tool"] = True
     return out
+
+
+def build(base: dict, tables0: dict, extra: dict, own: dict, reads: dict, content_hash: str) -> dict:
+    """清单 = 共用清单（lane 换过 F1 与核对、再照 shared_edits 改）+ 本包 model、条文、核对与声明。测试照同一个函数复算。"""
+    tables = lane_tables(tables0, extra)
+    shared = apply_shared_edits(lane_shared(base, tables0, tables), own)
+    return build_manifest(shared, build_model(tables, extra, build_branches(reads)), content_hash, build_norms(own, tables, reads),
+                          own.get("ref_only"), list(own.get("checks") or []) + pending_quantity_checks(tables) + G7_CHECKS,
+                          own.get("tool_inputs"), own.get("console"), own.get("checks_head"), bool(own.get("drawings_by_tool")))
 
 
 if __name__ == "__main__":
@@ -177,7 +238,7 @@ if __name__ == "__main__":
     extra = json.loads((ROOT / "design" / "model.json").read_text(encoding="utf-8"))
     own = json.loads((ROOT / "design" / "reading_tables.json").read_text(encoding="utf-8"))
     reads = json.loads((ROOT / "design" / "读法模板.json").read_text(encoding="utf-8"))
-    m = build_manifest(apply_shared_edits(base, own), build_model(tables, extra, build_branches(reads)), old.get("content_hash", ""), build_norms(own, tables, reads), own.get("ref_only"), list(own.get("checks") or []) + pending_quantity_checks(tables) + G7_CHECKS, own.get("tool_inputs"), own.get("console"), own.get("checks_head"))
+    m = build(base, tables, extra, own, reads, old.get("content_hash", ""))
     mp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print("norms", len(m["norms"]), "checks", len(m["checks"][0]["expect"]), "params", len(m["model"]["params"]),
           "relations", len(m["model"]["relations"]), "branches", len(m["model"]["branches"]))

@@ -21,45 +21,65 @@ X = json.loads((ROOT / "design" / "model.json").read_text(encoding="utf-8"))
 RT = json.loads((ROOT / "design" / "reading_tables.json").read_text(encoding="utf-8"))
 RM = json.loads((ROOT / "design" / "读法模板.json").read_text(encoding="utf-8"))
 NB = len(B["norms"])
-F1 = next(n for n in B["norms"] if "（F1）" in n)
+L = gen_pack.lane_tables(T, X)                     # 0.8.0：排数由巷道数推，共用 tables.json 在本包里换过的那份
+F1 = next(n for n in M["norms"] if "（F1）" in n)
 
 
 def test_identity():
-    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.7.4", "beta", ["table"])
+    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.8.0", "beta", ["table"])
     assert M["tools"] == [] and M["types"] == [] and M["tools_lock"] == {"covers": []}
 
 
 def test_shared_norms_and_checks_identical_to_base():
-    """S5-3：共用条文、核对项与 0.6.x 逐字相同；title、summary 也照原文（模型可见，不改写）。D-2 的专有条文只接在共用条文之后。
-    12-03 用户裁定：共用条文只 D13 改一处，与 subcontract-bom 0.7.0 同一句（读出量的值格用出表式子引用读数表的格）。"""
-    # 44 号第八节二：最前面加缺表核对（七张分部表 min=1，标准件表、问题表 min=0）与可整列为空的列；
-    # 0.6.1：再往前加总清单 22 行与 13 列次序；末尾的“rows sheet=readings min=0”去掉（第一轮就过、后面丢了会让 GATE 拒掉更好的版本）
-    # 0.6.3：末尾接口径待定（pending）的 10 个数量行核对项（共用包不生成；会签图答案逐项复算相符）
-    assert M["checks"] == [{**B["checks"][0], "expect": RT["checks_head"] + B["checks"][0]["expect"] + gen_pack.pending_quantity_checks(T) + gen_pack.G7_CHECKS}]
-    assert "rows sheet=readings min=0" not in M["checks"][0]["expect"]
+    """S5-3：共用条文、核对项与共用包同源；title、summary 照原文。本包对共用条文只改 D13、F1、G5 三条：
+    D13 照 12-03 用户裁定（读数表的格）与 0.8.0 名单（排数由巷道数推），F1 由生成器按 lane 式子重写，G5 改读侧视图具名尺寸。
+    核对项：共用包的 F1 式子、读出核对（架深由托盘推）与排数自查换成 lane 的式子，其余逐字不动、次序不变。"""
     for k in ("for", "title", "summary", "publisher", "scope", "uses_platform_types"):
         assert M[k] == B[k], k
     diff = [i for i, (a, b) in enumerate(zip(M["norms"][:NB], B["norms"])) if a != b]
-    assert len(diff) == 1 and "（D13）" in B["norms"][diff[0]]
-    assert M["norms"][diff[0]] == B["norms"][diff[0]].replace("值取自取值、计数的回执", "值格用出表式子引用读数表的格")
-    assert "读出量（按 G 开头的读图规则读，值格用出表式子引用读数表的格；" in M["norms"][diff[0]]
-    assert M["norms"][NB:] == gen_pack.build_norms(RT, T, RM)
+    assert [re.search(r"（([^）]+)）", B["norms"][i]).group(1) for i in diff] == ["D13", "F1", "G5"]
+    d13 = M["norms"][diff[0]]
+    assert "读出量（按 G 开头的读图规则读，值格用出表式子引用读数表的格；" in d13 and "托盘数" not in d13 and "托盘区二巷道数" in d13
+    assert F1.split("：", 1)[1] == "；".join(gen_pack._eq(f) for f in L["facts_formulas"])
+    g5 = next(n for n in M["norms"] if "（G5）" in n)
+    assert "托盘区二巷道宽" in g5 and "最多两个托盘区" in g5 and "比该托盘沿架深方向边长小 100" not in g5
+    assert M["norms"][NB:] == gen_pack.build_norms(RT, L, RM)
+    exp = M["checks"][0]["expect"]
+    assert exp[:len(RT["checks_head"])] == RT["checks_head"]
+    assert not any(re.search("托盘数|托盘平面尺寸|每格每层", e) for e in exp)
+    for f in L["facts_formulas"]:
+        assert f"cell {f['cell']} = {f['formula']}" in exp
+    gone = [f"cell {f['cell']} = {f['formula']}" for f in T["facts_formulas"]] + [gen_pack._check_line(c) for c in T["reading_checks"]]
+    kept = [e for e in B["checks"][0]["expect"] if e not in gone and not re.search("托盘区[一二]排数/值 = floor", e)]
+    lane = {f"cell {f['cell']} = {f['formula']}" for f in L["facts_formulas"]}
+    assert [e for e in exp if e in B["checks"][0]["expect"] and e not in lane] == [e for e in kept if e not in lane]
 
 
 def test_manifest_is_generated():
-    """清单就是生成器的产物（改 tables.json、model.json 或 0.6.x 条文后没重跑生成器 ⟹ 红）。"""
-    want = gen_pack.build_manifest(gen_pack.apply_shared_edits(B, RT), gen_pack.build_model(T, X, gen_pack.build_branches(RM)), M["content_hash"], gen_pack.build_norms(RT, T, RM), RT.get("ref_only"), list(RT.get("checks") or []) + gen_pack.pending_quantity_checks(T) + gen_pack.G7_CHECKS, RT.get("tool_inputs"), RT.get("console"), RT.get("checks_head"))
+    """清单就是生成器的产物（改 tables.json、model.json、reading_tables.json、读法模板或共用条文后没重跑生成器 ⟹ 红）。"""
+    want = gen_pack.build(B, T, X, RT, RM, M["content_hash"])
     assert json.dumps(want, ensure_ascii=False, indent=2) == json.dumps(M, ensure_ascii=False, indent=2)
 
 
 def test_relations_same_source_as_f1():
-    """CT-M4：F1#1…F1#n 与 0.6.x 条文 F1 的等式一一对应、次序相同（同由 tables.json 生成）。"""
+    """CT-M4：F1#1…F1#n 与条文 F1 的等式一一对应、次序相同（0.8.0 同由 model.json 的 lane 式子生成）。"""
     eqs = F1.split("：", 1)[1].split("；")
     rel = [r for r in M["model"]["relations"] if r["clause"] == "F1"]
-    assert len(rel) == len(eqs) == len(T["facts_formulas"])
+    assert len(rel) == len(eqs) == len(L["facts_formulas"])
     for i, (r, e) in enumerate(zip(rel, eqs), 1):
         assert r["id"] == f"F1#{i}"
         assert f"{r['lhs']} = {r['rhs']}".replace(" * ", " × ").replace(" / ", " ÷ ") == e
+
+
+def test_lane_rows_from_aisles():
+    """0.8.0：排数由巷道数推（不读托盘）。虚构：合计巷道数 5、托盘区二巷道数 1 ⟹ 排数 16、4，合计 20，双深位组 10。"""
+    f = {"合计巷道数": 5, "托盘区二巷道数": 1}
+    for r in M["model"]["relations"]:
+        if r["clause"] == "F1" and r["lhs"] not in f and all(n in f for n in re.findall(r"[一-鿿A-Za-z]+", r["rhs"])):
+            f[r["lhs"]] = eval(r["rhs"], {}, f)
+    assert (f["托盘区一排数"], f["托盘区二排数"], f["合计排数"], f["合计双深位组数"]) == (16, 4, 20, 10)
+    names = [p["name"] for p in M["model"]["params"]]
+    assert not any(re.search("托盘数|托盘平面尺寸|每格每层", n) for n in names) and "巷道宽" not in names
 
 
 def test_relations_extra_only_t11():
@@ -69,16 +89,16 @@ def test_relations_extra_only_t11():
     assert rest == [{"id": "T1.1#1", "clause": "T1.1", "lhs": "立柱根数", "rhs": "立柱片总数 * 2"},
                     {"id": "RD12#1", "clause": "RD12", "lhs": "背交叉面数", "rhs": "2 * 合计巷道数 - 背靠背合用处数"}]
     assert "× 2" in next(n for n in M["norms"] if "（T1.1）" in n)
-    assert "* 2" in next(n for n in M["norms"] if "（RD12）" in n)          # 0.7.2：关系里的数要在所挂条文正文里写明（17 TL-31 ⑫，安装器核）
+    assert "* 2" in next(n for n in M["norms"] if n.split("）", 1)[0].endswith("（RD12"))          # 0.7.2：关系里的数要在所挂条文正文里写明（17 TL-31 ⑫，安装器核）
     for aisles in range(1, 9):                     # 化简与 T3.1 原式逐一相等：合用 s 处、单独 g − s 处（g = 巷道数 − 1）
         for s_ in range(aisles):
             assert 2 * aisles - s_ == s_ + 2 * (aisles - 1 - s_) + 2
 
 
 def test_params_are_d13_names():
-    """参数名照 D13（tables.json 的名册）加立柱根数；关系里的名字都已声明；integers 即 kind 为 integer 的参数。"""
+    """参数名照 D13（lane 换过的名册）加立柱根数、背靠背合用处数与两个列表项；关系里的名字都已声明；integers 即 kind 为 integer 的参数。"""
     names = [p["name"] for p in M["model"]["params"]]
-    assert names == list(T["facts_read"]) + list(T["facts_derived"]) + ["立柱根数", "背靠背合用处数"]
+    assert names == list(L["facts_read"]) + list(L["facts_derived"]) + ["立柱根数", "背靠背合用处数", "背靠背净距", "平面图吊梁"]
     declared = set(names)
     for r in M["model"]["relations"]:
         for side in (r["lhs"], r["rhs"]):
@@ -88,13 +108,14 @@ def test_params_are_d13_names():
 
 
 def test_branches_no_numbers_no_constants():
-    """S5-2：读法不用常量入参与参数入参；编号形如 量名.a；没有 when。0.7.0（drawq 1.5.0）：读法里的数只许是条文定值（G7、T3.1 正文里写着的数），不写图上的数。"""
+    """S5-2：读法不用常量入参与参数入参；编号形如 量名.a；没有 when。67 号条件②：读法里的数只许是条文定值，
+    写在 range=( ) 里、在 G7、T3.1、G9 正文里原样写明，不写图上的数。"""
     ids = [b["id"] for b in M["model"]["branches"]]
     assert len(set(ids)) == len(ids)
+    law = "".join(next(n for n in M["norms"] if f"（{c}）" in n) for c in ("G7", "T3.1", "G9"))
     for b in M["model"]["branches"]:
         assert re.fullmatch(re.escape(b["param"]) + r"\.[a-z]", b["id"]) and set(b) == {"param", "id", "query"}
         assert not re.search(r"%|\$", b["query"]), b["id"]
-        law = next(n for n in M["norms"] if "（G7）" in n) + next(n for n in M["norms"] if "（T3.1）" in n)
         for x in re.findall(r"\d+", b["query"]):
             assert x in law and "range=(" in b["query"], (b["id"], x)
 
@@ -115,17 +136,37 @@ VIEW_CLASSES = {"主视图", "平面图", "侧视图", "立面图", "剖面", "�
 
 
 def test_branches_generic_by_view_class_not_title():
-    """工作流 E（并行工作流 v2）：读法按视图类与角色写——范围只用 units class=（类名取 SPEC §2a 闭集），
-    不用 title=、unit=、region、entity（视图名、单元名、坐标、句柄都是某一张图的）。"""
+    """工作流 E（并行工作流 v2）：读法按视图类与角色写——范围用 units class=（类名取 SPEC §2a 闭集），
+    不用 unit=、region、entity；title= 只许量词典“图名”里、在条文正文原样点名的图名（架构线 72 号裁定：G9 的“一层平面图”）。"""
+    names = RM["量词典"]["图名"]
+    for n in names:
+        assert any(f"“{n}”" in x for x in M["norms"]), n
     for b in M["model"]["branches"]:
         for line in b["query"].split("\n"):
             op = line.split(":", 1)[1].split()
             assert op[0] not in ("region", "entity"), (b["id"], line)
             if op[0] == "units":
                 keys = {t.split("=", 1)[0] for t in op[1:]}
-                assert keys == {"class"}, (b["id"], line)
-                cls = re.search(r'class="([^"]+)"', line).group(1)
-                assert cls in VIEW_CLASSES, (b["id"], cls)
+                assert keys in ({"class"}, {"title"}), (b["id"], line)
+                if keys == {"class"}:
+                    assert re.search(r'class="([^"]+)"', line).group(1) in VIEW_CLASSES, (b["id"], line)
+                else:
+                    assert re.search(r'title="([^"]+)"', line).group(1) in names, (b["id"], line)
+
+
+def test_branches_words_only_from_vocabulary():
+    """架构线 72 号④：读法里出现的词（引号里的名字、标记词、图层词、图名）只许来自量词典与视图类名，多一个词出不了包；
+    图层只写通用词（不写带编号的整个图层名）。量词典里的词都有读法用到（需求清单照它生成）。"""
+    V = RM["量词典"]
+    vocab = set(V["尺寸名"]) | set(V["标记词"]) | set(V["图层词"]) | set(V["图名"]) | VIEW_CLASSES
+    used = set()
+    for b in M["model"]["branches"]:
+        words = re.findall(r'"([^"]*)"', b["query"])
+        assert set(words) <= vocab, (b["id"], set(words) - vocab)
+        used |= set(words)
+    assert (vocab - VIEW_CLASSES) <= used, (vocab - VIEW_CLASSES) - used
+    for w in V["图层词"]:
+        assert not re.search(r"\d", w)
 
 
 def test_branches_are_template_closed_set():
@@ -140,25 +181,28 @@ def test_branches_are_template_closed_set():
 
 
 def test_branches_level_gate():
-    """生成器只收 since 不高于 drawq 的模板：认 1.3.1 时没有 1.4.0 的原语（dims all、mode、group、filter）。"""
+    """生成器只收 since 不高于 drawq 的模板：认 1.3.1 时没有 1.4.0 的原语（dims all、mode、filter、bands）；1.4.0 没有 group 等未并入的原语。"""
     old = gen_pack.build_branches({**RM, "drawq": "1.3.1"})
     assert old and len(old) < len(M["model"]["branches"])
     for b in old:
-        assert not re.search(r"dims all|: mode |: group |: filter |texts match", b["query"]), b
+        assert not re.search(r"dims all|: mode |: filter |: bands ", b["query"]), b
+    assert RM["drawq"] == "1.4.0"
+    for b in M["model"]["branches"]:
+        assert not re.search(r": (group|pick|exclude|card|match) |texts match", b["query"]), b["id"]
 
 
 def test_branches_param_distribution():
-    """0.5.0 读法分布（量词典次序）；立柱根数、背交叉面数不带读法（块名不进包；G7 要别的量的值，包读法给不了参数）；
-    托盘的六个量不读；在德智佳3 上读错的列距众数、列数众数计数、交叉层标记三条不带（负责人 12-06：不确定的不读）。"""
+    """0.8.0 读法分布（量词典次序）：排数由巷道数推（合计巷道数、托盘区二巷道数按名计数），托盘不读，巷道宽分区读；
+    背靠背净距与平面图吊梁是列表项（按成员出行）；立柱根数、背交叉面数、设背交叉的列数、合计排数不带读法。"""
     got = {}
     for b in M["model"]["branches"]:
         got[b["param"]] = got.get(b["param"], 0) + 1
-    assert got == {"总长": 2, "列距": 1, "横梁净长CE": 2, "层段数": 2, "层间距": 2, "下立柱高": 1, "上立柱高": 1, "巷道宽": 2,
-                   "托盘区一架深": 1, "托盘区二架深": 1,
-                   "列数": 3, "合计排数": 1, "设水平交叉拉杆的层数": 1, "设水平交叉拉杆的列数": 1, "背靠背合用处数": 1}
-    assert "立柱根数" not in got and "背交叉面数" not in got
-    assert not any(q.startswith("托盘区") and "托盘" in q[3:] for q in got)
-    assert {"背交叉面数", "立柱根数"} <= set(RM["未带读法"])
+    assert got == {"总长": 1, "列距": 1, "横梁净长CE": 2, "层段数": 2, "层间距": 2, "下立柱高": 1, "上立柱高": 1,
+                   "托盘区一架深": 1, "托盘区二架深": 1, "托盘区一巷道宽": 1, "托盘区二巷道宽": 1, "合计巷道数": 1, "托盘区二巷道数": 1,
+                   "列数": 2, "设水平交叉拉杆的层数": 1, "设水平交叉拉杆的列数": 1, "背靠背合用处数": 1, "背靠背净距": 1, "平面图吊梁": 1}
+    assert {"立柱根数", "背交叉面数", "设背交叉的列数", "合计排数"} <= set(RM["未带读法"])
+    lists = [b["param"] for b in M["model"]["branches"] if b["query"].split("\n")[-1].split(":", 1)[1].split()[0] == "list"]
+    assert lists == ["背靠背净距", "平面图吊梁"]
 
 
 # ---------------------------------------------------------------- 读图器落地 D-2
@@ -177,7 +221,6 @@ K4 = [
     "[定义] （RD6）读数表过期：导出的读数表所对的图纸与本任务的图纸不是同一份。过期的读数表不用，告知发起人重新导出。",
     "[约束] （RD7）量清单里的量，只用取数回执的读数表；不得再用别的工具单独取同一个量。",
     "[约束] （RD8）量清单里没有的量，才用查询工具单独取。",
-    "[约束] （RD9）标准库入库不在任务里做：任务的工具清单不选入库工具 stdlib.ingest；构件卡随认件工具带，任务不附卡文件，认件只用 stdlib.match（只交图纸）。",
 ]
 
 
@@ -196,18 +239,19 @@ def test_reading_template_columns_verbatim_receipt_block():
 
 
 def test_own_norms():
-    """D-2 ③④：专有条文 RD1–RD10，条文号不与共用条文撞号；每条合条目体例、不带占位。RD1 模板句（12-03 定稿）；RD2–RD8 K-4 定稿句，
-    其中 RD3 0.6.0 按架构评审 G5 改写；RD9 ingest 不进任务；RD10 由生成器按主件名单与件类数量来源写。"""
+    """D-2 ③④：专有条文 RD1–RD14（0.8.0 去掉 RD9：这一轮不用认件），条文号不与共用条文撞号；每条合条目体例、不带占位。RD1 模板句（12-03 定稿）；
+    RD2–RD8 K-4 定稿句；RD10 由生成器按主件名单写；RD12 数量算式；RD13 背交叉连接件与天轨吊梁；RD14 同一量几条读法读数不一时不挑。"""
     own = M["norms"][NB:]
-    assert len(own) == 12
     shared_ids = set(re.findall(r"^\[[^\]]+\] （([^）]+)）", "\n".join(B["norms"]), re.M))
-    for i, n in enumerate(own, 1):
+    nums = [int(re.match(r"^\[[^\]]+\] （RD(\d+)）", n).group(1)) for n in own]
+    assert nums == [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14]
+    for n in own:
         assert NORM_FORM.fullmatch(n) and PENDING not in n, n
-        assert f"（RD{i}）" in n and f"RD{i}" not in shared_ids
-    assert own[1:9] == K4
-    assert own[9] == gen_pack.source_norm(T, RM)
-    assert own[10].startswith("[形态] （RD11）")
-    assert own[11] == gen_pack.quantity_norm(T)
+    assert not shared_ids & {f"RD{i}" for i in nums}
+    assert own[1:8] == K4
+    assert own[8] == gen_pack.source_norm(L, RM)
+    assert own[9].startswith("[形态] （RD11）")
+    assert own[10] == gen_pack.quantity_norm(L)
 
 
 def test_quantity_source_every_master_part_once():
@@ -230,10 +274,41 @@ def test_rd3_quantities_only_refs():
     assert "$expr" in rd3 and "$ref" in rd3 and "不得手填数" in rd3 and "不得估" in rd3
 
 
-def test_rd9_ingest_not_in_task():
-    """架构评审 第三节第 1 条：入库工具不进任务的工具清单。"""
-    rd9 = next(n for n in M["norms"] if "（RD9）" in n)
-    assert "stdlib.ingest" in rd9 and "stdlib.match" in rd9
+def test_no_stdlib_this_round():
+    """69 号：这一轮域包不接规格库——RD9（认件）去掉，控制台只带 drawq.readings。"""
+    assert not any("（RD9）" in n for n in M["norms"])
+    assert "stdlib" not in json.dumps(M["console"])
+
+
+def test_unread_goes_to_problem_table_not_guessed():
+    """负责人 12-08“不确定的量不猜”（72 号补二）：读不出的量进问题表、不估值、不拿别的量顶替；同一量几条读法读数不一时不挑（72 号补）。"""
+    rd = {c: next(n for n in M["norms"] if n.split("）", 1)[0].endswith(f"（{c}")) for c in ("RD3", "RD5", "RD12", "RD13", "RD14")}
+    assert "留空并写进问题表" in rd["RD5"] and "不得自行估算或从别处抄" in rd["RD5"]
+    assert "不得估" in rd["RD3"] and "不得填 1 或估一个数" in rd["RD12"] and "不拿托盘尺寸推架深" in rd["RD12"]
+    assert "数量留空，写进问题表" in rd["RD13"]
+    assert "不挑其中一个" in rd["RD14"] and "留空，写进问题表" in rd["RD14"]
+
+
+def test_rd13_unnamed_rows_algorithm():
+    """0.8.0 RD13：背交叉连接件与天轨吊梁的算法照 T3.1、T3.2、T4.1、T9；数全是虚构的。
+    虚构：立柱总高 12000、设背交叉的列数 4、合计巷道数 4、背靠背净距逐处 700、500、700；巷道宽两区 1500、1400。"""
+    import math
+    H, cols, aisles, nets = 12000, 4, 4, [700, 500, 700]
+    layers = math.floor(H / 2775) + 1
+    edge, mid = cols / 2 * 2 * layers, cols / 2 * layers
+    faces = 2 * aisles - len(nets)
+    assert (layers, edge, mid, faces) == (5, 20, 10, 5)
+    groups = list(dict.fromkeys(nets))                                 # 值相同的归一组，按第一次出现的次序编号
+    assert groups == [700, 500] and [nets.count(g) * edge for g in groups] == [40, 20]
+    assert ((faces - len(nets)) * edge, (faces - len(nets)) * mid) == (40, 20)
+    w1, w2 = 1500, 1400
+    spec = lambda x: x - 100 if x > 5000 else (x + 10 if x in (w1, w2) else x)
+    assert [spec(x) for x in (1400, 1500, 1650, 6200)] == [1410, 1510, 1650, 6100]
+    rd13 = next(n for n in M["norms"] if "（RD13）" in n)
+    for k in ("2775", "169", "5000", "- 100", "+ 10", "countif(readings.value,"):
+        assert k in rd13, k
+    t9 = next(n for n in M["norms"] if "（T9）" in n)
+    assert all(x in t9 for x in ("2775", "169", "吊梁端部扣减 100", "短吊梁加长 10"))
 
 
 _TABLE = next((p for p in ([Path(os.environ["MENGOS_TABLE_SRC"])] if os.environ.get("MENGOS_TABLE_SRC") else [])
@@ -268,15 +343,19 @@ def test_e11_tool_inputs_reads_from_branches():
     """E11（17 TL-31 tool_inputs）：只这一段；from 指得到 model.branches，fields 三个包字段每条读法都有。"""
     assert M["tool_inputs"] == [{"tool": "drawq.readings", "at": "/reads", "from": "/model/branches",
                                  "fields": {"key": "id", "name": "param", "query": "query"}}]
-    assert list(M)[-2] == "tool_inputs" and list(M)[-3] == "ref_only"
+    assert list(M)[-3:] == ["tool_inputs", "console", "drawings_by_tool"] and list(M)[-4] == "ref_only"
     for b in M["model"]["branches"]:
         assert all(k in b for k in ("id", "param", "query")) and "$" not in b["query"]
 
 
 def test_sc1_console_is_drawq_console():
-    """S-C1（EG-5，17 TL-31 console）：只这一段，排在最后；drawq.readings 与 stdlib.match（0.6.0：认件、非标件人工命名存卡在任务页右侧交互，负责人 12-07）对应超级线控制台 drawq-console。"""
-    assert M["console"] == {"id": "drawq-console", "tools": ["drawq.readings", "stdlib.match"]}
-    assert list(M)[-1] == "console"
+    """S-C1（EG-5，17 TL-31 console）：drawq.readings 对应超级线控制台 drawq-console；0.8.0 不带认件（69 号）。"""
+    assert M["console"] == {"id": "drawq-console", "tools": ["drawq.readings"]}
+
+
+def test_drawings_by_tool():
+    """62 号、#1131：图纸这类附件由工具读、不进模型；只认 true，排在最后（计入 tools lock）。"""
+    assert M["drawings_by_tool"] is True and list(M)[-1] == "drawings_by_tool"
 
 
 def test_head_checks_missing_sheets_first():
@@ -330,7 +409,7 @@ def test_pending_quantity_checks_reproduce_hq_answers():
 
 def test_rd12_lists_every_quantity_formula():
     """0.6.4 RD12：22 个主件的数量算式逐条写进条文，与核对项的算式逐字相同；横梁 1–4 的型号与深位次序与图纸号模板一致。"""
-    rd12 = next(n for n in M["norms"] if "（RD12）" in n)
+    rd12 = next(n for n in M["norms"] if n.split("）", 1)[0].endswith("（RD12"))
     assert len(T["quantity_formulas"]) == 22
     for q in T["quantity_formulas"]:
         assert f"{q['cell'].split('/')[1]} = {q['formula']}" in rd12
@@ -348,7 +427,7 @@ def test_g7_checks_reproduce_hq_back_faces():
     f = {"合计巷道数": 6, "背靠背合用处数": 4}
     assert ev(face.split(" = ", 1)[1], f) == 8 and ev(cap.split(" = ", 1)[1], f) == 4
     assert ev(cap.split(" = ", 1)[1], {"合计巷道数": 1, "背靠背合用处数": 5}) == 0      # 德智佳3 那样读多了 ⟹ 自检不过
-    rd12 = next(n for n in M["norms"] if "（RD12）" in n)
+    rd12 = next(n for n in M["norms"] if n.split("）", 1)[0].endswith("（RD12"))
     assert "托盘区一立柱拉杆斜撑 的长度 = round(sqrt(" in rd12 and "排布事实/合计巷道数/值 * 2 - 排布事实/背靠背合用处数/值" in rd12
 
 
@@ -356,7 +435,7 @@ def test_relation_numbers_stated_in_clause_like_installer():
     """0.7.2：照安装器（engine/tools/installer/norms.ts packageModelProblem，17 TL-31 ⑫）：关系两边的数都要在所挂条文正文里写明。"""
     num = re.compile(r"(?<![A-Za-z0-9.])\d+(?:\.\d+)?")
     for r in M["model"]["relations"]:
-        text = next(n for n in M["norms"] if f"（{r['clause']}）" in n)
+        text = next(n for n in M["norms"] if n.split("）", 1)[0].endswith(f"（{r['clause']}"))       # 照安装器 clauseTexts：按条号开头认
         stated = {float(x) for x in num.findall(text.split("）", 1)[1])}
         for side in (r["lhs"], r["rhs"]):
             for x in re.findall(r"(?<![A-Za-z0-9_.一-鿿])\d+(?:\.\d+)?", side):
