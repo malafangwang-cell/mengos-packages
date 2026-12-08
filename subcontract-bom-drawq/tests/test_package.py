@@ -321,7 +321,7 @@ def test_rd13_unnamed_rows_algorithm():
     assert [spec(x) for x in (1400, 1500, 1650, 4999, 5000, 6200)] == [1410, 1510, 1650, 4999, 4900, 6100]
     assert [spec(x, 1) for x in (1400, 1500, 5000, 5500)] == [1400, 1510, 5000, 5400]
     rd13 = next(n for n in M["norms"] if "（RD13）" in n)
-    for k in ("2775", "169", "长吊梁下限", "2 * 2 *", "托盘区二巷道数/值 > 0", "- 100", "+ 10", "只数这几行", "有几行写几项", "背靠背净距.a", "平面图水平吊梁", "平面图竖直吊梁"):
+    for k in ("2775", "169", "长吊梁下限", "2 * 2 *", "托盘区二巷道数/值 > 0", "- 100", "+ 10", "数量格留空", "现行读法数不出", "背靠背净距.a", "平面图水平吊梁", "平面图竖直吊梁"):
         assert k in rd13, k
     t9 = next(n for n in M["norms"] if "（T9）" in n)
     assert all(x in t9 for x in ("2775", "169", "吊梁端部扣减 100", "短吊梁加长 10"))
@@ -500,22 +500,12 @@ def test_constants_have_provenance():
     assert sorted(k["值"] for k in KV["定值"] if k["状态"] != "计成绩") == ["10", "100", "169"]
 
 
-def test_back_to_back_count_only_within_its_rows():
-    """0.8.2（73 号第 2 处）：处数只在背靠背净距那几行里数：if 逐行相加，不用 countif 数整张读数表；示例式子表格公式认得。
-    虚构：背靠背净距三行 700、500、700，另有一个别的量碰巧也是 700。"""
+def test_back_to_back_count_not_hand_built():
+    """0.9.3（88 号补、重跑线程实测 table 2.7.2）：格公式里 countif 与“if 逐行相加”都算不出（if 的两支不收数字常数），
+    列公式算出的格又不能被别的格公式引用。所以双边、双中的数量格不再让模型拼算式：留空进问题表，等 drawq 能按值分组。"""
     rd13 = next(n for n in M["norms"] if "（RD13）" in n)
-    assert "countif" not in rd13
-    nets, other = [700, 500, 700], [700]
-    assert sum(1 if v == 700 else 0 for v in nets) == 2 and (nets + other).count(700) == 3     # 只数本列表不会多数
-    term = re.search(r"各写一项 (if\(读数表/<该行的 \$id>/value = 排布事实/背靠背净距k/值, 1, 0\))", rd13).group(1)
-    ex = " + ".join([term] * 3)                  # 0.9.3：示例式子删了（88 号缩短），照项的写法拼三行
-    assert ex.count("if(") == 3 and ex.count(" + ") == 2
-    if _TABLE is not None:
-        sys.path.insert(0, str(_TABLE))
-        import formula as TF
-        src = re.sub(r"<[^>]+>", "k_000000000001", ex)
-        node = TF.parse(src, lambda n: ("col", n), lambda s, r, c: ("loc", s, r, c), None, lambda p: ("loc", p))
-        assert node is not None
+    assert "countif" not in rd13 and ", 1, 0)" not in rd13
+    assert "这两行的数量格留空，写进问题表" in rd13 and "不手数、不估" in rd13
 
 
 PART_INFO = re.compile(r"BZ\d|Q235|C40\*29|φ25\*|YB120|10#角钢|445\*400|345\*252|110\*40\*4|100\*95\*1|60\*40\*1\.5|40\*40\*1\.5")
@@ -597,3 +587,45 @@ def test_093_length_rows_checked():
     for c in lc:
         name, expr = re.fullmatch(r"cell 排布事实/(.+)长度/值 = (.+)", c).groups()
         assert f"{name} 的长度 = {expr}" in rd12, name
+
+
+def _table_pkg():
+    import glob
+    c = [os.environ["MENGOS_TABLE_PKG"]] if os.environ.get("MENGOS_TABLE_PKG") else sorted(glob.glob(os.path.expanduser("~/.mengos/packages/table/2.7.*")) + glob.glob("/home/user/stack/packages/table/2.7.*"))
+    return next((p for p in reversed(c) if os.path.isfile(os.path.join(p, "table_tool.py"))), None)
+
+
+def test_093_model_formulas_computed_by_table_tool():
+    """0.9.3（架构线 04:13Z）：条文里让模型写的每一种表格公式，真交表格工具（table 2.7.x）算一遍，一格都不能算不出。
+    排布事实的数全是虚构的；列只写标题（RD11）；引用照 RD11 写表名/行名/列名，读数表单个量按读法号、列表项按 $id。"""
+    import subprocess, tempfile
+    pkg = _table_pkg()
+    if pkg is None:
+        pytest.skip("没有装 table 2.7.x（设 MENGOS_TABLE_PKG）")
+    norms = {TAG(n): n for n in M["norms"]}
+    exprs = [f["formula"] for f in T["quantity_formulas"]]                                   # RD12 数量
+    exprs += [c.split(" = ", 1)[1] for c in gen_pack.length_checks(T)]                       # RD12 长度
+    exprs += re.findall(r"\$expr“([^”]+)”", norms["RD12"] + norms["RD13"])                   # RD12、RD13 里写给模型的式子
+    exprs += [e.strip() for e in re.findall(r"= ((?:floor\(|\(排布事实|排布事实/)[^，；。、“”（]+)", norms["RD13"].split("② ")[0])]   # RD13 ① 的连接件算式
+    exprs = [re.sub(r"<[^>]*\$id>", "k_000000000001", e).replace("天轨吊梁k", "天轨吊梁1").replace("背靠背净距k", "背靠背净距1") for e in exprs]
+    names = sorted({n for e in exprs for n in re.findall(r"排布事实/([^/]+)/值", e)})
+    fake = {n: 7 + 13 * i for i, n in enumerate(names)}
+    fake.update({"托盘区二巷道数": 1, "立柱总高": 12000, "设背交叉的列数": 4, "合计巷道数": 4, "背靠背合用处数": 2})
+    rows = [{"$id": f"f{i}", "项名": n, "值": fake[n]} for i, n in enumerate(names)]
+    rows += [{"$id": f"x{i}", "项名": f"式{i}", "值": {"$expr": e}} for i, e in enumerate(exprs) if "总清单/" not in e]
+    qty = [{"$id": f"p{i}", "产品名称": f["cell"].split("/")[1], "数量": {"$expr": f["formula"]}} for i, f in enumerate(T["quantity_formulas"])]
+    rd = {"id": "readings", "name": "读数表", "columns": [{"key": "name", "title": "name"}, {"key": "how", "title": "how"}, {"key": "value", "title": "value", "type": "number"}],
+          "rows": [{"$id": "k_000000000001", "name": "背靠背净距#1", "how": "背靠背净距.a", "value": 600}, {"$id": "k_000000000002", "name": "总长", "how": "总长.a", "value": 9000}]}
+    sheets = [rd, {"name": "排布事实", "columns": [{"title": "项名"}, {"title": "值", "type": "number"}], "rows": rows},
+              {"name": "总清单", "columns": [{"title": "产品名称"}, {"title": "数量", "type": "number"}], "rows": qty
+               + [{"$id": "q_x", "产品名称": "引式", "数量": {"$expr": e}} for e in exprs if "总清单/" in e][:1]},
+              {"name": "单格", "columns": [{"title": "项名"}, {"title": "值", "type": "number"}], "rows": [{"$id": "r1", "项名": "读法号", "值": {"$expr": "读数表/总长.a/value"}}]}]
+    wd = tempfile.mkdtemp()
+    env = {"tool": "table.build", "payload": {"table": {"title": "自测", "sheets": sheets}}, "workdir": wd}
+    py = os.path.join(pkg, ".venv/bin/python")
+    r = subprocess.run([py if os.path.exists(py) else sys.executable, os.path.join(pkg, "table_tool.py")],
+                       input=json.dumps(env, ensure_ascii=False) + "\n", capture_output=True, text=True, cwd=pkg)
+    out = json.loads(r.stdout)
+    assert out.get("ok"), out
+    assert out["output"].get("unfilled") == [], out["output"].get("unfilled")
+    assert len(exprs) >= 40, len(exprs)
