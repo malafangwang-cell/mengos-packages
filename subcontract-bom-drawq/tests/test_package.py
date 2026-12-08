@@ -29,7 +29,7 @@ F1 = next(n for n in M["norms"] if "（F1）" in n)
 
 
 def test_identity():
-    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.9.0", "beta", ["table"])
+    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.9.1", "beta", ["table"])
     assert M["tools"] == [] and M["types"] == [] and M["tools_lock"] == {"covers": []}
 
 
@@ -529,6 +529,12 @@ def test_package_holds_method_not_part_info():
             assert r["type"] in clause[r["clause"]], (r["cell"], r["type"])
     types = {r.get("type") for r in gen_pack.rows_of(RR)}
     assert {"横梁A-C型", "横梁B-C型", "∅38拉杆A型", "背拉接地件A型", "∅25拉杆A型"} <= types
+    # 0.9.1（81 号）：库里那张 ∅38 卡只标斜拉；水平拉杆、接地拉杆不注件型（不查卡，留空进问题表）
+    typ = {r["cell"]: r.get("type") for r in gen_pack.rows_of(RR)}
+    assert typ["总清单/背交叉斜拉杆/数量"] == "∅38拉杆A型"
+    assert typ["总清单/背交叉水平拉杆/数量"] is None and typ["总清单/背交叉接地拉杆/数量"] is None
+    t32 = clause["T3.2"]
+    assert "（∅38 斜拉杆是 ∅38拉杆A型）" in t32 and "水平拉杆、接地拉杆都是" not in t32
 
 
 def test_rd15_lookup_rules():
