@@ -29,7 +29,7 @@ F1 = next(n for n in M["norms"] if "（F1）" in n)
 
 
 def test_identity():
-    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.9.2", "beta", ["table"])
+    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.9.3", "beta", ["table"])
     assert M["tools"] == [] and M["types"] == [] and M["tools_lock"] == {"covers": []}
 
 
@@ -44,7 +44,7 @@ def test_shared_norms_and_checks_identical_to_base():
     bm = {TAG(n): n for n in B["norms"]}
     assert [TAG(n) for n in M["norms"][:NB]] == [TAG(n) for n in B["norms"] if TAG(n) not in dropped]
     diff = [TAG(n) for n in M["norms"][:NB] if n != bm[TAG(n)]]
-    assert diff == ["D8", "R7.0", "R8.1", "R8.2", "D13", "F1", "G1", "G2", "G3", "G5", "G9", "T1.1", "T1.3", "T2.1", "T2.2", "T3.2"]
+    assert diff == ["D8", "R2.5", "R2.6", "R7.0", "R8.1", "R8.2", "D13", "F1", "G1", "G2", "G3", "G5", "G9", "T1.1", "T1.3", "T2.1", "T2.2", "T3.2"]
     d13 = next(n for n in M["norms"] if TAG(n) == "D13")
     assert "读出量（按 G 开头的读图规则读，值格用出表式子引用读数表的格；" in d13 and "托盘数" not in d13 and "托盘区二巷道数" in d13
     assert F1.split("：", 1)[1] == "；".join(gen_pack._eq(f) for f in L["facts_formulas"])
@@ -105,7 +105,7 @@ def test_relations_extra_only_t11():
 def test_params_are_d13_names():
     """参数名照 D13（lane 换过的名册）加立柱根数、背靠背合用处数与两个列表项；关系里的名字都已声明；integers 即 kind 为 integer 的参数。"""
     names = [p["name"] for p in M["model"]["params"]]
-    assert names == list(L["facts_read"]) + list(L["facts_derived"]) + ["立柱根数", "背靠背合用处数", "背靠背净距", "平面图长线", "平面图吊梁"]
+    assert names == list(L["facts_read"]) + list(L["facts_derived"]) + ["立柱根数", "背靠背合用处数", "背靠背净距", "平面图长线", "平面图水平吊梁", "平面图竖直吊梁"]
     declared = set(names)
     for r in M["model"]["relations"]:
         for side in (r["lhs"], r["rhs"]):
@@ -206,15 +206,15 @@ def test_branches_param_distribution():
         got[b["param"]] = got.get(b["param"], 0) + 1
     assert got == {"总长": 1, "列距": 1, "横梁净长CE": 2, "层段数": 2, "层间距": 2, "下立柱高": 1, "上立柱高": 1,
                    "托盘区一架深": 1, "托盘区二架深": 1, "托盘区一巷道宽": 1, "托盘区二巷道宽": 1, "合计巷道数": 1, "托盘区二巷道数": 1,
-                   "列数": 2, "设水平交叉拉杆的层数": 1, "设水平交叉拉杆的列数": 1, "背靠背合用处数": 1, "背靠背净距": 1, "平面图长线": 1, "平面图吊梁": 1}
+                   "列数": 2, "设水平交叉拉杆的层数": 1, "设水平交叉拉杆的列数": 1, "背靠背合用处数": 2, "背靠背净距": 2, "平面图长线": 1, "平面图水平吊梁": 1, "平面图竖直吊梁": 1}
     assert {"立柱根数", "背交叉面数", "设背交叉的列数", "合计排数"} <= set(RM["未带读法"])
     lists = [b["param"] for b in M["model"]["branches"] if b["query"].split("\n")[-1].split(":", 1)[1].split()[0] == "list"]
-    assert lists == ["背靠背净距", "平面图长线", "平面图吊梁"]
+    assert lists == ["背靠背净距", "背靠背净距", "平面图长线", "平面图水平吊梁", "平面图竖直吊梁"]
     # 0.9.2：巷道方向由读法给（G9）：平面图长线不筛图层与方向，长度不小于总长；G9 写明方向不一或没有行时吊梁不写、进问题表
     q = next(b["query"] for b in M["model"]["branches"] if b["param"] == "平面图长线")
     assert "segs in=@u" in q and "range=(@t, @h)" in q and "dir" not in q and "layer" not in q
     g9 = next(n for n in M["norms"] if TAG(n) == "G9")
-    assert "平面图长线各行的方向" in g9 and "巷道方向定不了" in g9 and "竖直”" not in g9
+    assert "平面图长线各行的方向" in g9 and "取哪一张见 RD13" in g9 and "竖直”" not in g9
 
 
 # ---------------------------------------------------------------- 读图器落地 D-2
@@ -229,7 +229,7 @@ K4 = [
     "[约束] （RD2）读数表的数只许整块引用取数工具的回执，不得逐格填写，不得改写。",
     "[约束] （RD3）总清单与各分部表的数量格只写格公式 {\"$expr\": 式} 或回执引用 {\"$ref\": 回执id#路径}，不得手填数：由排布推算的件，式子只引排布事实表的格（R6.4、RD10）；图上逐件的件，引认件回执里那张卡的件数。引到的格或回执行读不出时，这一格留空并写进问题表（RD5、R9.3），不得估。",
     "[定义] （RD4）读数表有待办：取数回执的未填项清单不为空。",
-    "[约束] （RD5）读数表有待办时，缺的量不得自行估算或从别处抄，留空并写进问题表。图上能读的量（尺寸、文字、图层、视图里画的东西）和条文已写明算法、定值的，不问发起人，自己读、照条文算；只有图上和条文都没有、必须由发起人定的事（如客户口径）才问，一次问齐。条文已定、不要问的：T9 的定值、横梁 X 值与深位次序、斜撑节距与扣减、背靠背净距与背交叉面的算法、交付哪些表（总清单、排布事实与各分部表）。",
+    "[约束] （RD5）读数表有待办时，缺的量不得自行估算或从别处抄，留空并写进问题表。图上能读的量（尺寸、文字、图层、视图里画的东西）和条文已写明算法、定值的，不问发起人，自己读、照条文算；只有图上和条文都没有、必须由发起人定的事（如客户口径）才问，一次问齐。条文已定、不要问的：T9 的定值；立柱拉杆的横撑、斜撑根数与长度（T1.3 写明）；横梁 X 值、深位次序与四行的分法（T2.1 写明）；背靠背净距与背交叉面的算法；产品编号的写法（R2.5）；交付哪些表（总清单、排布事实、各分部表与问题表）。",
     "[定义] （RD6）读数表过期：导出的读数表所对的图纸与本任务的图纸不是同一份。过期的读数表不用，告知发起人重新导出。",
     "[约束] （RD7）量清单里的量，只用取数回执的读数表；不得再用别的工具单独取同一个量。",
     "[约束] （RD8）量清单里没有的量，才用查询工具单独取。",
@@ -321,7 +321,7 @@ def test_rd13_unnamed_rows_algorithm():
     assert [spec(x) for x in (1400, 1500, 1650, 4999, 5000, 6200)] == [1410, 1510, 1650, 4999, 4900, 6100]
     assert [spec(x, 1) for x in (1400, 1500, 5000, 5500)] == [1400, 1510, 5000, 5400]
     rd13 = next(n for n in M["norms"] if "（RD13）" in n)
-    for k in ("2775", "169", "长吊梁下限", "2 * 2 *", "托盘区二巷道数/值 > 0", "- 100", "+ 10", "背靠背净距那几行里数", "一行不漏"):
+    for k in ("2775", "169", "长吊梁下限", "2 * 2 *", "托盘区二巷道数/值 > 0", "- 100", "+ 10", "只数这几行", "有几行写几项", "背靠背净距.a", "平面图水平吊梁", "平面图竖直吊梁"):
         assert k in rd13, k
     t9 = next(n for n in M["norms"] if "（T9）" in n)
     assert all(x in t9 for x in ("2775", "169", "吊梁端部扣减 100", "短吊梁加长 10"))
@@ -385,7 +385,8 @@ def test_head_checks_missing_sheets_first():
     parts = ["01立柱", "02横梁", "03背交叉", "04吊梁、天轨", "05三脚架", "06地轨", "07撞头"]
     assert head[2:9] == [f"rows sheet={p} min=1" for p in parts]
     # 0.6.2：标准件表、问题表的 min=0 去掉（e2e-0.6.1 会签图第 7 轮丢了问题表那条，GATE 拒掉更好的版本）
-    assert not any(h.endswith("min=0") for h in head)
+    # 0.9.3（88 号）：问题表这一条加回来，只要求表在，不要求行数（第三轮 51 条全过后没有问题表）
+    assert [h for h in head if h.endswith("min=0")] == ["rows sheet=问题表 min=0"]
     assert head[9].startswith("optional ") and head[9].endswith(" sheet=*")
 
 
@@ -506,7 +507,8 @@ def test_back_to_back_count_only_within_its_rows():
     assert "countif" not in rd13
     nets, other = [700, 500, 700], [700]
     assert sum(1 if v == 700 else 0 for v in nets) == 2 and (nets + other).count(700) == 3     # 只数本列表不会多数
-    ex = re.search(r"例如三行时写 \$expr“(.+?)”", rd13).group(1)
+    term = re.search(r"各写一项 (if\(读数表/<该行的 \$id>/value = 排布事实/背靠背净距k/值, 1, 0\))", rd13).group(1)
+    ex = " + ".join([term] * 3)                  # 0.9.3：示例式子删了（88 号缩短），照项的写法拼三行
     assert ex.count("if(") == 3 and ex.count(" + ") == 2
     if _TABLE is not None:
         sys.path.insert(0, str(_TABLE))
@@ -550,3 +552,48 @@ def test_rd15_lookup_rules():
               "两条路给的卡号不同", "对上不止一张卡", "写进问题表", "不加行", "不引件表的 count"):
         assert k in rd15, k
     assert "test" not in rd15 and not PART_INFO.search(rd15)
+
+
+def test_093_columns_and_refs_one_name():
+    """0.9.3（88 号）：列只写标题、一列一个名字。示例与算式里出现的列名都在定死的列名单里（R1.1 的 13 列、D13 的项名与值、读数表的 value）；
+    排布事实没有“取数/算式”列；算式里引排布事实与总清单的格不写 $id。"""
+    r11 = next(n for n in M["norms"] if TAG(n) == "R1.1")
+    cols = r11.split("依次为：", 1)[1].split("。", 1)[0].split("、")
+    assert len(cols) == 13
+    d13 = next(n for n in M["norms"] if TAG(n) == "D13")
+    assert "列为项名、值（值格直接写算式）" in d13 and "取数/算式" not in "\n".join(M["norms"])
+    allowed = set(cols) | {"项名", "值", "value"}
+    rd11 = next(n for n in M["norms"] if TAG(n) == "RD11")
+    for c in re.findall(r'\{"title": "([^"]+)"\}', rd11):
+        assert c in allowed, c
+    for r in [json.loads(x) for x in re.findall(r"\{\"\$id\".*?\}\}", rd11)]:
+        assert set(r) - {"$id"} <= allowed, r
+    text = "\n".join(n for n in M["norms"] if TAG(n) in ("RD11", "RD12", "RD13")) + "\n" + "\n".join(M["checks"][0]["expect"])
+    refs = re.findall(r"(?:排布事实|总清单|读数表)/[^/\s,()“”]+/([^\s,()“”、。；，（）\"]+)", text)
+    assert refs and set(refs) <= allowed, set(refs) - allowed
+    assert not re.search(r"(?:排布事实|总清单)/[pf]\d", text)
+    assert '"key"' not in rd11 and "不写 key" in rd11
+
+
+def test_093_hanger_lists_by_lane_direction():
+    """0.9.3（88 号退路一）：吊梁读法水平、竖直对称各一条（drawq 1.4.0 的方向只能写字面）；RD13 写死对照：长线竖直取水平吊梁、长线水平取竖直吊梁；方向不一或没有长线时不写、进问题表。"""
+    q = {b["param"]: b["query"] for b in M["model"]["branches"]}
+    assert "dir=水平" in q["平面图水平吊梁"] and "dir=竖直" in q["平面图竖直吊梁"]
+    assert q["平面图水平吊梁"].replace("dir=水平", "") == q["平面图竖直吊梁"].replace("dir=竖直", "")
+    rd13 = next(n for n in M["norms"] if TAG(n) == "RD13")
+    assert "都是竖直，取读数表里平面图水平吊梁的各组；都是水平，取平面图竖直吊梁的各组" in rd13
+    assert "天轨吊梁各行不写，写进问题表" in rd13 and "垂直的那些组" not in rd13
+    # 背靠背净距按名读在前，值域读法留作后备
+    b = [x["id"] for x in M["model"]["branches"] if x["param"] in ("背靠背净距", "背靠背合用处数")]
+    assert b == ["背靠背合用处数.a", "背靠背合用处数.b", "背靠背净距.a", "背靠背净距.b"]
+    assert 'name="背靠背净距"' in q["背靠背净距"] or any('name="背靠背净距"' in x["query"] for x in M["model"]["branches"] if x["id"] == "背靠背净距.a")
+
+
+def test_093_length_rows_checked():
+    """0.9.3（88 号补）：要算长度的规格，各生成一条“排布事实/件名长度/值”核对项，算式与 RD12 的长度算式同一条（同源 text_templates）。"""
+    lc = gen_pack.length_checks(T)
+    assert len(lc) == 8 and all(c in M["checks"][0]["expect"] for c in lc)
+    rd12 = next(n for n in M["norms"] if TAG(n) == "RD12")
+    for c in lc:
+        name, expr = re.fullmatch(r"cell 排布事实/(.+)长度/值 = (.+)", c).groups()
+        assert f"{name} 的长度 = {expr}" in rd12, name
