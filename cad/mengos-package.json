@@ -1,16 +1,18 @@
 {
   "package": "cad",
-  "version": "2.8.1",
+  "version": "2.9.0",
   "publisher": "mengos",
   "scope": "public",
-  "title": "三维零件建模",
+  "title": "三维零件与装配建模",
+  "summary": "做可以加工或 3D 打印的三维零件，并把多个零件装成整机：给出测量值、明细表、干涉检查和 STEP 等文件。",
   "tool_titles": {
     "cad.build": "建三维零件模型",
     "cad.check": "核对零件尺寸与特征",
     "cad.export": "导出零件加工与图纸文件",
-    "cad.compare": "比较零件改前改后的特征表"
+    "cad.compare": "比较零件改前改后的特征表",
+    "cad.assemble": "装配多个零件"
   },
-  "content_hash": "746d7f24e48e48048a1d6636c812bba521f05bf2f08a145b08648ba222562a57",
+  "content_hash": "7e4a7303ac896f9e476d1138633ad1ac9c6ea076ef16e68b561f4c8b1f7608ec",
   "types": [
     {
       "name": "cad_model",
@@ -34,7 +36,57 @@
       "parent": "cad_model",
       "kind": "deliverable",
       "title": "零件三维模型",
-      "note": "单个零件。继承 cad_model 的 realizes 与渲染器。cad v2 只产出零件，不产出装配体"
+      "note": "单个零件。继承 cad_model 的 realizes 与渲染器。"
+    },
+    {
+      "name": "cad_assembly",
+      "parent": "cad_model",
+      "kind": "deliverable",
+      "title": "装配体",
+      "realizes": [
+        "multi_part_assembly"
+      ],
+      "renderer": {
+        "full": "renderer/assembly/index.html",
+        "embed": "renderer/assembly/index.html",
+        "status": "装配页渲染器，按渲染器契约 v0.4（产出台与分享页共用；只靠交付档文件画）"
+      },
+      "share": {
+        "view_roles": [
+          {
+            "role": "model.view"
+          },
+          {
+            "role": "drawing",
+            "media_type": "image/svg+xml"
+          },
+          {
+            "role": "table.bom"
+          },
+          {
+            "role": "assembly.params"
+          },
+          {
+            "role": "assembly.checks.summary"
+          }
+        ],
+        "product_roles": [
+          {
+            "role": "model.exact"
+          },
+          {
+            "role": "drawing",
+            "media_type": "image/vnd.dxf"
+          }
+        ]
+      },
+      "note": "多个零件按摆位装在一起的三维装配体，带零件明细表、干涉检查与装配三视图。用自己的装配页渲染器（分享要契约 0.4），参数区默认折叠"
+    },
+    {
+      "name": "cad_assembly_plan",
+      "parent": null,
+      "kind": "value",
+      "note": "装配计划：若干零件计划与一张摆位表"
     },
     {
       "name": "cad_plan",
@@ -78,6 +130,8 @@
       "geometry.py",
       "checker.py",
       "cad_tool.py",
+      "assembly.py",
+      "assembly_draw.py",
       "pyproject.toml",
       "uv.lock",
       "registration.json"

@@ -277,7 +277,7 @@ def _dim_lines(V, H):
 
 
 # ---------------------------------------------------------------- DXF
-def to_dxf(D, backref=None):
+def to_dxf(D):
     import ezdxf
     from ezdxf.enums import TextEntityAlignment
     prev = ezdxf.options.write_fixed_meta_data_for_testing
@@ -312,8 +312,6 @@ def to_dxf(D, backref=None):
                                          override={"dimtxt": H, "dimasz": H * 0.7, "dimexe": H * 0.4, "dimexo": H * 0.4,
                                                    "dimlfac": 1, "dimdec": 3, "dimzin": 8})
                 dim.render()
-        if backref:
-            doc.header.custom_vars.append("CADX", backref)
         buf = io.StringIO()
         doc.write(buf)
         return sort_dxf_classes(buf.getvalue()).encode("utf-8")

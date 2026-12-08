@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>装配体</title>
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--ink:#1d1d1b;--mute:#6f6e69;--line:#e4e2dc;--acc:#1f5fa8;--ok:#2f7d4f;--bad:#b8402f;--chip:#fffd}
+[data-theme=dark]{--bg:#17191c;--card:#202328;--ink:#ecebe8;--mute:#a3a29c;--line:#34373d;--acc:#7fb0ea;--ok:#6cc08e;--bad:#ec8a78;--chip:#202328ee}
+*{box-sizing:border-box;min-width:0}html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.55 -apple-system,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 340px;height:100%}
+.main{position:relative;display:flex;flex-direction:column;min-height:320px}
+.tabs{display:flex;gap:4px;padding:8px 10px 0}
+.tabs button,.bar button{font:inherit;border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer;min-height:34px}
+.tabs button.on,.bar button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pane{position:relative;flex:1;margin:8px 10px 10px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--card)}
+#vp{position:absolute;inset:0}#vp canvas{display:block;width:100%;height:100%;outline:none}
+.bar{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;z-index:2}
+.help{position:absolute;right:10px;top:10px;max-width:280px;background:#1d1d1bcc;color:#fff;border-radius:8px;padding:8px 12px;font-size:12.5px;display:none;z-index:2}
+.msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mute);padding:20px;text-align:center}
+#drw{position:absolute;inset:0;overflow:hidden;cursor:grab;background:#fff;display:none}
+#drw img{position:absolute;left:0;top:0;transform-origin:0 0;user-select:none;-webkit-user-drag:none}
+aside{overflow:auto;border-left:1px solid var(--line);background:var(--card);padding:14px 16px}
+h2{font-size:13px;margin:16px 0 6px;color:var(--mute);font-weight:600}h2:first-child{margin-top:2px}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--mute);font-weight:500}.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.sum td{font-weight:600;border-bottom:0}
+.checks{display:flex;gap:8px}.checks div{flex:1;border:1px solid var(--line);border-radius:8px;padding:6px 8px}.checks b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.checks .ok b{color:var(--ok)}.checks .bad b{color:var(--bad)}
+details summary{cursor:pointer;color:var(--mute);padding:4px 0}
+.cap{display:none;position:fixed;inset:0;z-index:9;background:#000a;align-items:center;justify-content:center;padding:20px}
+.cap>div{max-width:94vw;background:var(--card);border-radius:10px;padding:10px}.cap img{display:block;max-width:100%;max-height:76vh}
+.cap p{margin:8px 4px 2px;font-size:13px;color:var(--mute)}
+.embed .app{grid-template-columns:1fr}.embed aside,.embed .tabs,.embed .bar{display:none}.embed .pane{margin:0;border:0;border-radius:0}
+.embed .main{height:300px}.embed .foot{display:block}
+.foot{display:none;padding:6px 10px;font-size:12.5px;color:var(--mute)}
+@media(max-width:760px){.app{grid-template-columns:1fr;grid-template-rows:62vh auto;height:auto}aside{border-left:0;border-top:1px solid var(--line)}}
+</style></head><body>
+<div id="cap" class="cap"><div><img alt="效果图"><p><button id="capsave" type="button">保存图片</button> 点空白处关闭。</p></div></div>
+<div class="app">
+ <div class="main">
+  <div class="tabs" id="tabs"><button data-t="m" class="on">三维</button><button data-t="d">三视图</button></div>
+  <div class="pane">
+   <div id="vp"></div>
+   <div class="bar" id="bar"><button data-m="orbit" class="on">环视</button><button data-m="walk">漫游</button><button id="shot">出效果图</button></div>
+   <div class="help" id="help">↑ ↓ 前后走，← → 转身，Shift + ← → 侧移，PageUp / PageDown 抬头低头，按住拖动看四周。</div>
+   <div class="msg" id="msg">正在载入三维…</div>
+   <div id="drw"><img id="drwimg" alt="三视图"></div>
+  </div>
+  <div class="foot" id="foot"></div>
+ </div>
+ <aside id="side"></aside>
+</div>
+<script>__LIB__</script>
+<script>
+{
+const C = "0.4";
+let contract = C, view = "full", V = null, files = [], urls = [], share = false;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const post = m => parent.postMessage(Object.assign({contract}, m), "*");
+const byRole = (role, mt) => files.find(f => f.role === role && f.bytes && (!mt || (f.media_type || "").includes(mt)));
+const text = f => f ? new TextDecoder().decode(f.bytes).replace(/^﻿/, "") : null;
+
+function csv(t){ return t.trim().split(/\r?\n/).map(l => l.split(",")); }
+
+function side(){
+  let h = "";
+  const bom = byRole("table.bom");
+  let order = [];
+  if (bom){
+    const rows = csv(text(bom)), head = rows[0], body = rows.slice(1);
+    order = body.map(r => r[0]);
+    const qi = head.length - 1, total = body.reduce((a, r) => a + (+r[qi] || 0), 0);
+    h += `<h2>清单</h2><table><tr>${head.map((c,i)=>`<th${i===qi?' class="n"':''}>${esc(c)}</th>`).join("")}</tr>`
+      + body.map(r=>`<tr>${r.map((c,i)=>`<td${i>=head.length-2?' class="n"':''}>${esc(c)}</td>`).join("")}</tr>`).join("")
+      + `<tr class="sum"><td colspan="${qi}">合计</td><td class="n">${total}</td></tr></table>`;
+  }
+  const cs = byRole("assembly.checks.summary");
+  if (cs){ try { const j = JSON.parse(text(cs)), ok = k => Number.isInteger(j[k]);
+    if (!(ok("total") && ok("passed") && ok("failed"))) throw new Error("检查摘要缺 total、passed、failed");   // 只认定稿形状，不猜
+    const s = {"共查": j.total, "通过": j.passed, "未过": j.failed};
+    h += `<h2>规则检查</h2><div class="checks"><div><span>共查</span><b>${esc(s["共查"])}</b></div><div class="ok"><span>通过</span><b>${esc(s["通过"])}</b></div><div class="${s["未过"]?'bad':''}"><span>未过</span><b>${esc(s["未过"])}</b></div></div>`;
+  } catch(e){} }
+  const pf = byRole("assembly.params");
+  if (pf){ try { const p = JSON.parse(text(pf)).params || {};   // 文件形状 {params, source?}：只显示 params，来历不进参数区
+    h += `<details><summary>方案参数</summary><table>${Object.keys(p).sort().map(k=>`<tr><td>${esc(k)}</td><td class="n">${esc(typeof p[k]==="object"?JSON.stringify(p[k]):p[k])}</td></tr>`).join("")}</table></details>`;
+  } catch(e){} }
+  $("#side").innerHTML = h || `<p style="color:var(--mute)">这份产出没有清单与检查文件。</p>`;
+  return order.map(n => n);
+}
+
+function drawing(){
+  const svg = files.find(f => f.role === "drawing" && f.bytes && /svg/.test(f.media_type || f.path || ""));
+  $("#tabs").style.display = svg ? "" : "none";
+  if (!svg) return;
+  // 图纸按毫米出、线宽 0.35，缩到屏上看不见：显示时按 viewBox 给一个屏幕尺寸，线宽改为不随缩放的 1 像素
+  let t = new TextDecoder().decode(svg.bytes);
+  const vb = (t.match(/viewBox="([^"]+)"/) || [])[1];
+  if (vb){ const [, , w, h] = vb.trim().split(/[\s,]+/).map(Number), k = 2400 / Math.max(w, h);
+    t = t.replace(/<svg\b([^>]*?)\swidth="[^"]*"/, "<svg$1").replace(/<svg\b([^>]*?)\sheight="[^"]*"/, "<svg$1")
+         .replace(/<svg\b/, `<svg width="${(w * k).toFixed(0)}" height="${(h * k).toFixed(0)}"`)
+         .replace(/(<svg\b[^>]*>)/, `$1<style>*{vector-effect:non-scaling-stroke}#visible,#visible *{stroke-width:1.1px}#hidden,#hidden *{stroke-width:.6px}</style>`); }
+  const u = URL.createObjectURL(new Blob([t], {type: "image/svg+xml"})); urls.push(u);
+  const img = $("#drwimg"), box = $("#drw"); let s = 1, x = 0, y = 0, drag = null;
+  const apply = () => img.style.transform = `translate(${x}px,${y}px) scale(${s})`;
+  const fit = () => { const r = box.getBoundingClientRect(), w = img.naturalWidth || 1000, h = img.naturalHeight || 700;
+    if (!r.width) return; s = Math.min(r.width / w, r.height / h) * 0.96; x = (r.width - w * s) / 2; y = (r.height - h * s) / 2; apply(); };
+  drawing.fit = fit; img.onload = fit;
+  img.src = u;
+  box.onwheel = e => { e.preventDefault(); const r = box.getBoundingClientRect(), k = Math.exp(-e.deltaY * 0.0015), px = e.clientX - r.left, py = e.clientY - r.top; x = px - (px - x) * k; y = py - (py - y) * k; s *= k; apply(); };
+  box.onpointerdown = e => { drag = [e.clientX - x, e.clientY - y]; box.setPointerCapture(e.pointerId); };
+  box.onpointermove = e => { if (drag){ x = e.clientX - drag[0]; y = e.clientY - drag[1]; apply(); } };
+  box.onpointerup = () => drag = null;
+}
+
+function tab(t){
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
+  $("#drw").style.display = t === "d" ? "block" : "none";
+  $("#bar").style.visibility = t === "d" ? "hidden" : "visible";
+  if (t === "d" && drawing.fit) drawing.fit();
+}
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => tab(b.dataset.t));
+document.querySelectorAll("#bar button[data-m]").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#bar button[data-m]").forEach(x => x.classList.toggle("on", x === b));
+  $("#help").style.display = b.dataset.m === "walk" ? "block" : "none"; V && V.setMode(b.dataset.m); });
+
+function saveBlob(blob, name){ const u = URL.createObjectURL(blob), a = document.createElement("a"); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
+async function effect(save){
+  if (!V || !V.loaded) return;
+  const u = V.capture(2);
+  if (save) { saveBlob(await (await fetch(u)).blob(), "效果图.png"); return; }
+  $("#cap img").src = u; $("#cap").style.display = "flex";
+}
+$("#shot").onclick = () => effect(false);
+$("#cap").onclick = e => { if (e.target.id === "cap") e.currentTarget.style.display = "none"; };
+$("#capsave").onclick = async () => saveBlob(await (await fetch($("#cap img").src)).blob(), "效果图.png");
+
+function render(m){
+  view = m.view === "embed" ? "embed" : "full";
+  document.documentElement.classList.toggle("embed", view === "embed");
+  document.documentElement.dataset.theme = m.theme === "dark" ? "dark" : "light";
+  urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
+  files = Array.isArray(m.files) ? m.files : [];
+  const order = side(); drawing(); tab("m");
+  const glb = byRole("model.view", "gltf") || byRole("model.view");
+  if (!V) V = AsmView.start($("#vp"), {theme: m.theme, onFrame: n => { if (n === 90 && window.__shot) window.__shot(); }});
+  V.setTheme(m.theme);
+  if (!glb){ $("#msg").textContent = files.some(f => f.role === "model.view") ? "三维文件过大，请下载后查看。" : "这份产出没有三维文件。"; $("#bar").style.display = "none"; }
+  else V.load(glb.bytes.slice(0), order, () => { $("#msg").style.display = "none"; $("#bar").style.display = ""; }, e => { $("#msg").textContent = "三维文件打不开。"; post({type: "mengos.error", message: "三维文件打不开：" + (e && e.message || e)}); });
+  if (view === "embed"){
+    const bom = byRole("table.bom"); let n = 0;
+    if (bom){ const r = csv(text(bom)); n = r.slice(1).reduce((a, x) => a + (+x[x.length - 1] || 0), 0); }
+    $("#foot").textContent = n ? `清单合计 ${n} 件` : "";
+    post({type: "mengos.resize", height: 300 + ($("#foot").textContent ? 30 : 0)});
+  } else if (contract !== "0.1" && glb && !share){
+    post({type: "mengos.actions", actions: [{id: "effect-png", label: "效果图", format: "png", hint: "按当前视角渲一张 2 倍清晰度的图"}]});
+  }
+}
+
+addEventListener("message", e => {
+  const m = e.data; if (!m || typeof m !== "object") return;
+  if (m.type === "mengos.render"){ if (["0.1","0.2","0.3","0.4"].includes(m.contract)) contract = m.contract; share = m.audience === "share"; try { render(m); } catch(err){ post({type: "mengos.error", message: String(err && err.message || err)}); } }
+  else if (m.type === "mengos.theme"){ document.documentElement.dataset.theme = m.theme === "dark" ? "dark" : "light"; V && V.setTheme(m.theme); }
+  else if (m.type === "mengos.action" && m.id === "effect-png"){ effect(true); }
+});
+post({type: "mengos.ready", views: ["full", "embed"], rerender: "in_place"});
+}
+</script></body></html>

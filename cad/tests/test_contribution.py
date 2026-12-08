@@ -25,7 +25,9 @@ UNITS = {u["tool_id"]: u for u in REG["units"]}
 BUILD = UNITS["cad.build"]["signature"]["input_schema"]
 CARD = json.loads((FIX / "card.json").read_text(encoding="utf-8"))["args_schema"]
 SOURCE = json.loads((FIX / "SOURCE.json").read_text(encoding="utf-8"))
-BASE_DESC = "上一版产物的回执节点 id（取输入材料中标 $best:true 的那条）；给出时只写改动的部分，引擎按标注合并"
+# 2.9.0 起按 r4 已裁、S2 签的文字：共有句两件逐字相同（TD-10），各件单列一句
+BASE_SHARED = "上一版产物的 id（输入材料里标 $best:true 的那条）；给出它时只写要改动的部分。"
+BASE_DESC = BASE_SHARED + "计划按行名替换或追加。"
 # 2.4.4 的 cad.build input_schema 去掉 plan.description 后的规范 JSON sha256（取自 2.4.4 的 registration.json）
 V244_BUILD_INPUT_SCHEMA_NO_PLAN_DESC_SHA256 = "5ee2cdd92afde6edf1c9a3030be15711794bb28ed31a0106b8336c9d03a17dcf"
 NAME_RE = BUILD["properties"]["plan"]["x-mengos-merge"]["name"]
@@ -76,6 +78,18 @@ def test_exactly_one_base_slot_on_cad_build_and_none_elsewhere():
 
 def test_base_slot_text_and_type_are_the_agreed_ones():
     assert BUILD["properties"]["base"] == {"type": "string", "x-mengos-base": True, "description": BASE_DESC}
+
+
+def test_cad_assemble_is_contribution_tool_with_by_id_parts_and_named_lines_layout():
+    asm = UNITS["cad.assemble"]["signature"]["input_schema"]
+    assert asm["properties"]["base"] == {"type": "string", "x-mengos-base": True,
+                                         "description": BASE_SHARED + "零件按 id 替换或新增，摆位表按行名替换或追加。"}
+    assert base_slot_keys(asm) == ["base"] and contribution_info(asm) == {"baseKey": "base"}
+    assert validate_annotations(asm)["ok"]
+    assert asm["properties"]["parts"]["x-mengos-merge"] == {"mode": "by-id", "id": "id"}
+    assert asm["properties"]["layout"]["x-mengos-merge"] == {"mode": "named-lines", "name": NAME_RE}
+    assert asm["anyOf"] == [{"required": ["base"]}, {"required": ["parts", "layout"]}]
+    assert "x-mengos" not in json.dumps(asm["anyOf"])
 
 
 def test_cad_build_is_contribution_tool_and_others_stay_whole():

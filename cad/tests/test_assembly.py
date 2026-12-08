@@ -459,11 +459,10 @@ def test_circular_pattern_and_given_pose(tmp_path):
     assert abs(lo[1] - (-15)) < 1e-3 and abs(hi[1] - 0) < 1e-3       # z 轴转到 -y
 
 
-def test_old_tools_and_lock_untouched():
-    """第 1 阶段不进登记：assembly.py 不在 lock 覆盖范围内，登记仍是四件旧工具（旧工具输出逐字节不变由原有测试覆盖）。
-    2.7.0 起四件工具因零件计划补缺而改，lock 不再钉死 2.6 的 3625f3c31608de88，只核登记值是最新的。"""
+def test_assemble_is_registered_and_locked():
+    """2.9.0 起 cad.assemble 进登记（S2 定稿）：assembly.py、assembly_draw.py 进 lock 覆盖，登记值是最新的 lock。"""
     from lock import SOURCES, lock_hash
     reg = json.loads((ROOT / "registration.json").read_text(encoding="utf-8"))
     assert reg["lock_hash"] == lock_hash()
-    assert "assembly.py" not in SOURCES
-    assert sorted(u["tool_id"] for u in reg["units"]) == ["cad.build", "cad.check", "cad.compare", "cad.export"]
+    assert {"assembly.py", "assembly_draw.py"} <= set(SOURCES)
+    assert sorted(u["tool_id"] for u in reg["units"]) == ["cad.assemble", "cad.build", "cad.check", "cad.compare", "cad.export"]

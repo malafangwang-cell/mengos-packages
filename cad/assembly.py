@@ -52,8 +52,7 @@ FORMATS = {"step": ("model/step", ".step", "model.exact"),
            "glb": ("model/gltf-binary", ".glb", "model.view"),
            "csv": ("text/csv", ".bom.csv", "table.bom"),
            "svg": ("image/svg+xml", ".svg", "drawing"),
-           "dxf": ("image/vnd.dxf", ".dxf", "drawing"),
-           "cadx": ("application/vnd.cadx+zip", ".cadx", "cadx.delivery")}
+           "dxf": ("image/vnd.dxf", ".dxf", "drawing")}
 DEFAULT_FORMATS = ["step", "glb", "csv", "svg"]
 ID_RE = re.compile(r"[A-Za-z_一-鿿][A-Za-z0-9_一-鿿]{0,63}")
 DIRS = {"top": (0.0, 0.0, 1.0), "bottom": (0.0, 0.0, -1.0), "front": (0.0, -1.0, 0.0),
@@ -1443,72 +1442,6 @@ def _checks_summary(given, own):
     return {"total": total, "passed": passed, "failed": failed, "failures": fl[:20]}
 
 
-def _source_strings(source):
-    """source 里约定写法的几条取成结构：“规格库 <库号> <版本> <哈希>”“规则册 [<编号>] <版本> <哈希>”；其余原样留在 source 里。"""
-    lib, books = None, []
-    for s in source or []:
-        t = s.split()
-        if len(t) == 4 and t[0] == "规格库":
-            lib = {"id": t[1], "version": t[2], "sha256": t[3]}
-        elif len(t) in (3, 4) and t[0] == "规则册":
-            books.append({**({"id": t[1]} if len(t) == 4 else {}), "version": t[-2], "sha256": t[-1]})
-    return lib, books
-
-
-def source_id_of(parts_in, layout_text, extra):
-    blob = {"plan": {"parts": [[p["id"], p["plan"], bool(p.get("scene"))] for p in parts_in], "layout": layout_text,
-                     "views": extra.get("views"), "dims": extra.get("dims"), "bom": extra.get("bom")},
-            "params": extra.get("params"), "source": extra.get("source"), "generator": GENERATOR}
-    return hashlib.sha256(_canon(blob)).hexdigest()
-
-
-def _mark_step(data, backref):
-    old = b"FILE_DESCRIPTION(('Open CASCADE Model'),'2;1');"
-    if old not in data:
-        raise RuntimeError("STEP 文件头和预期不同")
-    return data.replace(old, f"FILE_DESCRIPTION(('Open CASCADE Model','{backref}'),'2;1');".encode("ascii"), 1)
-
-
-def _mark_dxf(data, backref):
-    import ezdxf
-    from assembly_draw import sort_dxf_classes
-    doc = ezdxf.read(io.StringIO(data.decode("utf-8")))
-    doc.header.custom_vars.append("CADX", backref)
-    prev = ezdxf.options.write_fixed_meta_data_for_testing
-    ezdxf.options.write_fixed_meta_data_for_testing = True
-    try:
-        buf = io.StringIO()
-        doc.write(buf)
-    finally:
-        ezdxf.options.write_fixed_meta_data_for_testing = prev
-    return sort_dxf_classes(buf.getvalue()).encode("utf-8")
-
-
-CADX_PATHS = {"model.exact": "model/assembly.step", "model.view": "model/assembly.glb", "drawing/dxf": "drawing/views.dxf",
-              "drawing/svg": "drawing/views.svg", "table.bom": "bom/bom.csv", "assembly.params": "params.json",
-              "assembly.checks.summary": "checks.summary.json"}
-CADX_ORDER = ["model.exact", "model.view", "drawing/dxf", "drawing/svg", "table.bom", "assembly.params", "assembly.checks.summary"]
-ZIP_DT = (1980, 1, 1, 0, 0, 0)
-
-
-def to_cadx(members, manifest):
-    """cadx 0.1 草案（设-04）：zip；第一个条目 cadx.json 不压缩；条目按清单次序；时间戳固定 1980-01-01；不写额外字段。"""
-    import zipfile
-    files = [{"path": p, "role": role, "media_type": mt, "sha256": hashlib.sha256(d).hexdigest(), "bytes": len(d)}
-             for p, role, mt, d in members]
-    man = dict(manifest, files=files)
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as z:
-        for i, (name, data) in enumerate([("cadx.json", _canon(man, 1))] + [(p, d) for p, _, _, d in members]):
-            zi = zipfile.ZipInfo(name, date_time=ZIP_DT)
-            zi.compress_type = zipfile.ZIP_STORED if i == 0 else zipfile.ZIP_DEFLATED
-            zi.create_system = 3
-            zi.external_attr = 0o644 << 16
-            zi.flag_bits |= 0x800
-            z.writestr(zi, data)
-    return buf.getvalue()
-
-
 def _instances_csv(L):
     rows = [["实例", "零件", "明细表序号", "x", "y", "z", "转动矩阵", "外框最小", "外框最大", "图层", "组", "场景件", "摆位表行号"]]
     for i in L.insts:
@@ -1525,17 +1458,12 @@ def _fmtn(v):
 
 
 # ---------------------------------------------------------------- 主流程
-GENERATOR = {"name": "mengos cad.assemble", "version": "2.9.0"}
-
-
 def cad_assemble(payload, workdir=None):
     import geometry
     import assembly_draw
     T = {}
     t0 = time.perf_counter()
     name, parts_in, layout_text, formats, extra = _payload(payload)
-    if "cadx" in formats:   # 交付包含全部看用与成品文件
-        formats = ["step", "glb", "csv", "svg", "dxf", "cadx"]
     if formats:
         if not workdir:
             raise BadInput("要产出文件，但这次调用没有可写的目录")
@@ -1573,8 +1501,6 @@ def cad_assemble(payload, workdir=None):
     sha = _canonical_sha(parts_in, layout_text)
     own = _own_checks(inter, L, bom_given is not None)
     summary = _checks_summary(extra["checks"], own)
-    cadx_id = source_id_of(parts_in, layout_text, extra) if "cadx" in formats else None
-    backref = f"cadx:{cadx_id}" if cadx_id else None
     tri_unique, tri_shown = 0, 0
     T["files"] = {}
     used = []
@@ -1617,13 +1543,11 @@ def cad_assemble(payload, workdir=None):
     geometry._layout = _layout_once     # 三视图：SVG 与 DXF 用同一份消隐投影，本次调用内只算一次
     try:
         for fmt in formats:
-            if fmt == "cadx":
-                continue
             t = time.perf_counter()
             media, ext, role = FORMATS[fmt]
             if fmt == "step":
                 data = to_step(L, name)
-                put(name + ext, _mark_step(data, backref) if backref else data, fmt, role, media, "delivery")
+                put(name + ext, data, fmt, role, media, "delivery")
             elif fmt == "glb":
                 work = to_glb(L, pmesh, inter_shapes)
                 put(name + ext, delivery_glb(work), fmt, "model.view", media, "delivery")
@@ -1639,35 +1563,20 @@ def cad_assemble(payload, workdir=None):
                 put(name + ext, data, fmt, role, media, "delivery")
             else:
                 if drawing:
-                    data = assembly_draw.to_dxf(drawing, backref)
+                    data = assembly_draw.to_dxf(drawing)
                 else:
                     data = geometry.to_dxf(_DrawRes(compound), meta)
-                    if backref:
-                        data = _mark_dxf(data, backref)
                 put(name + ext, data, fmt, role, media, "delivery")
             T["files"][fmt] = time.perf_counter() - t
     finally:
         geometry._layout = orig_layout
     if formats:
-        if extra["params"] is not None:
-            put(name + ".params.json", _canon(extra["params"], 1), "json", "assembly.params", "application/json", "delivery")
+        if extra["params"] is not None or extra["source"]:
+            # 方案参数文件：params 是参数区显示的内容；source（来历）单独一栏，不混进参数区（架构组 2026-12-08 20:52）
+            pf = {"params": extra["params"] or {}, **({"source": extra["source"]} if extra["source"] else {})}
+            put(name + ".params.json", _canon(pf, 1), "json", "assembly.params", "application/json", "delivery")
         put(name + ".checks.summary.json", _canon(summary, 1), "json", "assembly.checks.summary", "application/json", "delivery")
         put(name + ".instances.csv", _instances_csv(L), "csv", "assembly.instances", "text/csv", "engineering")
-    if "cadx" in formats:
-        lib, books = _source_strings(extra["source"])
-        members = []
-        for key in CADX_ORDER:
-            role, _, sub = key.partition("/")
-            for f in files:
-                if f["role"] == role and f["tier"] == "delivery" and (not sub or f["format"] == sub):
-                    members.append((CADX_PATHS[key], role, f["media_type"], blobs[f["path"]]))
-        manifest = {"cadx": "cadx.cn/spec/0.1-draft", "kind": "assembly", "tier": "delivery", "title": name,
-                    "source_id": cadx_id, "units": "mm", "generator": GENERATOR, "library": lib, "rulebooks": books,
-                    "summary": {"instances": len(L.insts), "pieces": meas["pieces"],
-                                "checks": {"total": summary["total"], "passed": summary["passed"], "failed": summary["failed"]}},
-                    **({"source": extra["source"]} if extra["source"] else {})}
-        media, ext, role = FORMATS["cadx"]
-        put(name + ext, to_cadx(members, manifest), "cadx", role, media, "delivery")
     T["total"] = time.perf_counter() - t0
     LAST_TIMINGS.clear()
     LAST_TIMINGS.update(T)
@@ -1686,8 +1595,6 @@ def cad_assemble(payload, workdir=None):
     }
     if bom_given is not None:
         out["bom_table"] = {"rows": len(bom_given[1]), "unmodeled_rows": bom_given[2]}
-    if cadx_id:
-        out["source_id"] = cadx_id
     if "glb" in formats:
         out["triangles"] = {"unique": tri_unique, "shown": tri_shown}
     return out

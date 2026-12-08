@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-SOURCES = ["cad_dsl.py", "builder.py", "geometry.py", "checker.py", "cad_tool.py", "pyproject.toml", "uv.lock"]
+SOURCES = ["cad_dsl.py", "builder.py", "geometry.py", "checker.py", "cad_tool.py", "assembly.py", "assembly_draw.py", "pyproject.toml", "uv.lock"]
 
 
 def _registration_bytes() -> bytes:

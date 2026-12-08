@@ -1,7 +1,7 @@
 {
   "family": "cad",
-  "family_version": "2.8.1",
-  "lock_hash": "99c72da77de9d1ba",
+  "family_version": "2.9.0",
+  "lock_hash": "5843e83e28ba0887",
   "note": "字段严格按 kernel-spec 17 章 TL-6；族名在顶层 family，由引擎下发到各件。cost 的 latency 与 timeout 单位为毫秒，price 为每次调用的平台计价单位。入参写法写在 signature.input_schema 的 description 里；选择金样（TL-12 ⑥）是认证材料，在 selection_cases.json。类型由本包的 mengos-package.json 声明、经安装器入册（TL-25），引擎不含这些名字；verdict 为平台类型。文件产出按 TL-9a。本包按安装包交付，仓库现行结构如需额外字段，报工具侧补入，施工方不改包内文件。",
   "units": [
     {
@@ -34,7 +34,7 @@
             "base": {
               "type": "string",
               "x-mengos-base": true,
-              "description": "上一版产物的回执节点 id（取输入材料中标 $best:true 的那条）；给出时只写改动的部分，引擎按标注合并"
+              "description": "上一版产物的 id（输入材料里标 $best:true 的那条）；给出它时只写要改动的部分。计划按行名替换或追加。"
             },
             "plan": {
               "type": "string",
@@ -594,7 +594,7 @@
           }
         ],
         "non_goals": [
-          "不做装配与运动仿真",
+          "不做运动仿真",
           "不做有限元与强度校核",
           "不做自由曲面造型（放样、样条曲面）",
           "不读入外部模型文件",
@@ -602,7 +602,7 @@
           "不标注尺寸与公差（三视图只有图线、中心线与标题栏）"
         ]
       },
-      "version": "99c72da77de9d1ba"
+      "version": "5843e83e28ba0887"
     },
     {
       "tool_id": "cad.check",
@@ -790,7 +790,7 @@
           "value": "pass"
         }
       },
-      "version": "99c72da77de9d1ba"
+      "version": "5843e83e28ba0887"
     },
     {
       "tool_id": "cad.export",
@@ -992,7 +992,7 @@
           "不做格式间的反向转换（不读入文件）"
         ]
       },
-      "version": "99c72da77de9d1ba"
+      "version": "5843e83e28ba0887"
     },
     {
       "tool_id": "cad.compare",
@@ -1287,7 +1287,768 @@
           "不比较两个不同零件"
         ]
       },
-      "version": "99c72da77de9d1ba"
+      "version": "5843e83e28ba0887"
+    },
+    {
+      "tool_id": "cad.assemble",
+      "trust_claim": "T1",
+      "effect": "none",
+      "executor": {
+        "kind": "process",
+        "entry": "cad_tool.py",
+        "mode": "sync"
+      },
+      "cost": {
+        "latency": 15000,
+        "price": 0,
+        "timeout": 60000
+      },
+      "input_example": {
+        "name": "flange_bolts",
+        "parts": [
+          {
+            "id": "法兰",
+            "plan": "material Q235\nfl: cylinder d=120 h=12\nbore: hole d=30 at=center from=top through\nb1: hole d=11 at=(45,0) from=top through\npattern b1 circular n=6 center=(0,0)"
+          },
+          {
+            "id": "螺栓",
+            "plan": "material 45\nshank: cylinder d=10 h=30 at=(0,0,-30)\nhead: add cylinder d=16 h=7"
+          }
+        ],
+        "layout": "f: fix 法兰\nb: put 螺栓 coaxial=f.b1 face=head.bottom to=f.top\npattern b circular n=6 axis=f.bore",
+        "formats": [
+          "step",
+          "glb",
+          "csv"
+        ]
+      },
+      "signature": {
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "要把几个零件装成一台整机或部件时用：你给出每种零件的零件计划和一张摆位表，它把零件建出来、按表一件件摆好，检查零件之间有没有互相穿透，给出零件明细表（件数、材料、质量）、整体外形与质量、每一行摆位是否定死，以及装配模型（STEP）、网页可看的模型（GLB）、明细表（CSV）和装配三视图（SVG）。",
+          "anyOf": [
+            {
+              "required": [
+                "base"
+              ]
+            },
+            {
+              "required": [
+                "parts",
+                "layout"
+              ]
+            }
+          ],
+          "properties": {
+            "base": {
+              "type": "string",
+              "x-mengos-base": true,
+              "description": "上一版产物的 id（输入材料里标 $best:true 的那条）；给出它时只写要改动的部分。零件按 id 替换或新增，摆位表按行名替换或追加。"
+            },
+            "name": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_\\-]{1,64}$",
+              "description": "装配体的名字，用作文件名：字母、数字、下划线、连字符，1–64 个字符，例如 reducer。"
+            },
+            "parts": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 40,
+              "description": "装配体用到的每一种零件，一种写一项；同一种零件装在几处也只写一项，在摆位表里摆几次。至多 40 种。",
+              "x-mengos-data": true,
+              "x-mengos-merge": {
+                "mode": "by-id",
+                "id": "id"
+              },
+              "items": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "plan"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_\\u4e00-\\u9fff][A-Za-z0-9_\\u4e00-\\u9fff]{0,63}$",
+                    "description": "零件名：字母、数字、下划线或汉字，以字母或汉字开头，中间没有点，例如 箱座、齿轮1。摆位表和明细表都用这个名字。"
+                  },
+                  "plan": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20000,
+                    "description": "plan：零件计划，一行一个操作，# 之后不读。单位 mm；x 向右、y 向后、z 向上。至多 300 行，每行至多 400 字符，至多 400 个特征，单个尺寸 0.01–10000 mm。\n行：操作 参数…；行首可以加“名字:”给这一步起名。参数为位置参数或 键=值。值为数、表达式（+ - * / %、括号、pi、let 变量，以及函数 sin cos tan（参数按度）、asin acos atan atan2（结果按度）、sqrt abs min max）、括号元组 (a,b,…) 或单词。名字由字母、数字、下划线组成，是特征的句柄，倒角、阵列、镜像、核对都按名字引用。\n声明：units mm；material 牌号（6061-T6、7075、Q235、45、304、316、TC4、HT200、HT250、QT450、ABS、PLA、PETG 等，用于算质量）；let 变量 = 表达式，一行只写一个 let。\n下文各操作里，“可加”后面列的参数可以不写。\n实体。单独一行为加料；写在 add 后面为并上，写在 cut 后面为减去：\n· box L W H，可加 at=(x,y,z)，at 为最小角点；\n· cylinder d= h=，可加 axis=x|y|z、at=(x,y,z)，at 为底面圆心；cone d1= h=，可加 d2=（缺省 0）、axis=、at=；sphere d=，可加 at=，at 为球心；\n· prism (u,v) (u,v) (u,v) … h=，可加 plane=xy|xz|yz、off=、twist=度、smooth：平面轮廓拉伸。xy 的点为 (x,y)，沿 +z；xz 的点为 (x,z)，沿 +y；yz 的点为 (y,z)，沿 +x；off 为起始平面的坐标。点写成 (u,v,r) 时该顶点倒圆，半径 r；只写 (u,v) 的顶点保持尖角。smooth 为过各点的光滑闭合曲线。twist 为拉伸过程中绕平面原点转过的角度；\n· polygon n= d=|s= h=，可加 plane=xy|xz|yz、off=、at=(u,v)、angle=、r=：正 n 边形拉伸。d 为外接圆直径（过各顶点），s 为对边距，二者给一个；at 为中心；plane、off 与拉伸方向同 prism；angle 为第一个顶点从 u 轴转过的角度，缺省时第一个顶点在 +u 上；r 给各顶点倒圆；\n· revolve (r,z) (r,z) …，可加 angle=（缺省 360）、axis=（缺省 z）、at=：r ≥ 0 的轮廓绕轴回转，点可写 (r,z,圆角半径)，at 为轴上的原点；\n· sweep d= (x,y,z) (x,y,z) …，可加 r=、id=：圆截面沿折线路径扫掠，r 为各拐角的弯曲半径，给 id（内径）为管；\n· helix d= pitch= h= wire=，可加 axis=、at=、hand=right|left：螺旋弹簧，d 为中径，wire 为线径，at 为底面中心；\n· gear m= z= width=，可加 alpha=（缺省 20）、bore=、at=：直齿渐开线齿轮，以 at 为中心、从 at 向 +z。\n加工，从零件的外表面向里：\n· hole d= through|depth=，可加 at=center|(u,v)、from=top|bottom|front|back|left|right、cbore=(直径,深)、csk=(直径,角度)；\n· hole d= at=(x,y,z) dir=(dx,dy,dz) through|depth=，可加 cbore=、csk=：任意方向的孔。dir 为钻入方向，at 为孔轴上的一点，不写 from；入口落在沿 dir 碰到的第一个材料表面，depth 从入口处的轴上量起；\n· pocket rect w= l=，可加 r=、angle=；或 pocket circle d=；两种都要写 at= from= through|depth=，矩形的 w 沿 u、l 沿 v；\n· slot w= l= at= from= through|depth=，可加 angle=：长圆槽，l 为总长，沿 u；\n· at 为孔、型腔、槽的中心；(u,v) 的取法：top/bottom 为 (x,y)，front/back 为 (x,z)，left/right 为 (y,z)；angle 为从 u 向 v 转的角度；入口落在沿 from 方向在 at 处碰到的第一个材料表面，depth 从入口量起。\n修饰：fillet r=、chamfer c=，可加 edges=，edges 取 all、vertical、面名（top 等）或特征名；edges 后面还可以写一个或几个点 (x,y,z)，这时只倒 edges 选出的边里离各点最近的那一条，点要落在边上：直边取棱的中点最稳妥，圆孔口取孔口圆上的一点，不取圆心；按 all、vertical 或面名倒角时，个别边旁的面太窄容不下，跳过这几条边并给告警；shell t=，可加 open=top|…|none，向内抽壳。\n复制已命名的加料或去料特征：pattern 名字 linear n= dx=，可加 dy=、dz=；pattern 名字 circular n= center=(u,v)，可加 angle=（缺省 360）、axis=x|y|z，绕过 center 的轴转：去料特征的轴为它的加工方向，center 的取法同 at；加料特征与按 dir= 打的孔，轴为 z，center 为 (x,y)；写 axis= 时绕该坐标轴，center 为另两个坐标（axis=x 为 (y,z)，axis=y 为 (x,z)）；pattern 名字 grid n= m= 加两个方向的间距（如 dx= dy=），共 n×m 个；mirror 名字 plane=yz|xz|xy，可加 off=。\n数只写数：直径写 d=25（写成 d=Φ25 也认），角度写 angle=38（写成 38° 也认），长度一律毫米（12mm 也认）；乘号 × 按 * 读，所以三个尺寸要用空格分开（box 80 50 20，不写 80×50×20）；公差不写进计划。\n不执行代码，只认上述语法；出错时按行号报错并给提示。"
+                  },
+                  "scene": {
+                    "type": "boolean",
+                    "description": "scene: true 表示这是场景里的东西，如建筑柱、墙：画进三维和三视图，照样参加干涉检查，不进零件明细表，不算件数。"
+                  }
+                }
+              }
+            },
+            "layout": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20000,
+              "description": "摆位表：一行摆一处零件，从上到下依次摆，后面的行只能引用前面已经摆好的行。由上一步工具给出摆位表时，整块引用即可。# 之后不读。至多 300 行。\n行：名字: fix|put 零件名 约束…。名字由字母、数字、下划线或汉字组成，中间没有点，是这一处零件的句柄。\n· fix 零件名 [at=(x,y,z)] [rot=(rx,ry,rz)]：基准件，至少一行；零件自己的坐标就是装配坐标。\n· put 零件名 at=(x,y,z) [rot=(rx,ry,rz)]：直接给位置和转角（度，先绕 x、再绕 y、再绕 z），这一行只写这两项。\n· put 零件名 coaxial=轴 [axis=本件特征名] face=本件面 to=面 [gap=距离 | flush] [angle=度 | mesh=行名]：先同轴，再贴一对面定沿轴的位置。axis 缺省取本件第一个圆柱、孔、回转体或齿轮。angle 是绕轴的转角，缺省 0。mesh= 让本件的直齿轮与那一行的齿轮啮合并自动对齿，要求模数与压力角相同、两轴距离等于 m×(z1+z2)/2；本件有几个齿轮时加 gear=特征名。\n· put 零件名 face=本件面 to=面 [gap= | flush] face2= to2= [gap2= | flush2] face3= to3= [gap3= | flush3]：只用平面贴合，三对的朝向两两垂直时定死。\n· [名字:] pattern 行名 linear n= [dx=] [dy=] [dz=]，或 pattern 行名 circular n= axis=轴 [angle=360]：把已摆好的一处复制成 n 处（含原来那处），复制出来的叫 行名.2、行名.3…，后面的行可以像行名一样引用它们，例如 coaxial=bt1.2。\n轴写成 行名 或 行名.特征名；面写成 行名.特征名.方位、行名.方位 或 行名.特征名。方位是 top、bottom、front、back、left、right，指（该特征的）朝那一侧的最外平面，按零件自己的坐标。本件的面与轴只写特征名或方位。贴合是两面相对贴上；flush 是两面朝向相同、齐平；gap= 沿 to 面朝外的方向留出距离，可以为负。与先建的面在同一平面上的面，归先建的那个特征，这时写零件的方位，例如 b.left。\n行末可写 layer=图层名，这一行摆的零件在三视图 DXF 里都放进这个图层；不写时放在“0”层。行末还可写 group=组名，给这一行摆的零件分组，供 views 选用。",
+              "x-mengos-data": true,
+              "x-mengos-merge": {
+                "mode": "named-lines",
+                "name": "^\\s*([A-Za-z_\\u4e00-\\u9fff][A-Za-z0-9_\\u4e00-\\u9fff.]*)\\s*[:：]"
+              }
+            },
+            "formats": {
+              "type": "array",
+              "uniqueItems": true,
+              "maxItems": 5,
+              "items": {
+                "enum": [
+                  "step",
+                  "glb",
+                  "csv",
+                  "svg",
+                  "dxf"
+                ]
+              },
+              "description": "要哪些文件：step（装配模型）、glb（网页查看）、csv（零件明细表）、svg 和 dxf（装配三视图）。缺省 [step, glb, csv, svg]。只想先看摆得对不对时给 [glb]，快得多。"
+            },
+            "views": {
+              "type": "string",
+              "maxLength": 20000,
+              "description": "三视图画哪几幅，一行一幅，写成：标题 视图 组名 组名…。标题是这一幅的名字，写在图上，中间没有空格；视图是 front、top 或 side；写了组名的，这一幅只画 group= 为所列各组的零件；不写组名的，这一幅画全部零件。没写 group= 的行，只出现在不写组名的那几幅里。不给 views 时画主视、俯视、侧视三幅，每幅画全部零件。至多 12 幅。通常由上一步工具给出，整块引用即可。",
+              "x-mengos-data": true
+            },
+            "dims": {
+              "type": "string",
+              "maxLength": 20000,
+              "description": "三视图上要标的尺寸链，一行一条，写成：视图 方向 位置 位置…，行末可写 label=文字。给了 views 时，视图写那一幅的标题；没给时写 front、top 或 side。方向是这一幅里看得见的轴：主视（front）可写 x 或 z，俯视（top）可写 x 或 y，侧视（side）可写 y 或 z。位置写摆位表的行名，取这一行零件的原点在这个方向上的坐标；一行摆了多处的，每一处各算一个位置。写 行名.min 或 行名.max 时，取这一行零件在这个方向上坐标最小或最大的那个外表面。工具把各个位置按坐标从小到大排好，标出相邻两个之间的距离；位置有三个或更多时，再标一道总长。写了 label= 时，这条尺寸链的每个尺寸数字前都写上这段文字，看图的人和读图都靠它认出是哪一种量。至多 20 条。要了 svg 或 dxf 才起作用。",
+              "x-mengos-data": true
+            },
+            "bom": {
+              "type": "string",
+              "maxLength": 20000,
+              "description": "零件明细表，竖线分列，第一行是表头；第一列写零件名，最后一列写数量，中间的列照写，工具不解释。模型里的每种零件在表里恰好占一行，数量等于这种零件摆了几处；第一列不是零件名的行，是只进明细表、不建模型的件，如螺栓、销、辅料。表照给的次序和列出，不重排。不给时，工具按模型自己列明细表。通常由上一步工具给出，整块引用即可。",
+              "x-mengos-data": true
+            },
+            "params": {
+              "type": "object",
+              "maxProperties": 100,
+              "description": "方案参数，原样放进产出台的参数区和交付包，不参与装配。通常由上一步工具给出，整块引用即可。",
+              "x-mengos-data": true
+            },
+            "source": {
+              "type": "array",
+              "maxItems": 10,
+              "items": {
+                "type": "string"
+              },
+              "description": "这份方案的来历，各一条文字：计划的指纹、规格库版本、规则册版本。工具把它们记进方案参数文件，供以后核对这份方案是按哪一版库和规则出的。通常由上一步工具给出，整块引用即可。",
+              "x-mengos-data": true
+            },
+            "checks": {
+              "type": "object",
+              "required": [
+                "total",
+                "passed",
+                "failed"
+              ],
+              "additionalProperties": false,
+              "description": "上一步工具检查行业和企业规则的结果：total、passed、failed 三个数，以及 failures 未过清单，至多 20 条，每条写 rule（条号）和 text（一句话）。工具把它与自己检查的项合成一份检查摘要：共查、通过、未过三个数各自相加，放在产出台上。",
+              "x-mengos-data": true,
+              "properties": {
+                "total": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "passed": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "failed": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "failures": {
+                  "type": "array",
+                  "maxItems": 20,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "rule",
+                      "text"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "rule": {
+                        "type": "string"
+                      },
+                      "text": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "plan_sha256",
+            "measure",
+            "bom",
+            "interference",
+            "mesh",
+            "constraint_counts",
+            "constraints",
+            "parts",
+            "instances",
+            "checks",
+            "warnings",
+            "files"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_\\-]{1,64}$"
+            },
+            "plan_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "measure": {
+              "type": "object",
+              "required": [
+                "bbox",
+                "volume_mm3",
+                "mass_g",
+                "center_of_mass",
+                "com_basis",
+                "parts",
+                "instances",
+                "pieces"
+              ],
+              "properties": {
+                "bbox": {
+                  "type": "object",
+                  "required": [
+                    "min",
+                    "max",
+                    "size"
+                  ],
+                  "properties": {
+                    "min": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 3,
+                      "maxItems": 3
+                    },
+                    "max": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 3,
+                      "maxItems": 3
+                    },
+                    "size": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 3,
+                      "maxItems": 3
+                    }
+                  }
+                },
+                "volume_mm3": {
+                  "type": "number"
+                },
+                "mass_g": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "center_of_mass": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "com_basis": {
+                  "enum": [
+                    "mass",
+                    "volume"
+                  ]
+                },
+                "parts": {
+                  "type": "integer"
+                },
+                "instances": {
+                  "type": "integer",
+                  "description": "摆了几处，含场景件"
+                },
+                "pieces": {
+                  "type": "integer",
+                  "description": "件数，不含场景件"
+                }
+              }
+            },
+            "bom": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "item",
+                  "part",
+                  "qty"
+                ],
+                "properties": {
+                  "item": {
+                    "type": "integer"
+                  },
+                  "part": {
+                    "type": "string"
+                  },
+                  "qty": {
+                    "type": "integer"
+                  },
+                  "material": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "unit_mass_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "total_mass_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "interference": {
+              "type": "object",
+              "required": [
+                "pairs_total",
+                "pairs_checked",
+                "count",
+                "hits"
+              ],
+              "properties": {
+                "pairs_total": {
+                  "type": "integer"
+                },
+                "pairs_checked": {
+                  "type": "integer"
+                },
+                "count": {
+                  "type": "integer"
+                },
+                "hits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "a",
+                      "b"
+                    ],
+                    "properties": {
+                      "a": {
+                        "type": "string"
+                      },
+                      "b": {
+                        "type": "string"
+                      },
+                      "volume_mm3": {
+                        "type": "number"
+                      },
+                      "at": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 3,
+                        "maxItems": 3
+                      },
+                      "mesh": {
+                        "type": "boolean"
+                      },
+                      "status": {
+                        "type": "string"
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "mesh": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "a",
+                  "b",
+                  "ok"
+                ]
+              }
+            },
+            "constraint_counts": {
+              "type": "object",
+              "required": [
+                "total",
+                "satisfied",
+                "unsatisfied"
+              ],
+              "properties": {
+                "total": {
+                  "type": "integer"
+                },
+                "satisfied": {
+                  "type": "integer"
+                },
+                "unsatisfied": {
+                  "type": "integer"
+                }
+              }
+            },
+            "constraints": {
+              "type": "array",
+              "description": "只列带备注或未满足的摆位行；完整计数见 constraint_counts",
+              "items": {
+                "type": "object",
+                "required": [
+                  "line",
+                  "row",
+                  "op",
+                  "status"
+                ]
+              }
+            },
+            "parts": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "plan_sha256",
+                  "material",
+                  "mass_g",
+                  "volume_mm3",
+                  "size",
+                  "features"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "plan_sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "material": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "mass_g": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "volume_mm3": {
+                    "type": "number"
+                  },
+                  "size": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "features": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "warnings": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "line",
+                        "message"
+                      ],
+                      "properties": {
+                        "line": {
+                          "type": "integer"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "code": {
+                          "enum": [
+                            "unnamed_feature"
+                          ]
+                        },
+                        "feature": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "instances": {
+              "type": "array",
+              "description": "每一处摆位：行名、零件、明细表序号；坐标与外框在 assembly.instances 文件里",
+              "items": {
+                "type": "object",
+                "required": [
+                  "row",
+                  "part",
+                  "item"
+                ],
+                "properties": {
+                  "row": {
+                    "type": "string"
+                  },
+                  "part": {
+                    "type": "string"
+                  },
+                  "item": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "checks": {
+              "type": "object",
+              "required": [
+                "total",
+                "passed",
+                "failed"
+              ],
+              "properties": {
+                "total": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "passed": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "failed": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "warnings": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "line",
+                  "message"
+                ]
+              }
+            },
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "path",
+                  "format",
+                  "role",
+                  "media_type",
+                  "tier",
+                  "bytes",
+                  "sha256"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_\\-]+(\\.[a-z]+)*\\.(step|glb|csv|svg|dxf|json)$",
+                    "description": "相对 workdir 的文件名"
+                  },
+                  "format": {
+                    "enum": [
+                      "step",
+                      "glb",
+                      "csv",
+                      "svg",
+                      "dxf",
+                      "json"
+                    ]
+                  },
+                  "role": {
+                    "enum": [
+                      "model.exact",
+                      "model.view",
+                      "model.view.work",
+                      "drawing",
+                      "table.bom",
+                      "assembly.params",
+                      "assembly.checks.summary",
+                      "assembly.instances"
+                    ]
+                  },
+                  "media_type": {
+                    "type": "string"
+                  },
+                  "tier": {
+                    "enum": [
+                      "delivery",
+                      "engineering"
+                    ],
+                    "description": "delivery：交付档；engineering：工程档，不进分享"
+                  },
+                  "bytes": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                }
+              }
+            },
+            "bom_table": {
+              "type": "object",
+              "required": [
+                "rows",
+                "unmodeled_rows"
+              ],
+              "properties": {
+                "rows": {
+                  "type": "integer"
+                },
+                "unmodeled_rows": {
+                  "type": "integer"
+                }
+              }
+            },
+            "triangles": {
+              "type": "object",
+              "required": [
+                "unique",
+                "shown"
+              ],
+              "properties": {
+                "unique": {
+                  "type": "integer"
+                },
+                "shown": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "capability": {
+        "ops": [
+          "generate"
+        ],
+        "in_types": [
+          "cad_assembly_plan"
+        ],
+        "out_types": [
+          "cad_assembly"
+        ],
+        "constraints": {
+          "units": "mm",
+          "max_parts": 40,
+          "max_instances": 200,
+          "max_layout_lines": 300,
+          "max_plan_chars": 20000,
+          "deterministic_files": true,
+          "formats": [
+            "step",
+            "glb",
+            "csv",
+            "svg",
+            "dxf"
+          ],
+          "constraint_kinds": [
+            "fix",
+            "pose",
+            "coaxial",
+            "face",
+            "flush",
+            "gap",
+            "angle",
+            "pattern_linear",
+            "pattern_circular",
+            "mesh_spur"
+          ],
+          "latency_note": "简单装配约 2–6 s；二三十件带齿轮的约 15–30 s（含 STEP、GLB、明细表、三视图）；只要 GLB 约快一半"
+        },
+        "examples": [
+          {
+            "input": "在 Φ120 法兰的 6 个螺栓孔里装上 M10 螺栓",
+            "output": "法兰 1 件 + 螺栓 6 件（环形阵列），无干涉；STEP、GLB、明细表"
+          },
+          {
+            "input": "做一台钳口宽 100、最大开口 80 的平口虎钳装配体，输出零件明细表",
+            "output": "8 种零件 12 件，两钳口板相距 80，无干涉；明细表 CSV 与装配三视图"
+          },
+          {
+            "input": "设计一台两级展开式直齿圆柱齿轮减速器，总传动比约 12.5",
+            "output": "19 种 29 件，两对齿轮自动对齿，中心距 90、138，传动比 12.6，无干涉"
+          },
+          {
+            "input": "轴装进轴承座后检查有没有顶到端盖",
+            "output": "干涉 1 处：轴与端盖，公共体积 4810.6 mm³，并给出位置"
+          },
+          {
+            "input": "把这台装配体的明细表导成表格",
+            "output": "明细表 CSV：序号、名称、数量、材料、单件质量、合计质量，末行合计"
+          }
+        ],
+        "non_goals": [
+          "不做运动仿真与机构运动范围",
+          "不做公差与配合分析",
+          "不做有限元与强度校核",
+          "不带标准件库",
+          "不读入外部模型文件",
+          "只做直齿轮啮合（不做斜齿轮、蜗轮蜗杆）",
+          "不做多个约束联立求解",
+          "三视图不带序号气泡"
+        ]
+      },
+      "version": "5843e83e28ba0887"
     }
   ],
   "local_patch": {

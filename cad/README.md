@@ -1,5 +1,13 @@
 # cad v2（W3 的 CAD 工具包）
 
+> 2.9.0（mengosv2 设-03 §十二 第 2 阶段；S1、S2 负责人 2026-12-08 签，formats 与 source 两句按 20:52 改定待重签）：`cad.assemble` 进登记。
+> - 新工具 `cad.assemble`：cad_assembly_plan → cad_assembly。零件计划与摆位表 → 装配模型（STEP）、网页模型（GLB）、明细表（CSV）、装配三视图（SVG、DXF，可分层、分组、标尺寸链）。说明文字逐字取自签过的稿，生成器是 `tools/make_registration.py`。
+> - 贡献型：`base` 槽；`parts` 按 id 合并、`layout` 按行名合并。`parts`、`layout`、`views`、`dims`、`bom`、`params`、`source`、`checks` 是数据位置，可整块引用上一步工具的回执。
+> - 新类型 `cad_assembly`（交付物，title 装配体，realizes multi_part_assembly，带分享声明）与 `cad_assembly_plan`（值）。装配体用自己的渲染器 `renderer/assembly/`（契约 0.4，含分享视图）。
+> - 出文件分交付档与工程档（`tier`）；工程档（工作用 GLB、件实例表）不进分享。来历 `source` 记进方案参数文件单独一栏。
+> - `cad.build` 的 base 说明改为两件共有句加单列句；non_goals 第一条改为“不做运动仿真”。包名改为“三维零件与装配建模”，加 summary。
+> - lock 加 `assembly.py`、`assembly_draw.py`；registration 变，须重新认证与人签。
+
 > 2.8.1（架构线 71 号审过；模型可见字负责人 2026-12-08 01:45Z 逐字确认“同意”）：线上“生成 cad，材料 HT250”一题 cad.build 回 BAD_INPUT“第 18 行第 42 个字符‘[’无法识别”。离线重放查实：plan 说明用方括号表示可省的参数（如 `chamfer c= [edges=] [(x,y,z) …]`），模型把方括号照抄进计划，多出在倒角行。改三处：
 > - ① plan 说明（cad.build、cad.check、cad.export 共用）不再用方括号：可省的参数改写成“可加 …”，加一句“下文各操作里，“可加”后面列的参数可以不写。”；`[名字:] 操作` 改为“行：操作 参数…；行首可以加“名字:”给这一步起名。”；倒角、圆角按点选边改写，写明点要落在边上、圆孔口取孔口圆上的一点、不取圆心；`let` 后加“一行只写一个 let”（解析器本就拒收一行多个 let）；material 举例加 HT200、HT250、QT450；formats 说明里的 `[step, glb, svg]` 改为“缺省为 step、glb、svg；formats 与 plan 并列写，不写进 plan”。
 > - ② 报错提示 `_HINTS` 加 `[`、`]`、`|` 三条（只在报错时出现）。
@@ -88,9 +96,9 @@
 
 **做法**：模型写一份行式的**零件计划**（§3）。工具只认白名单语法、不执行代码，按计划逐行建精确实体，再测量、核对、导出。
 
-## 2 四件工具
+## 2 五件工具
 
-一个执行体，三件工具。全部申报 T1，effect = none，执行器为 process。信任类由立法者签字决定，申报不生效（TL-13）。
+一个执行体，五件工具。全部申报 T1，effect = none，执行器为 process。信任类由立法者签字决定，申报不生效（TL-13）。
 
 | 工具 | 动词 | 输入 → 产物类型 | 用途 |
 |---|---|---|---|
@@ -98,6 +106,7 @@
 | `cad.check` | check | cad_plan + cad_spec → verdict | 按期望清单逐条判 pass / fail / unknown，给总判定。审核工具，`review_coverage.by_predicate = cad_model_meets_spec` |
 | `cad.export` | convert | cad_plan → cad_file | 导出指定格式 |
 | `cad.compare` | check | cad_feature_table → cad_diff | 比较改前、改后两份特征表（2.6.0）。不建模；供局部修改的服务端在 run 外调用 |
+| `cad.assemble` | generate | cad_assembly_plan → cad_assembly | 把几种零件按摆位表装成整机：明细表、干涉检查、装配模型与三视图（2.9.0），见 §11 |
 
 原先设想的 `cad.measure` 并进了 `cad.build`：build 总是返回测量值；`formats: []` 时就是只测量、不出文件。
 
@@ -106,7 +115,9 @@
 | 类型 | 上位 | 种类 | 说明 |
 |---|---|---|---|
 | `cad_model` | — | 交付物 | 三维几何实体模型。`realizes: [assembly_model]`，即实现码本的这个形态（TL-27 拟定）。渲染器：完整视图是产出台，嵌入视图是三视图 SVG |
-| `cad_part` | cad_model | 交付物 | 单个零件，继承上位的 realizes 与渲染器。cad.build 只产出它，因为本包不做装配（TL-16：登记在真正支持的类型上） |
+| `cad_part` | cad_model | 交付物 | 单个零件，继承上位的 realizes 与渲染器。cad.build 只产出它（TL-16：登记在真正支持的类型上） |
+| `cad_assembly` | cad_model | 交付物 | 装配体（2.9.0）。`realizes: [multi_part_assembly]`；渲染器 `renderer/assembly/index.html`（契约 0.4），带 `share` 声明 |
+| `cad_assembly_plan` | — | 值 | 装配计划：若干零件计划与一张摆位表 |
 | `cad_plan`、`cad_spec`、`cad_file` | — | 值 | 计划、期望清单、导出的文件 |
 
 `verdict` 是平台类型，本包只引用。
@@ -393,7 +404,7 @@ uv sync --frozen && .venv/bin/python -m pytest -q -p no:cacheprovider   # 358 �
    - 产出台渲染。
 6. **模型侧的使用说明**就是登记资产里的 `input_domain` 与 examples（TL-16，描述由结构渲染）。不另写提示词，不在代码里替模型补救。
 
-**关于装配体。** cad.build 登记为只产出 `cad_part`。目前码本形态只有一个 `assembly_model`，PLAN 只能要求到 `cad_model` 这一层，所以用户要装配体时，cad.build 仍会被选中，然后在核对或执行时失败。要让选择这一步就报 ToolSelectionMissed，需要码本把"零件"与"装配体"分开（码本的升维条款），使 PLAN 能要求 `cad_assembly`。等有装配工具时再做。
+**关于装配体。** 2.9.0 起码本把零件与装配体分开（形态 multi_part_assembly），PLAN 要装配体时要求 `cad_assembly`，选中的是 cad.assemble；cad.build 只产出 `cad_part`，不会被选去做装配体。
 
 ## 10 已知限制
 
@@ -411,11 +422,11 @@ uv sync --frozen && .venv/bin/python -m pytest -q -p no:cacheprovider   # 358 �
 - **入口探测**沿 `at` 的那一条射线进行。型腔的中心正对已有孔时，`depth=` 会报"没有材料"，要换 `at` 或改用 through。
 - **`fillet edges=vertical`** 会选中所有竖直棱。相邻两条棱距离小于 2r 时做不出来，错误提示会给出这组边能做的最大半径。
 
-## 11 装配工具 cad.assemble（第 1 阶段原型，未登记）
+## 11 装配工具 cad.assemble（2.9.0 起登记）
 
 依据 mengosv2 `docs/alignment/arch/立项-CAD装配工具-2026-11-16.md` §四、§九。本节是技术说明，不是给模型看的说明文字；工具说明与报错提示的定稿属于第 2 阶段，逐条报批。
 
-**入口。** `assembly.py`，协议与 `cad_tool.py` 相同（stdin 一行 JSON、stdout 一行 JSON，进程入口固定 `PYTHONHASHSEED=0`）。第 2 阶段并进 `cad_tool.TOOLS` 与 registration.json。
+**入口。** `assembly.py`，协议与 `cad_tool.py` 相同（stdin 一行 JSON、stdout 一行 JSON，进程入口固定 `PYTHONHASHSEED=0`）。2.9.0 起 `cad_tool.py` 把 `cad.assemble` 转给它，登记在 registration.json。
 
 **入参：装配计划。**
 
