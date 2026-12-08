@@ -28,7 +28,7 @@ F1 = next(n for n in M["norms"] if "（F1）" in n)
 
 
 def test_identity():
-    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.8.3", "beta", ["table"])
+    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.8.2", "beta", ["table"])
     assert M["tools"] == [] and M["types"] == [] and M["tools_lock"] == {"covers": []}
 
 
@@ -504,16 +504,3 @@ def test_back_to_back_count_only_within_its_rows():
         src = re.sub(r"<[^>]+>", "k_000000000001", ex)
         node = TF.parse(src, lambda n: ("col", n), lambda s, r, c: ("loc", s, r, c), None, lambda p: ("loc", p))
         assert node is not None
-
-
-def test_rd13_rows_have_checks():
-    """0.8.3：第一轮两遍 RD13 的行一行都没写（核对项不要求，模型就收敛了）。给规则一定出的行加核对项，式子与 RD13 正文逐字相同；
-    按读数分组的双边、双中不加（没有合用面的图上这几行本来就不出），吊梁只核第 1 组。"""
-    rd13 = next(n for n in M["norms"] if "（RD13）" in n)
-    exp = M["checks"][0]["expect"]
-    own = [e for e in exp if e in RT["checks"]]
-    assert own == RT["checks"] and len(own) == 6
-    for e in own:
-        rhs = e.split(" = ", 1)[1].split(" # ")[0]
-        assert rhs in rd13 or rhs.replace("天轨吊梁1", "天轨吊梁k") in rd13, e
-    assert not any("双边背交叉连接件" in e or "双中背交叉连接件" in e for e in own)
