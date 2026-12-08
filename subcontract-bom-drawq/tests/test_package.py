@@ -28,7 +28,7 @@ F1 = next(n for n in M["norms"] if "（F1）" in n)
 
 
 def test_identity():
-    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.8.1", "beta", ["table"])
+    assert (M["package"], M["version"], M["stage"], M["for"]) == (gen_pack.PACKAGE, "0.8.2", "beta", ["table"])
     assert M["tools"] == [] and M["types"] == [] and M["tools_lock"] == {"covers": []}
 
 
@@ -311,7 +311,7 @@ def test_rd13_unnamed_rows_algorithm():
     assert [spec(x) for x in (1400, 1500, 1650, 4999, 5000, 6200)] == [1410, 1510, 1650, 4999, 4900, 6100]
     assert [spec(x, 1) for x in (1400, 1500, 5000, 5500)] == [1400, 1510, 5000, 5400]
     rd13 = next(n for n in M["norms"] if "（RD13）" in n)
-    for k in ("2775", "169", "长吊梁下限", "2 * 2 *", "托盘区二巷道数/值 > 0", "- 100", "+ 10", "countif(readings.value,"):
+    for k in ("2775", "169", "长吊梁下限", "2 * 2 *", "托盘区二巷道数/值 > 0", "- 100", "+ 10", "背靠背净距那几行里数", "一行不漏"):
         assert k in rd13, k
     t9 = next(n for n in M["norms"] if "（T9）" in n)
     assert all(x in t9 for x in ("2775", "169", "吊梁端部扣减 100", "短吊梁加长 10"))
@@ -487,3 +487,20 @@ def test_constants_have_provenance():
         hit = [n for n in named if x.startswith(n)]
         assert len(hit) == 1 and named[hit[0]]["值"] in x, x
     assert sorted(k["值"] for k in KV["定值"] if k["状态"] != "计成绩") == ["10", "100", "169"]
+
+
+def test_back_to_back_count_only_within_its_rows():
+    """0.8.2（73 号第 2 处）：处数只在背靠背净距那几行里数：if 逐行相加，不用 countif 数整张读数表；示例式子表格公式认得。
+    虚构：背靠背净距三行 700、500、700，另有一个别的量碰巧也是 700。"""
+    rd13 = next(n for n in M["norms"] if "（RD13）" in n)
+    assert "countif" not in rd13
+    nets, other = [700, 500, 700], [700]
+    assert sum(1 if v == 700 else 0 for v in nets) == 2 and (nets + other).count(700) == 3     # 只数本列表不会多数
+    ex = re.search(r"例如三行时写 \$expr“(.+?)”", rd13).group(1)
+    assert ex.count("if(") == 3 and ex.count(" + ") == 2
+    if _TABLE is not None:
+        sys.path.insert(0, str(_TABLE))
+        import formula as TF
+        src = re.sub(r"<[^>]+>", "k_000000000001", ex)
+        node = TF.parse(src, lambda n: ("col", n), lambda s, r, c: ("loc", s, r, c), None, lambda p: ("loc", p))
+        assert node is not None
