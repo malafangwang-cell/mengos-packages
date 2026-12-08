@@ -8,6 +8,7 @@
 > - 出文件分交付档与工程档（`tier`）；工程档（工作用 GLB、件实例表）不进分享。来历 `source` 记进方案参数文件单独一栏。
 > - `cad.build` 的 base 说明改为两件共有句加单列句；non_goals 第一条改为“不做运动仿真”。包名改为“三维零件与装配建模”，加 summary。
 > - 漫游与效果（负责人要求，零件与装配体共用）：方向键或 W A S D 漫游，拖动看四周，碰到零件会停下，起点按零件外框沿深度找最宽的空当；环境光照（房间环境在页内生成，不连外网）、柔和阴影、ACES 色调、地面阴影。侧栏可收起，三维视图占满。
+> - 元件模式（规格库卡片页预览，架构组 12-08 定）：宿主发 `mengos.render`，`artifact.type` 为 `cad_component`，带 `component`（元件声明 cadx-component/0.2）与 `words`（界面用字，宿主给，负责人批；缺键那处不显示）。截面文字（“名字: [cut] prism (u,v)… h=式子 [off=式子]”）在页内拉伸，滑条只停在合法值上、即时生效、不发请求；可变量按它驱动的方向画强调色尺寸线并写量名；接口在原点处朝 dir 画箭头写名，成排的从 first 起每 pitch 一个、孔心离另一端不少于 first；悬停写来历。松手回 `mengos.component_values`。零件计划表示的件不出三维，只列参数与接口（宿主给了 SVG 视图就一并显示）。外框与体积对照 cad.build 的测试在 `tests/test_component_mode.py`。
 > - 未尽：零件分享页不含测量摘要（规范对象不随分享发，cad.build 没有交付档的测量文件；架构组 21:12 定这一版不做）。
 > - 与签稿不同的一处人看文字：cad.assemble 的 non_goals 去掉“尺寸标注”（现在能标尺寸链；non_goals 不进模型）。
 > - lock 加 `assembly.py`、`assembly_draw.py`；registration 变，须重新认证与人签。
