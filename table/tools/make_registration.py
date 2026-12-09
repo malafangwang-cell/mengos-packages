@@ -534,6 +534,9 @@ CHECK_EXPECT_ADD = ("2.2.0 起：sheet=* 管整本工作簿（nonempty、range �
 POS = {"type": "object", "properties": {"sheet": {"type": "integer"}, "sheet_id": {"type": ["string", "null"]}, "row": {"type": "integer"},
        "rid": {"type": ["string", "null"]}, "col": {"type": ["string", "null"]}, "title": {"type": "string"}, "label": {"type": "string"}}}
 
+# 工-09（判-13 第二节第 1、3 条；负责人 2026-12-09 17:28 逐字批）：内置核对加“只有列名没有行的表”，读数表里如实的“没读出”不算占位
+CHECK_ADD_W09 = ("有没有只有列名没有行的表、", "（读数表里如实标为没读出的行不算）")
+
 CHECK = {
     "tool_id": "table.check",
     "trust_claim": "T1",
@@ -546,7 +549,7 @@ CHECK = {
             "type": "object", "additionalProperties": False, "oneOf": [{"required": ["table"]}, {"required": ["object"]}],
             "description": (
                 "核对表格是否达到交付要求：要的列是否都在、顺序是否对，行数是否在范围内，主键有没有重复，必填的格子有没有空，"
-                "数值是否在合理范围，合计是否等于给定值，是否按某一列排好序；内置核对公式有没有除以零、有没有整列为空、有没有“待补”之类占位。"
+                "数值是否在合理范围，合计是否等于给定值，是否按某一列排好序；内置核对公式有没有除以零、有没有整列为空、" + CHECK_ADD_W09[0] + "有没有“待补”之类占位" + CHECK_ADD_W09[1] + "。"
                 + CARD_K1_CHECK + CARD_S2_FAILED + "。" + CARD_S3_CHECKS + "。" + CARD_S5_UNMET),
             "properties": {
                 "table": TABLE,
