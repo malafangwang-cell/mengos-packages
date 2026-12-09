@@ -449,6 +449,7 @@ def cad_compare(payload, workdir=None):
 
 
 TOOLS = {"cad.build": cad_build, "cad.check": cad_check, "cad.export": cad_export, "cad.compare": cad_compare}
+ENTRY_TOOLS = sorted([*TOOLS, "cad.assemble"])   # 本入口能调的全部工具；cad.assemble 在 assembly.py，按需导入
 
 
 def run(envelope, tool_from_argv=None, workdir_from_argv=None) -> dict:
@@ -459,9 +460,12 @@ def run(envelope, tool_from_argv=None, workdir_from_argv=None) -> dict:
         budget, workdir = envelope.get("budget") or {}, envelope.get("workdir")
     else:
         tool, payload, budget, workdir = tool_from_argv, envelope, {}, workdir_from_argv
+    if tool == "cad.assemble":      # 2.9.0：装配工具自带入参检查、超时与报错文字（S2 定稿），整个信封交给它
+        import assembly
+        return assembly.run(envelope, tool_from_argv, workdir_from_argv)
     fn = TOOLS.get(tool)
     if fn is None:
-        return _fail("BAD_INPUT", f"未知工具 {tool!r}（可用：{', '.join(sorted(TOOLS))}）")
+        return _fail("BAD_INPUT", f"未知工具 {tool!r}（可用：{', '.join(ENTRY_TOOLS)}）")
     if not isinstance(payload, dict):
         return _fail("BAD_INPUT", "payload 必须是 JSON 对象")
     timeout_ms = budget.get("timeout_ms", DEFAULT_TIMEOUT_MS)

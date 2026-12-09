@@ -40,8 +40,9 @@ PLAN_DOMAIN = (
 # 行名正则恰一个捕获组、匹配包含冒号：与计划解析器认的行名一致（字母、下划线、汉字开头，后接字母数字下划线汉字与点），
 # 全角冒号解析前会转成半角，这里一并认。
 LINE_NAME = "^\\s*([A-Za-z_\\u4e00-\\u9fff][A-Za-z0-9_\\u4e00-\\u9fff.]*)\\s*[:：]"
-BASE_DESC = ("上一版产物的回执节点 id（取输入材料中标 $best:true 的那条）；"
-             "给出时只写改动的部分，引擎按标注合并")
+# base 说明（r4 R 已裁、S2 签）：共有句两件逐字相同（TD-10），各件再单列一句
+BASE_SHARED = "上一版产物的 id（输入材料里标 $best:true 的那条）；给出它时只写要改动的部分。"
+BASE_DESC = BASE_SHARED + "计划按行名替换或追加。"
 BASE_SLOT = {"type": "string", "x-mengos-base": True, "description": BASE_DESC}
 BUILD_CONVENTION = (
     "\n分多次写：给 base 时，plan 只写要新增或要改的行，与上一版的计划按行合并。"
@@ -193,7 +194,7 @@ units = [
                 {"input": "线径 2、中径 20、螺距 6、高 48 的压缩弹簧",
                  "output": "helix d=20 pitch=6 h=48 wire=2"},
             ],
-            "non_goals": ["不做装配与运动仿真", "不做有限元与强度校核", "不做自由曲面造型（放样、样条曲面）",
+            "non_goals": ["不做运动仿真", "不做有限元与强度校核", "不做自由曲面造型（放样、样条曲面）",
                           "不读入外部模型文件", "不执行代码", "不标注尺寸与公差（三视图只有图线、中心线与标题栏）"],
         },
         "selection_cases": [
@@ -434,11 +435,230 @@ for u in units:
     u.pop("selection_cases", None)
     for task, ops, typ, exp in SELECTION[tid]:
         selection_out.append({"tool_id": tid, "task": task, "ops": ops, "required_type": typ, "expect_selected": exp})
+
+# ---- cad.assemble（2.9.0，S2 定稿 2026-12-08 负责人签；附录 A 为 r4 已裁文字）----
+# 进模型的文字逐字取自 S2 送签稿第一节与附录 A；不另起草。
+ASM_ROOT = ("要把几个零件装成一台整机或部件时用：你给出每种零件的零件计划和一张摆位表，它把零件建出来、按表一件件摆好，"
+            "检查零件之间有没有互相穿透，给出零件明细表（件数、材料、质量）、整体外形与质量、每一行摆位是否定死，"
+            "以及装配模型（STEP）、网页可看的模型（GLB）、明细表（CSV）和装配三视图（SVG）。")
+ASM_LAYOUT = (
+    "摆位表：一行摆一处零件，从上到下依次摆，后面的行只能引用前面已经摆好的行。由上一步工具给出摆位表时，整块引用即可。# 之后不读。至多 1000 行。\n"
+    "行：名字: fix|put 零件名 约束…。名字由字母、数字、下划线或汉字组成，中间没有点，是这一处零件的句柄。\n"
+    "· fix 零件名 [at=(x,y,z)] [rot=(rx,ry,rz)]：基准件，至少一行；零件自己的坐标就是装配坐标。\n"
+    "· put 零件名 at=(x,y,z) [rot=(rx,ry,rz)]：直接给位置和转角（度，先绕 x、再绕 y、再绕 z），这一行只写这两项。\n"
+    "· put 零件名 coaxial=轴 [axis=本件特征名] face=本件面 to=面 [gap=距离 | flush] [angle=度 | mesh=行名]：先同轴，再贴一对面定沿轴的位置。"
+    "axis 缺省取本件第一个圆柱、孔、回转体或齿轮。angle 是绕轴的转角，缺省 0。"
+    "mesh= 让本件的直齿轮与那一行的齿轮啮合并自动对齿，要求模数与压力角相同、两轴距离等于 m×(z1+z2)/2；本件有几个齿轮时加 gear=特征名。\n"
+    "· put 零件名 face=本件面 to=面 [gap= | flush] face2= to2= [gap2= | flush2] face3= to3= [gap3= | flush3]：只用平面贴合，三对的朝向两两垂直时定死。\n"
+    "· [名字:] pattern 行名 linear n= [dx=] [dy=] [dz=]，或 pattern 行名 circular n= axis=轴 [angle=360]：把已摆好的一处复制成 n 处（含原来那处），"
+    "复制出来的叫 行名.2、行名.3…，后面的行可以像行名一样引用它们，例如 coaxial=bt1.2。\n"
+    "轴写成 行名 或 行名.特征名；面写成 行名.特征名.方位、行名.方位 或 行名.特征名。"
+    "方位是 top、bottom、front、back、left、right，指（该特征的）朝那一侧的最外平面，按零件自己的坐标。本件的面与轴只写特征名或方位。"
+    "贴合是两面相对贴上；flush 是两面朝向相同、齐平；gap= 沿 to 面朝外的方向留出距离，可以为负。"
+    "与先建的面在同一平面上的面，归先建的那个特征，这时写零件的方位，例如 b.left。\n"
+    "行末可写 layer=图层名，这一行摆的零件在三视图 DXF 里都放进这个图层；不写时放在“0”层。"
+    "行末还可写 group=组名，给这一行摆的零件分组，供 views 选用。"
+)
+ASM_DESC = {
+    "name": "装配体的名字，用作文件名：字母、数字、下划线、连字符，1–64 个字符，例如 reducer。",
+    "parts": "装配体用到的每一种零件，一种写一项；同一种零件装在几处也只写一项，在摆位表里摆几次。至多 40 种。",
+    "parts.id": "零件名：字母、数字、下划线或汉字，以字母或汉字开头，中间没有点，例如 箱座、齿轮1。摆位表和明细表都用这个名字。",
+    "parts.scene": "scene: true 表示这是场景里的东西，如建筑柱、墙：画进三维和三视图，照样参加干涉检查，不进零件明细表，不算件数。",
+    # formats：负责人 2026-12-08 20:52 改定，cadx 是元件格式、不是装配文件，回到 r4 已裁的原句（只删不加，待重签）
+    "formats": "要哪些文件：step（装配模型）、glb（网页查看）、csv（零件明细表）、svg 和 dxf（装配三视图）。"
+               "缺省 [step, glb, csv, svg]。只想先看摆得对不对时给 [glb]，快得多。",
+    "views": "三视图画哪几幅，一行一幅，写成：标题 视图 组名 组名…。标题是这一幅的名字，写在图上，中间没有空格；视图是 front、top 或 side；"
+             "写了组名的，这一幅只画 group= 为所列各组的零件；不写组名的，这一幅画全部零件。没写 group= 的行，只出现在不写组名的那几幅里。"
+             "不给 views 时画主视、俯视、侧视三幅，每幅画全部零件。至多 12 幅。通常由上一步工具给出，整块引用即可。",
+    "dims": "三视图上要标的尺寸链，一行一条，写成：视图 方向 位置 位置…，行末可写 label=文字。给了 views 时，视图写那一幅的标题；没给时写 front、top 或 side。"
+            "方向是这一幅里看得见的轴：主视（front）可写 x 或 z，俯视（top）可写 x 或 y，侧视（side）可写 y 或 z。"
+            "位置写摆位表的行名，取这一行零件的原点在这个方向上的坐标；一行摆了多处的，每一处各算一个位置。"
+            "写 行名.min 或 行名.max 时，取这一行零件在这个方向上坐标最小或最大的那个外表面。"
+            "工具把各个位置按坐标从小到大排好，标出相邻两个之间的距离；位置有三个或更多时，再标一道总长。"
+            "写了 label= 时，这条尺寸链的每个尺寸数字前都写上这段文字，看图的人和读图都靠它认出是哪一种量。至多 20 条。要了 svg 或 dxf 才起作用。",
+    "bom": "零件明细表，竖线分列，第一行是表头；第一列写零件名，最后一列写数量，中间的列照写，工具不解释。"
+           "模型里的每种零件在表里恰好占一行，数量等于这种零件摆了几处；第一列不是零件名的行，是只进明细表、不建模型的件，如螺栓、销、辅料。"
+           "表照给的次序和列出，不重排。不给时，工具按模型自己列明细表。通常由上一步工具给出，整块引用即可。",
+    # params：交付包没有了，去掉“和交付包”四字（架构组 21:12，待补签）
+    "params": "方案参数，原样放进产出台的参数区，不参与装配。通常由上一步工具给出，整块引用即可。",
+    # source：交付包没有了，第二句按架构组 20:52 建议改（待重签）
+    "source": "这份方案的来历，各一条文字：计划的指纹、规格库版本、规则册版本、编译工具及其版本。工具把它们记进方案参数文件，供以后核对这份方案是按哪一版库、规则和工具出的。通常由上一步工具给出，整块引用即可。"
+              "通常由上一步工具给出，整块引用即可。",
+    "checks": "上一步工具检查行业和企业规则的结果：total、passed、failed 三个数，以及 failures 未过清单，至多 20 条，每条写 rule（条号）和 text（一句话）。"
+              "工具把它与自己检查的项合成一份检查摘要：共查、通过、未过三个数各自相加，放在产出台上。",
+}
+ASM_ROLES = ["model.exact", "model.view", "model.view.work", "drawing", "table.bom", "assembly.params",
+             "assembly.checks.summary", "assembly.instances"]
+ASM_FORMATS = ["step", "glb", "csv", "svg", "dxf"]
+ASM_FILE = {
+    "type": "object",
+    "required": ["path", "format", "role", "media_type", "tier", "bytes", "sha256"],
+    "additionalProperties": False,
+    "properties": {
+        "path": {"type": "string", "pattern": "^[A-Za-z0-9_\\-]+(\\.[a-z]+)*\\.(step|glb|csv|svg|dxf|json)$",
+                 "description": "相对 workdir 的文件名"},
+        "format": {"enum": ASM_FORMATS + ["json"]},
+        "role": {"enum": ASM_ROLES},
+        "media_type": {"type": "string"},
+        "tier": {"enum": ["delivery", "engineering"], "description": "delivery：交付档；engineering：工程档，不进分享"},
+        "bytes": {"type": "integer", "minimum": 1},
+        "sha256": SHA,
+    },
+}
+ROWNAME = {"type": "string"}
+ASM_MEASURE = {
+    "type": "object",
+    "required": ["bbox", "volume_mm3", "mass_g", "center_of_mass", "com_basis", "parts", "instances", "pieces"],
+    "properties": {
+        "bbox": {"type": "object", "required": ["min", "max", "size"],
+                 "properties": {"min": VEC3, "max": VEC3, "size": VEC3}},
+        "volume_mm3": {"type": "number"}, "mass_g": {"type": ["number", "null"]}, "center_of_mass": VEC3,
+        "com_basis": {"enum": ["mass", "volume"]},
+        "parts": {"type": "integer"}, "instances": {"type": "integer", "description": "摆了几处，含场景件"},
+        "pieces": {"type": "integer", "description": "件数，不含场景件"},
+    },
+}
+ASM_OUTPUT = {
+    "type": "object", "additionalProperties": False,
+    "required": ["name", "plan_sha256", "measure", "bom", "interference", "mesh", "constraint_counts", "constraints",
+                 "parts", "instances", "checks", "warnings", "files"],
+    "properties": {
+        "name": NAME, "plan_sha256": SHA, "measure": ASM_MEASURE,
+        "bom": {"type": "array", "items": {"type": "object", "required": ["item", "part", "qty"],
+                                           "properties": {"item": {"type": "integer"}, "part": {"type": "string"},
+                                                          "qty": {"type": "integer"}, "material": {"type": ["string", "null"]},
+                                                          "unit_mass_g": {"type": ["number", "null"]},
+                                                          "total_mass_g": {"type": ["number", "null"]}}}},
+        "interference": {"type": "object", "required": ["pairs_total", "pairs_checked", "count", "hits"],
+                         "properties": {"pairs_total": {"type": "integer"}, "pairs_checked": {"type": "integer"},
+                                        "count": {"type": "integer"},
+                                        "hits": {"type": "array", "items": {"type": "object", "required": ["a", "b"],
+                                                                            "properties": {"a": ROWNAME, "b": ROWNAME,
+                                                                                           "volume_mm3": {"type": "number"},
+                                                                                           "at": VEC3, "mesh": {"type": "boolean"},
+                                                                                           "status": {"type": "string"},
+                                                                                           "reason": {"type": "string"}}}}}},
+        "mesh": {"type": "array", "items": {"type": "object", "required": ["a", "b", "ok"]}},
+        "constraint_counts": {"type": "object", "required": ["total", "satisfied", "unsatisfied"],
+                              "properties": {k: {"type": "integer"} for k in ("total", "satisfied", "unsatisfied")}},
+        "constraints": {"type": "array", "description": "只列带备注或未满足的摆位行；完整计数见 constraint_counts",
+                        "items": {"type": "object", "required": ["line", "row", "op", "status"]}},
+        "parts": {"type": "array", "items": {"type": "object",
+                                             "required": ["id", "plan_sha256", "material", "mass_g", "volume_mm3", "size", "features"],
+                                             "properties": {"id": {"type": "string"}, "plan_sha256": SHA,
+                                                            "material": {"type": ["string", "null"]},
+                                                            "mass_g": {"type": ["number", "null"]}, "volume_mm3": {"type": "number"},
+                                                            "size": VEC3, "features": {"type": "array", "items": {"type": "string"}},
+                                                            "warnings": WARN}}},
+        "instances": {"type": "array", "description": "每一处摆位：行名、零件、明细表序号；坐标与外框在 assembly.instances 文件里",
+                      "items": {"type": "object", "required": ["row", "part", "item"],
+                                "properties": {"row": ROWNAME, "part": {"type": "string"},
+                                               "item": {"type": ["integer", "null"]}}}},
+        "checks": {"type": "object", "required": ["total", "passed", "failed"],
+                   "properties": {k: {"type": "integer", "minimum": 0} for k in ("total", "passed", "failed")}},
+        "warnings": {"type": "array", "items": {"type": "object", "required": ["line", "message"]}},
+        "files": {"type": "array", "items": ASM_FILE},
+        "bom_table": {"type": "object", "required": ["rows", "unmodeled_rows"],
+                      "properties": {"rows": {"type": "integer"}, "unmodeled_rows": {"type": "integer"}}},
+        "triangles": {"type": "object", "required": ["unique", "shown"],
+                      "properties": {"unique": {"type": "integer"}, "shown": {"type": "integer"}}},
+    },
+}
+ASM_EXAMPLE = {
+    "name": "flange_bolts",
+    "parts": [
+        {"id": "法兰", "plan": "material Q235\nfl: cylinder d=120 h=12\nbore: hole d=30 at=center from=top through\n"
+                             "b1: hole d=11 at=(45,0) from=top through\npattern b1 circular n=6 center=(0,0)"},
+        {"id": "螺栓", "plan": "material 45\nshank: cylinder d=10 h=30 at=(0,0,-30)\nhead: add cylinder d=16 h=7"}],
+    "layout": "f: fix 法兰\nb: put 螺栓 coaxial=f.b1 face=head.bottom to=f.top\npattern b circular n=6 axis=f.bore",
+    "formats": ["step", "glb", "csv"],
+}
+DATA = {"x-mengos-data": True}
+asm_unit = {
+    "tool_id": "cad.assemble",
+    "trust_claim": "T1",
+    "effect": "none",
+    "executor": EXECUTOR,
+    "cost": {"latency": 15000, "price": 0, "timeout": 60000},
+    "input_example": ASM_EXAMPLE,
+    "signature": {
+        "input_schema": {
+            "type": "object", "additionalProperties": False, "description": ASM_ROOT,
+            "anyOf": [{"required": ["base"]}, {"required": ["parts", "layout"]}],
+            "properties": {
+                "base": {"type": "string", "x-mengos-base": True, "description": BASE_SHARED + "零件按 id 替换或新增，摆位表按行名替换或追加。"},
+                "name": dict(NAME, description=ASM_DESC["name"]),
+                "parts": {"type": "array", "minItems": 1, "maxItems": 40, "description": ASM_DESC["parts"], **DATA,
+                          "x-mengos-merge": {"mode": "by-id", "id": "id"},
+                          "items": {"type": "object", "required": ["id", "plan"], "additionalProperties": False,
+                                    "properties": {
+                                        "id": {"type": "string", "pattern": "^[A-Za-z_\\u4e00-\\u9fff][A-Za-z0-9_\\u4e00-\\u9fff]{0,63}$",
+                                               "description": ASM_DESC["parts.id"]},
+                                        "plan": dict(PLAN, description=PLAN_DOMAIN),
+                                        "scene": {"type": "boolean", "description": ASM_DESC["parts.scene"]}}}},
+                "layout": {"type": "string", "minLength": 1, "maxLength": 100000, "description": ASM_LAYOUT, **DATA,
+                           "x-mengos-merge": {"mode": "named-lines", "name": LINE_NAME}},
+                "formats": {"type": "array", "uniqueItems": True, "maxItems": 5, "items": {"enum": ASM_FORMATS},
+                            "description": ASM_DESC["formats"]},
+                "views": {"type": "string", "maxLength": 20000, "description": ASM_DESC["views"], **DATA},
+                "dims": {"type": "string", "maxLength": 20000, "description": ASM_DESC["dims"], **DATA},
+                "bom": {"type": "string", "maxLength": 20000, "description": ASM_DESC["bom"], **DATA},
+                "params": {"type": "object", "maxProperties": 100, "description": ASM_DESC["params"], **DATA},
+                "source": {"type": "array", "maxItems": 10, "items": {"type": "string"}, "description": ASM_DESC["source"], **DATA},
+                "checks": {"type": "object", "required": ["total", "passed", "failed"], "additionalProperties": False,
+                           "description": ASM_DESC["checks"], **DATA,
+                           "properties": {"total": {"type": "integer", "minimum": 0}, "passed": {"type": "integer", "minimum": 0},
+                                          "failed": {"type": "integer", "minimum": 0},
+                                          "failures": {"type": "array", "maxItems": 20,
+                                                       "items": {"type": "object", "required": ["rule", "text"],
+                                                                 "additionalProperties": False,
+                                                                 "properties": {"rule": {"type": "string"}, "text": {"type": "string"}}}}}},
+            },
+        },
+        "output_schema": ASM_OUTPUT,
+    },
+    "capability": {
+        "ops": ["generate"], "in_types": ["cad_assembly_plan"], "out_types": ["cad_assembly"],
+        "constraints": {"units": "mm", "max_parts": 40, "max_instances": 1000, "max_layout_lines": 1000,
+                        "max_plan_chars": 20000, "deterministic_files": True, "formats": ASM_FORMATS,
+                        "constraint_kinds": ["fix", "pose", "coaxial", "face", "flush", "gap", "angle",
+                                             "pattern_linear", "pattern_circular", "mesh_spur"],
+                        "latency_note": "简单装配约 2–6 s；二三十件带齿轮的约 15–30 s（含 STEP、GLB、明细表、三视图）；只要 GLB 约快一半"},
+        "examples": [
+            {"input": "在 Φ120 法兰的 6 个螺栓孔里装上 M10 螺栓",
+             "output": "法兰 1 件 + 螺栓 6 件（环形阵列），无干涉；STEP、GLB、明细表"},
+            {"input": "做一台钳口宽 100、最大开口 80 的平口虎钳装配体，输出零件明细表",
+             "output": "8 种零件 12 件，两钳口板相距 80，无干涉；明细表 CSV 与装配三视图"},
+            {"input": "设计一台两级展开式直齿圆柱齿轮减速器，总传动比约 12.5",
+             "output": "19 种 29 件，两对齿轮自动对齿，中心距 90、138，传动比 12.6，无干涉"},
+            {"input": "轴装进轴承座后检查有没有顶到端盖",
+             "output": "干涉 1 处：轴与端盖，公共体积 4810.6 mm³，并给出位置"},
+            {"input": "把这台装配体的明细表导成表格",
+             "output": "明细表 CSV：序号、名称、数量、材料、单件质量、合计质量，末行合计"},
+        ],
+        "non_goals": ["不做运动仿真与机构运动范围", "不做公差与配合分析", "不做有限元与强度校核", "不带标准件库",
+                      "不读入外部模型文件", "只做直齿轮啮合（不做斜齿轮、蜗轮蜗杆）", "不做多个约束联立求解",
+                      "三视图不带序号气泡"],
+    },
+}
+units.append(asm_unit)
+SELECTION["cad.assemble"] = [
+    ("把法兰和 6 颗 M10 螺栓装在一起，检查有没有干涉", ["generate"], "cad_assembly", True),
+    ("做一台钳口宽 100、最大开口 80 的平口虎钳装配体，输出零件明细表", ["generate"], "cad_assembly", True),
+    ("设计一台两级展开式直齿圆柱齿轮减速器，总传动比约 12.5", ["generate"], "cad_assembly", True),
+    ("画一个 80×50×20 的铝合金底座，中间打 Φ20 通孔", ["generate"], "cad_model", False, "model"),
+    ("做一个 Φ120×12 的法兰，PCD90 上 6 个 Φ10 螺栓孔", ["generate"], "cad_model", False, "model"),
+    ("设计一个能 3D 打印的 L 形支架", ["generate"], "cad_model", False, "model"),
+]
+for task, ops, typ, exp, *stage in SELECTION["cad.assemble"]:
+    selection_out.append({"tool_id": "cad.assemble", "task": task, "ops": ops, "required_type": typ, "expect_selected": exp,
+                          **({"stage": stage[0]} if stage else {})})
+
 (ROOT / "selection_cases.json").write_text(json.dumps(selection_out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 reg = {
     "family": "cad",
-    "family_version": "2.8.1",
+    "family_version": "2.9.0",
     "lock_hash": "",
     "note": "字段严格按 kernel-spec 17 章 TL-6；族名在顶层 family，由引擎下发到各件。cost 的 latency 与 timeout 单位为毫秒，price 为每次调用的平台计价单位。"
             "入参写法写在 signature.input_schema 的 description 里；选择金样（TL-12 ⑥）是认证材料，在 selection_cases.json。"

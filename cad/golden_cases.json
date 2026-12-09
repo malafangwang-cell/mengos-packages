@@ -3002,5 +3002,269 @@
       "code": "BAD_INPUT",
       "line": 2
     }
+  },
+  {
+    "id": "assemble-flange-bolts",
+    "tool": "cad.assemble",
+    "workdir": true,
+    "payload": {
+      "name": "flange_bolts",
+      "parts": [
+        {
+          "id": "法兰",
+          "plan": "material Q235\nfl: cylinder d=120 h=12\nbore: hole d=30 at=center from=top through\nb1: hole d=11 at=(45,0) from=top through\npattern b1 circular n=6 center=(0,0)"
+        },
+        {
+          "id": "螺栓",
+          "plan": "material 45\nshank: cylinder d=10 h=30 at=(0,0,-30)\nhead: add cylinder d=16 h=7"
+        }
+      ],
+      "layout": "f: fix 法兰\nb: put 螺栓 coaxial=f.b1 face=head.bottom to=f.top\npattern b circular n=6 axis=f.bore",
+      "formats": [
+        "step",
+        "glb",
+        "csv"
+      ]
+    },
+    "expect": {
+      "ok": true,
+      "values": [
+        {
+          "path": "measure.volume_mm3",
+          "value": 142973.881665,
+          "rtol": 1e-06,
+          "source": "手算：法兰 π·60²·12 − π·15²·12 − 6·π·5.5²·12，加 6 × 螺栓 (π·5²·30 + π·8²·7)"
+        },
+        {
+          "path": "measure.mass_g",
+          "value": 1122.344971,
+          "rtol": 1e-06,
+          "source": "体积 × 7.85 g/cm³（Q235 与 45 钢同密度）"
+        }
+      ],
+      "equals": [
+        {
+          "path": "measure.instances",
+          "value": 7
+        },
+        {
+          "path": "measure.pieces",
+          "value": 7
+        },
+        {
+          "path": "measure.bbox.size",
+          "value": [
+            120.0,
+            120.0,
+            37.0
+          ]
+        },
+        {
+          "path": "interference.count",
+          "value": 0
+        },
+        {
+          "path": "bom.1.qty",
+          "value": 6
+        },
+        {
+          "path": "instances.6.row",
+          "value": "b.6"
+        },
+        {
+          "path": "constraint_counts.unsatisfied",
+          "value": 0
+        }
+      ],
+      "files_verified": true
+    }
+  },
+  {
+    "id": "assemble-face-stack",
+    "tool": "cad.assemble",
+    "payload": {
+      "name": "stack",
+      "parts": [
+        {
+          "id": "底板",
+          "plan": "material 6061-T6\nb: box 100 60 10"
+        },
+        {
+          "id": "块",
+          "plan": "material 6061-T6\nk: box 20 20 30"
+        }
+      ],
+      "formats": [],
+      "layout": "p: fix 底板\nk1: put 块 face=bottom to=p.top face2=left to2=p.left flush2 face3=front to3=p.front flush3\npattern k1 linear n=3 dx=40\nk4: put 块 face=bottom to=k1.2.top face2=left to2=k1.2.left flush2 face3=front to3=k1.2.front flush3"
+    },
+    "expect": {
+      "ok": true,
+      "values": [
+        {
+          "path": "measure.volume_mm3",
+          "value": 108000,
+          "rtol": 1e-09,
+          "source": "手算：100·60·10 + 4·20·20·30"
+        }
+      ],
+      "equals": [
+        {
+          "path": "measure.bbox.size",
+          "value": [
+            100.0,
+            60.0,
+            70.0
+          ]
+        },
+        {
+          "path": "measure.instances",
+          "value": 5
+        },
+        {
+          "path": "interference.count",
+          "value": 0
+        },
+        {
+          "path": "constraint_counts.unsatisfied",
+          "value": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "assemble-interference",
+    "tool": "cad.assemble",
+    "payload": {
+      "name": "clash",
+      "parts": [
+        {
+          "id": "底板",
+          "plan": "material 6061-T6\nb: box 100 60 10"
+        },
+        {
+          "id": "块",
+          "plan": "material 6061-T6\nk: box 20 20 30"
+        }
+      ],
+      "formats": [],
+      "layout": "p: fix 底板\nk: put 块 at=(10,10,5)"
+    },
+    "expect": {
+      "ok": true,
+      "values": [
+        {
+          "path": "interference.hits.0.volume_mm3",
+          "value": 2000,
+          "rtol": 1e-06,
+          "source": "手算：块伸进底板 5，公共体 20·20·5"
+        }
+      ],
+      "equals": [
+        {
+          "path": "interference.count",
+          "value": 1
+        },
+        {
+          "path": "checks.failed",
+          "value": 1
+        }
+      ]
+    }
+  },
+  {
+    "id": "assemble-checks-merge",
+    "tool": "cad.assemble",
+    "payload": {
+      "name": "ck",
+      "parts": [
+        {
+          "id": "底板",
+          "plan": "material 6061-T6\nb: box 100 60 10"
+        },
+        {
+          "id": "块",
+          "plan": "material 6061-T6\nk: box 20 20 30"
+        }
+      ],
+      "formats": [],
+      "layout": "p: fix 底板\nk: put 块 at=(10,10,10)",
+      "checks": {
+        "total": 12,
+        "passed": 11,
+        "failed": 1,
+        "failures": [
+          {
+            "rule": "R3",
+            "text": "R3 未过：块 k 离边 10，应当不小于 15。"
+          }
+        ]
+      }
+    },
+    "expect": {
+      "ok": true,
+      "equals": [
+        {
+          "path": "checks.failed",
+          "value": 1
+        },
+        {
+          "path": "interference.count",
+          "value": 0
+        },
+        {
+          "path": "checks.total",
+          "value": 14
+        },
+        {
+          "path": "checks.passed",
+          "value": 13
+        }
+      ]
+    }
+  },
+  {
+    "id": "assemble-copy-one-is-error",
+    "tool": "cad.assemble",
+    "payload": {
+      "name": "e77",
+      "parts": [
+        {
+          "id": "底板",
+          "plan": "material 6061-T6\nb: box 100 60 10"
+        },
+        {
+          "id": "块",
+          "plan": "material 6061-T6\nk: box 20 20 30"
+        }
+      ],
+      "formats": [],
+      "layout": "p: fix 底板\nk1: put 块 at=(0,0,10)\npattern k1 linear n=2 dx=40\nk3: put 块 face=bottom to=k1.1.top face2=left to2=k1.left flush2 face3=front to3=k1.front flush3"
+    },
+    "expect": {
+      "ok": false,
+      "code": "BAD_INPUT",
+      "source": "E77：复制件 .1 就是原来那处"
+    }
+  },
+  {
+    "id": "assemble-unknown-format",
+    "tool": "cad.assemble",
+    "payload": {
+      "name": "f",
+      "parts": [
+        {
+          "id": "底板",
+          "plan": "material 6061-T6\nb: box 100 60 10"
+        }
+      ],
+      "layout": "p: fix 底板",
+      "formats": [
+        "dwg"
+      ]
+    },
+    "expect": {
+      "ok": false,
+      "code": "BAD_INPUT"
+    }
   }
 ]

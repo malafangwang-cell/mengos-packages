@@ -33,8 +33,10 @@ def test_ready_is_posted_before_any_other_script():
 def test_render_on_demand():
     own = _own_code()
     assert "function loop()" not in own and "requestAnimationFrame(loop)" not in own
-    # 只有 requestRender（合并同帧请求）、悬停拾取、改动标注闪一下（起、续各一处，闪完即停）用 requestAnimationFrame
-    assert own.count("requestAnimationFrame(") == 4
+    # 只有 requestRender（合并同帧请求）、悬停拾取、改动标注闪一下（起、续各一处，闪完即停）、
+    # 漫游（2.9.0：只在方向键或视口方向键按着时逐帧走，起、续各一处，松手即停）用 requestAnimationFrame
+    assert own.count("requestAnimationFrame(") == 6
+    assert "if (!state.walk || !walk.keys.size) return;" in own
     assert 'controls.addEventListener("change", requestRender)' in own
     assert "preserveDrawingBuffer: true" not in own
 
@@ -144,3 +146,53 @@ def test_pick_card_shows_name_and_params_also_in_host():
     assert '<span class="args">${esc(argsOf(g))}</span>' in own
     body = own[own.index("function argsOf(g)"):own.index("function revealInPane(el)")]
     assert 'split("#")[0]' in body
+
+
+# ---------------- 2.9.0：零件与装配体共用一页，契约 0.4，分享视图（架构组 2026-12-08 21:04 定） ----------------
+import json
+
+MANIFEST = json.loads((ROOT / "mengos-package.json").read_text(encoding="utf-8"))
+TYPES = {t["name"]: t for t in MANIFEST["types"]}
+
+
+def test_ready_declares_04_and_accepts_01_to_04():
+    assert 'type: "mengos.ready", contract: "0.4"' in PAGE
+    assert '["0.1", "0.2", "0.3", "0.4"].includes(m.contract)' in PAGE
+    assert 'contract: window.__mg.contract || "0.4"' in PAGE     # 回发带协商定的版本
+
+
+def test_one_renderer_for_parts_and_assemblies():
+    assert "renderer" in TYPES["cad_model"] and "renderer" not in TYPES["cad_part"] and "renderer" not in TYPES["cad_assembly"]
+    assert not (ROOT / "renderer" / "assembly").exists()
+
+
+def test_share_declarations_list_only_delivery_roles():
+    engineering = {"model.view.work", "assembly.instances", "assembly.checks", "assembly.params.derived", "assembly.plan", "assembly.contracts"}
+    for name in ("cad_part", "cad_assembly"):
+        sh = TYPES[name]["share"]
+        assert set(sh) == {"view_roles"}, name                           # 分享只看不下载（21:55 重签）：STEP、DXF 等产品文件不进分享
+        for k, items in sh.items():
+            assert items and all(set(x) <= {"role", "media_type"} and x["role"] not in engineering for x in items), (name, k)
+
+
+def test_share_view_sends_no_select_and_no_actions():
+    own = _own_code()
+    assert 'const obj = !share && msg.object' in own                  # 分享页 object 为 null，只靠文件画
+    assert "if (state.share) return;" in own                          # 点三维不发选中
+    assert "if (!state.share && msg.contract !== \"0.1\") post({ type: \"mengos.actions\"" in own
+    assert 'partShare: [["drawing", "三视图"]]' in own and '"files"' not in own.split("asmShare:")[1].split("]],")[0]
+
+
+def test_assembly_side_panel_reads_only_delivery_files():
+    own = _own_code()
+    for role in ("table.bom", "assembly.checks.summary", "assembly.params"):
+        assert f'byRole("{role}")' in own
+    assert "pf.params" in own and "source" not in own.split("function adoptAsm")[1].split("function adopt(")[0].replace("来历", "").replace("{params, source?}", "")
+    assert "<details class=\"params\">" in own and "<details class=\"params\" open" not in own   # 方案参数默认折叠
+
+
+def test_walk_and_effects():
+    own = _own_code()
+    assert '"ArrowUp": "f"' in own.replace("ArrowUp:", '"ArrowUp":') and "function blocked(" in own   # 方向键漫游，碰到零件停下
+    assert "THREE.ACESFilmicToneMapping" in own and "THREE.PCFSoftShadowMap" in own and "new RoomEnvironment()" in own
+    assert 'id="sidebtn"' in own and ".main.wide .inspect { display: none; }" in own      # 侧栏可收起

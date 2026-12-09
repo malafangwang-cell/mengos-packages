@@ -50,6 +50,15 @@ def _out(runs, name):
     return res["output"], runs[name][2]
 
 
+def _bboxes(d, name):
+    """件实例的外框（2.9.0 起回执不带外框，取 assembly.instances 文件）：{行名: (最小, 最大)}。"""
+    text = (d / f"{name}.instances.csv").read_bytes().decode("utf-8-sig")
+    rows = [ln.split(",") for ln in text.strip().split("\r\n")]
+    h = rows[0]
+    i, lo, hi = h.index("实例"), h.index("外框最小"), h.index("外框最大")
+    return {r[i]: ([float(v) for v in r[lo].split(";")], [float(v) for v in r[hi].split(";")]) for r in rows[1:]}
+
+
 def _layout_variant(name, old, new, formats=()):
     doc = copy.deepcopy(SAMPLES[name])
     assert old in doc["layout"], old
@@ -65,7 +74,8 @@ def test_builds_with_planned_counts(runs, name):
     kinds, insts = EXPECT[name]
     assert o["measure"]["parts"] == kinds == len(o["bom"]) == len(SAMPLES[name]["parts"])
     assert o["measure"]["instances"] == insts == len(o["instances"]) == sum(r["qty"] for r in o["bom"])
-    assert all(c["status"] == "满足" and c["dof"] == 0 for c in o["constraints"])
+    assert o["constraint_counts"]["unsatisfied"] == 0 and o["constraint_counts"]["satisfied"] == o["constraint_counts"]["total"]
+    assert all(c["status"] == "满足" and c["dof"] == 0 and c.get("notes") for c in o["constraints"])   # 只列带备注的
     assert o["warnings"] == []
 
 
@@ -76,7 +86,7 @@ def test_double_run_bytes(runs, name):
     assert json.loads(oa)["ok"], oa
     assert oa == ob
     files = sorted(os.listdir(a))
-    assert files == sorted(os.listdir(b)) and len(files) == 5
+    assert files == sorted(os.listdir(b)) and len(files) == 8   # 2.9.0：五种格式 + 工程档网页模型、检查摘要、件实例表
     for f in files:
         assert (a / f).read_bytes() == (b / f).read_bytes(), f
 
@@ -141,9 +151,10 @@ def test_step_readback_volume_and_labels(runs, name):
     assert a.label == name
     assert [k.label for k in kids] == [i["part"] for i in o["instances"]]
     assert abs(a.volume - o["measure"]["volume_mm3"]) / o["measure"]["volume_mm3"] < 1e-6
+    boxes = _bboxes(d, name)
     for k, inst in zip(kids, o["instances"]):
         bb = k.bounding_box()
-        lo, hi = inst["bbox"]
+        lo, hi = boxes[inst["row"]]
         assert all(abs(x - y) < 0.05 for x, y in zip((bb.min.X, bb.min.Y, bb.min.Z), lo)), (inst["row"], bb, lo)
         assert all(abs(x - y) < 0.05 for x, y in zip((bb.max.X, bb.max.Y, bb.max.Z), hi)), (inst["row"], bb, hi)
 
@@ -301,7 +312,7 @@ def test_reducer_ratio_and_center_distances(runs):
 
 def test_vise_opening_is_80(runs):
     o, _ = _out(runs, "vise")
-    bb = {i["row"]: i["bbox"] for i in o["instances"]}
+    bb = _bboxes(_, "vise")
     assert abs(bb["p1"][0][0] - bb["p2"][1][0] - 80) < 1e-6        # 两钳口板夹持面之间
     assert abs((bb["p1"][1][1] - bb["p1"][0][1]) - 100) < 1e-6      # 钳口宽 100
 
@@ -310,7 +321,7 @@ def test_vise_opening_is_80(runs):
 def test_glb_two_level_nodes_and_shared_meshes(runs):
     import struct
     o, d = _out(runs, "reducer")
-    data = (d / "reducer.glb").read_bytes()
+    data = (d / "reducer.work.glb").read_bytes()      # 2.9.0：带 extras 的是工程档网页模型；交付档去掉 extras
     n = struct.unpack("<I", data[12:16])[0]
     g = json.loads(data[20:20 + n])
     root = g["nodes"][0]
@@ -384,8 +395,8 @@ def test_no_eval_exec_in_assembly_source():
 @pytest.mark.parametrize("payload,frag", [
     ({}, "parts"),
     ({"parts": [], "layout": "b: fix x"}, "parts"),
-    ({"parts": [{"id": "a.b", "plan": "b: box 1 1 1"}], "layout": "b: fix a.b"}, "不含点"),
-    ({"parts": [{"id": "a", "plan": "b: box 1 1 1"}, {"id": "a", "plan": "b: box 1 1 1"}], "layout": "b: fix a"}, "重复"),
+    ({"parts": [{"id": "a.b", "plan": "b: box 1 1 1"}], "layout": "b: fix a.b"}, "中间没有点"),
+    ({"parts": [{"id": "a", "plan": "b: box 1 1 1"}, {"id": "a", "plan": "b: box 1 1 1"}], "layout": "b: fix a"}, "写了两次"),
     ({"parts": [{"id": "a", "plan": "b: box 1 1 1"}], "layout": ""}, "layout"),
     ({"parts": [{"id": "a", "plan": "b: box 1 1 1"}], "layout": "b: fix a", "formats": ["stl"]}, "不支持的格式"),
     ({"parts": [{"id": "a", "plan": "b: box 1 1 1"}], "layout": "b: fix a", "base": "x"}, "不认识的字段"),
@@ -393,7 +404,7 @@ def test_no_eval_exec_in_assembly_source():
     ({"parts": [{"id": "a", "plan": "b: box 1 1 1"}], "layout": "b: fix a\nc: put a"}, "欠约束"),
     ({"parts": [{"id": "a", "plan": "b: box 1 1 1"}], "layout": "b: fix a\nc: put a coaxial=b"}, "没有可用的轴"),
     ({"parts": [{"id": "a", "plan": "b: box 1 1 1"}], "layout": "b: fix a\nb: fix a"}, "已经用过"),
-    ({"parts": [{"id": "a", "plan": "b: box 1 1 1"}], "layout": "b.c: fix a"}, "不能带点"),
+    ({"parts": [{"id": "a", "plan": "b: box 1 1 1"}], "layout": "b.c: fix a"}, "中间有点"),
     ({"parts": [{"id": "a", "plan": "b: box 1 1 1"}], "layout": "b: fix a\npattern b linear n=100000 dx=1"}, "2–100"),
     ({"parts": [{"id": "a", "plan": "b: box 1 1 1"}], "layout": "b: fix a\nc: put a face=top to=b.nosuch"}, "nosuch"),
 ])
@@ -407,7 +418,7 @@ def test_bad_inputs_fail_structured(payload, frag):
 
 def test_files_need_workdir():
     r = run({"tool": "cad.assemble", "payload": {"parts": [{"id": "a", "plan": "b: box 1 1 1"}], "layout": "b: fix a"}})
-    assert not r["ok"] and "workdir" in r["error"]["message"]
+    assert not r["ok"] and "没有可写的目录" in r["error"]["message"]
 
 
 def test_unused_part_warns():
@@ -427,31 +438,31 @@ def test_spin_default_warns_only_for_non_axisymmetric():
     assert [x["row"] for x in w] == ["k"] and w[0]["code"] == "spin_default"
 
 
-def test_circular_pattern_and_given_pose():
+def test_circular_pattern_and_given_pose(tmp_path):
     plans = [{"id": "disc", "plan": "d: cylinder d=100 h=10\nc: cut cylinder d=20 h=12 at=(0,0,-1)\nh: hole d=8 at=(40,0) from=top through\npattern h circular n=6 center=(0,0)"},
              {"id": "bolt", "plan": "s: cylinder d=8 h=10\nhead: add cylinder d=13 h=5 at=(0,0,10)"}]
-    r = run({"tool": "cad.assemble", "payload": {"parts": plans, "formats": [], "layout":
+    r = run({"tool": "cad.assemble", "workdir": str(tmp_path), "payload": {"parts": plans, "formats": ["csv"], "name": "p", "layout":
              "d: fix disc rot=(0,0,0) at=(0,0,0)\nb1: put bolt coaxial=d.h face=head.bottom to=d.top\npattern b1 circular n=6 axis=d.c"}})
     assert r["ok"], r
     o = r["output"]
     assert o["measure"]["instances"] == 7 and o["interference"]["count"] == 0
-    ctr = [((i["bbox"][0][0] + i["bbox"][1][0]) / 2, (i["bbox"][0][1] + i["bbox"][1][1]) / 2) for i in o["instances"][1:]]
+    bb = _bboxes(tmp_path, "p")
+    ctr = [((bb[i["row"]][0][0] + bb[i["row"]][1][0]) / 2, (bb[i["row"]][0][1] + bb[i["row"]][1][1]) / 2) for i in o["instances"][1:]]
     for k, (x, y) in enumerate(ctr):
         ang = math.radians(60 * k)
         assert abs(x - 40 * math.cos(ang)) < 1e-3 and abs(y - 40 * math.sin(ang)) < 1e-3
     # 给定位姿：at、rot 都写
-    r = run({"tool": "cad.assemble", "payload": {"parts": plans, "formats": [], "layout":
+    r = run({"tool": "cad.assemble", "workdir": str(tmp_path), "payload": {"parts": plans, "formats": ["csv"], "name": "q", "layout":
              "d: fix disc\nb: put bolt at=(0,0,50) rot=(90,0,0)"}})
     assert r["ok"]
-    lo, hi = r["output"]["instances"][1]["bbox"]
+    lo, hi = _bboxes(tmp_path, "q")["b"]
     assert abs(lo[1] - (-15)) < 1e-3 and abs(hi[1] - 0) < 1e-3       # z 轴转到 -y
 
 
-def test_old_tools_and_lock_untouched():
-    """第 1 阶段不进登记：assembly.py 不在 lock 覆盖范围内，登记仍是四件旧工具（旧工具输出逐字节不变由原有测试覆盖）。
-    2.7.0 起四件工具因零件计划补缺而改，lock 不再钉死 2.6 的 3625f3c31608de88，只核登记值是最新的。"""
+def test_assemble_is_registered_and_locked():
+    """2.9.0 起 cad.assemble 进登记（S2 定稿）：assembly.py、assembly_draw.py 进 lock 覆盖，登记值是最新的 lock。"""
     from lock import SOURCES, lock_hash
     reg = json.loads((ROOT / "registration.json").read_text(encoding="utf-8"))
     assert reg["lock_hash"] == lock_hash()
-    assert "assembly.py" not in SOURCES
-    assert sorted(u["tool_id"] for u in reg["units"]) == ["cad.build", "cad.check", "cad.compare", "cad.export"]
+    assert {"assembly.py", "assembly_draw.py"} <= set(SOURCES)
+    assert sorted(u["tool_id"] for u in reg["units"]) == ["cad.assemble", "cad.build", "cad.check", "cad.compare", "cad.export"]

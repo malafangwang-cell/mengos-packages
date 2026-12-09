@@ -214,5 +214,62 @@
     ],
     "required_type": "cad_file",
     "expect_selected": false
+  },
+  {
+    "tool_id": "cad.assemble",
+    "task": "把法兰和 6 颗 M10 螺栓装在一起，检查有没有干涉",
+    "ops": [
+      "generate"
+    ],
+    "required_type": "cad_assembly",
+    "expect_selected": true
+  },
+  {
+    "tool_id": "cad.assemble",
+    "task": "做一台钳口宽 100、最大开口 80 的平口虎钳装配体，输出零件明细表",
+    "ops": [
+      "generate"
+    ],
+    "required_type": "cad_assembly",
+    "expect_selected": true
+  },
+  {
+    "tool_id": "cad.assemble",
+    "task": "设计一台两级展开式直齿圆柱齿轮减速器，总传动比约 12.5",
+    "ops": [
+      "generate"
+    ],
+    "required_type": "cad_assembly",
+    "expect_selected": true
+  },
+  {
+    "tool_id": "cad.assemble",
+    "task": "画一个 80×50×20 的铝合金底座，中间打 Φ20 通孔",
+    "ops": [
+      "generate"
+    ],
+    "required_type": "cad_model",
+    "expect_selected": false,
+    "stage": "model"
+  },
+  {
+    "tool_id": "cad.assemble",
+    "task": "做一个 Φ120×12 的法兰，PCD90 上 6 个 Φ10 螺栓孔",
+    "ops": [
+      "generate"
+    ],
+    "required_type": "cad_model",
+    "expect_selected": false,
+    "stage": "model"
+  },
+  {
+    "tool_id": "cad.assemble",
+    "task": "设计一个能 3D 打印的 L 形支架",
+    "ops": [
+      "generate"
+    ],
+    "required_type": "cad_model",
+    "expect_selected": false,
+    "stage": "model"
   }
 ]

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import jsonschema
 
-from cad_tool import TOOLS, run
+from cad_tool import ENTRY_TOOLS, run
 from lock import lock_hash
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,7 +14,7 @@ VERBS = {"compute", "check", "retrieve", "execute", "generate", "convert"}
 
 
 def test_units_match_entry_tools():
-    assert sorted(u["tool_id"] for u in REG["units"]) == sorted(TOOLS)
+    assert sorted(u["tool_id"] for u in REG["units"]) == ENTRY_TOOLS
 
 
 def test_version_is_current_lock_hash():

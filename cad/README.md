@@ -1,5 +1,20 @@
 # cad v2（W3 的 CAD 工具包）
 
+> 2.9.1（负责人 2026-12-09 定“把上限提到 1000”）：`cad.assemble` 件数上限 200 → 1000，摆位表 300 行 → 1000 行、2 万字 → 10 万字；零件计划仍是 300 行。本机实测 478 件 2.6 s、934 件 2.8 s。同版（负责人 2026-12-09 09:16 选“现在就收，地面通道线一起做”，判-10 样式固定在渲染器）：网页模型的实例节点带 `layer`、`scene`（交付档也留这两项，别的 extras 照旧去掉）；渲染器给装配体上固定样式——普通件按图层第一次出现的次序取件类配色与材质，场景件里图层名为“地面”“边界”“标线”的画成库区地面（本页生成的水泥贴图）、路缘、通道标线，其余场景件画成素混凝土；透视环视、环境光与投影、图例（图层名）；漫游有库区地面时从库区里起步，不被地面挡；选中的按钮改为 mengos 黑底。三维库内联段重打（多了 CanvasTexture 等几个名字）。同版去框（负责人 2026-12-09 11:24、11:26 提，11:43 签读屏名“前进”“后退”“左转”“右转”）：零件与装配体的视口横向铺满、不框圆角；顶部按钮去掉外框；底部操作说明去掉，视口右下角加四个箭头，按住就走，与键盘方向键同一套；手机上不显示“收起侧栏”。
+>
+> 2.9.0（mengosv2 设-03 §十二 第 2 阶段；S1、S2 负责人 2026-12-08 签，formats 与 source 两句按 20:52 改定待重签）：`cad.assemble` 进登记。
+> - 新工具 `cad.assemble`：cad_assembly_plan → cad_assembly。零件计划与摆位表 → 装配模型（STEP）、网页模型（GLB）、明细表（CSV）、装配三视图（SVG、DXF，可分层、分组、标尺寸链）。说明文字逐字取自签过的稿，生成器是 `tools/make_registration.py`。
+> - 贡献型：`base` 槽；`parts` 按 id 合并、`layout` 按行名合并。`parts`、`layout`、`views`、`dims`、`bom`、`params`、`source`、`checks` 是数据位置，可整块引用上一步工具的回执。
+> - 新类型 `cad_assembly`（交付物，title 装配体，realizes multi_part_assembly，带分享声明）与 `cad_assembly_plan`（值）。
+> - 渲染器合一（架构组 2026-12-08 21:04 定）：`renderer/index.html` 零件与装配体共用，升到渲染器契约 0.4，认 `audience: "share"`；`cad_part`、`cad_assembly` 都声明 `share`（看：网页模型、三视图 SVG，装配体另加明细表、方案参数、检查摘要；分享只看不下载，STEP、DXF 等产品文件不进分享，21:55 重签）。装配体按产出记录切到装配模式：侧栏是明细表、检查、参数（默认折叠）、三视图、文件，只靠交付档文件画，产出台与分享页同一份画面。三视图可在视口里放大看。完整视图加一项导出动作“效果图”（PNG）。自测用 `renderer/host_sim.py`。
+> - 出文件分交付档与工程档（`tier`）；工程档（工作用 GLB、件实例表）不进分享。来历 `source` 记进方案参数文件单独一栏。
+> - `cad.build` 的 base 说明改为两件共有句加单列句；non_goals 第一条改为“不做运动仿真”。包名改为“三维零件与装配建模”，加 summary。
+> - 漫游与效果（负责人要求，零件与装配体共用）：方向键或 W A S D 漫游，拖动看四周，碰到零件会停下，起点按零件外框沿深度找最宽的空当；环境光照（房间环境在页内生成，不连外网）、柔和阴影、ACES 色调、地面阴影。侧栏可收起，三维视图占满。
+> - 元件模式（规格库卡片页预览，架构组 12-08 定）：宿主发 `mengos.render`，`artifact.type` 为 `cad_component`，带 `component`（元件声明 cadx-component/0.2）与 `words`（界面用字，宿主给，负责人批；缺键那处不显示）。截面文字（“名字: [cut] prism (u,v)… h=式子 [off=式子]”）在页内拉伸，滑条只停在合法值上、即时生效、不发请求；可变量按它驱动的方向画强调色尺寸线并写量名；接口在原点处朝 dir 画箭头写名，成排的从 first 起每 pitch 一个、孔心离另一端不少于 first；悬停写来历。松手回 `mengos.component_values`。零件计划表示的件不出三维，只列参数与接口（宿主给了 SVG 视图就一并显示）。外框与体积对照 cad.build 的测试在 `tests/test_component_mode.py`。
+> - 未尽：零件分享页不含测量摘要（规范对象不随分享发，cad.build 没有交付档的测量文件；架构组 21:12 定这一版不做）。
+> - 与签稿不同的一处人看文字：cad.assemble 的 non_goals 去掉“尺寸标注”（现在能标尺寸链；non_goals 不进模型）。
+> - lock 加 `assembly.py`、`assembly_draw.py`；registration 变，须重新认证与人签。
+
 > 2.8.1（架构线 71 号审过；模型可见字负责人 2026-12-08 01:45Z 逐字确认“同意”）：线上“生成 cad，材料 HT250”一题 cad.build 回 BAD_INPUT“第 18 行第 42 个字符‘[’无法识别”。离线重放查实：plan 说明用方括号表示可省的参数（如 `chamfer c= [edges=] [(x,y,z) …]`），模型把方括号照抄进计划，多出在倒角行。改三处：
 > - ① plan 说明（cad.build、cad.check、cad.export 共用）不再用方括号：可省的参数改写成“可加 …”，加一句“下文各操作里，“可加”后面列的参数可以不写。”；`[名字:] 操作` 改为“行：操作 参数…；行首可以加“名字:”给这一步起名。”；倒角、圆角按点选边改写，写明点要落在边上、圆孔口取孔口圆上的一点、不取圆心；`let` 后加“一行只写一个 let”（解析器本就拒收一行多个 let）；material 举例加 HT200、HT250、QT450；formats 说明里的 `[step, glb, svg]` 改为“缺省为 step、glb、svg；formats 与 plan 并列写，不写进 plan”。
 > - ② 报错提示 `_HINTS` 加 `[`、`]`、`|` 三条（只在报错时出现）。
@@ -88,9 +103,9 @@
 
 **做法**：模型写一份行式的**零件计划**（§3）。工具只认白名单语法、不执行代码，按计划逐行建精确实体，再测量、核对、导出。
 
-## 2 四件工具
+## 2 五件工具
 
-一个执行体，三件工具。全部申报 T1，effect = none，执行器为 process。信任类由立法者签字决定，申报不生效（TL-13）。
+一个执行体，五件工具。全部申报 T1，effect = none，执行器为 process。信任类由立法者签字决定，申报不生效（TL-13）。
 
 | 工具 | 动词 | 输入 → 产物类型 | 用途 |
 |---|---|---|---|
@@ -98,6 +113,7 @@
 | `cad.check` | check | cad_plan + cad_spec → verdict | 按期望清单逐条判 pass / fail / unknown，给总判定。审核工具，`review_coverage.by_predicate = cad_model_meets_spec` |
 | `cad.export` | convert | cad_plan → cad_file | 导出指定格式 |
 | `cad.compare` | check | cad_feature_table → cad_diff | 比较改前、改后两份特征表（2.6.0）。不建模；供局部修改的服务端在 run 外调用 |
+| `cad.assemble` | generate | cad_assembly_plan → cad_assembly | 把几种零件按摆位表装成整机：明细表、干涉检查、装配模型与三视图（2.9.0），见 §11 |
 
 原先设想的 `cad.measure` 并进了 `cad.build`：build 总是返回测量值；`formats: []` 时就是只测量、不出文件。
 
@@ -106,7 +122,9 @@
 | 类型 | 上位 | 种类 | 说明 |
 |---|---|---|---|
 | `cad_model` | — | 交付物 | 三维几何实体模型。`realizes: [assembly_model]`，即实现码本的这个形态（TL-27 拟定）。渲染器：完整视图是产出台，嵌入视图是三视图 SVG |
-| `cad_part` | cad_model | 交付物 | 单个零件，继承上位的 realizes 与渲染器。cad.build 只产出它，因为本包不做装配（TL-16：登记在真正支持的类型上） |
+| `cad_part` | cad_model | 交付物 | 单个零件，继承上位的 realizes 与渲染器。cad.build 只产出它（TL-16：登记在真正支持的类型上） |
+| `cad_assembly` | cad_model | 交付物 | 装配体（2.9.0）。`realizes: [multi_part_assembly]`；继承 cad_model 的渲染器，按产出记录切到装配模式；带 `share` 声明 |
+| `cad_assembly_plan` | — | 值 | 装配计划：若干零件计划与一张摆位表 |
 | `cad_plan`、`cad_spec`、`cad_file` | — | 值 | 计划、期望清单、导出的文件 |
 
 `verdict` 是平台类型，本包只引用。
@@ -299,7 +317,7 @@ feature boss                         # 这个特征还在零件上
 
 ## 7 产出物台的渲染（cad_model）
 
-产出物台按**产物类型**选渲染，不按工具（WP-A1 §5、WP-W6 §6）。`cad_model` 的渲染器原型已发布为"CAD 产出物台"页面，用的是本包真实产出的五个样件。`cad_part` 继承它。
+产出物台按**产物类型**选渲染，不按工具（WP-A1 §5、WP-W6 §6）。`cad_model` 的渲染器原型已发布为"CAD 产出物台"页面，用的是本包真实产出的五个样件。`cad_part` 与 `cad_assembly`（2.9.0）都继承它：装配体按产出记录切到装配模式（侧栏为明细表、检查、参数、三视图、文件，只靠交付档文件画）。分享页（契约 0.4 `audience: "share"`）不发规范对象，零件只有三维与三视图，装配体与产出台同一份画面；两者都不发选中与导出动作。
 
 **嵌入视图**用于这个零件出现在别的产出里，比如长文里的插图。嵌入时直接展示 role = drawing 的 SVG 三视图，不需要另写代码。
 
@@ -311,7 +329,7 @@ feature boss                         # 这个特征还在零件上
 | 测量 | 外形、体积、表面积、质量、质心、拓扑、有效与水密。孔表可以点选，点中后在模型上显示孔轴 | `measure` |
 | 核对 | 逐条显示：✓、✕ 或空心点，实测值，失败原因 | `cad.check` 的 checks |
 | 三视图 | 图纸 | role = drawing 的 SVG |
-| 文件 | 每种格式一行，写明用途、大小、sha256 前缀，可下载，也可全部打包下载；还有出处（工具版本、计划 sha256、内核版本） | `files` |
+| 文件 | 每种格式一行，写明用途、大小、sha256 前缀，可逐个下载（打包下载在产出台右上角，由平台做）；还有出处（工具版本、计划 sha256、内核版本） | `files` |
 
 原型源码在 `renderer/index.html`，样件数据用 `python tools/make_viewer_data.py renderer` 生成，然后起一个静态服务器打开。页面用 three.js 0.170 与 JSZip 3.10，随页内联（2.6.2 起，见 `renderer/build_vendor.mjs`），不取外网资源。
 
@@ -393,7 +411,7 @@ uv sync --frozen && .venv/bin/python -m pytest -q -p no:cacheprovider   # 358 �
    - 产出台渲染。
 6. **模型侧的使用说明**就是登记资产里的 `input_domain` 与 examples（TL-16，描述由结构渲染）。不另写提示词，不在代码里替模型补救。
 
-**关于装配体。** cad.build 登记为只产出 `cad_part`。目前码本形态只有一个 `assembly_model`，PLAN 只能要求到 `cad_model` 这一层，所以用户要装配体时，cad.build 仍会被选中，然后在核对或执行时失败。要让选择这一步就报 ToolSelectionMissed，需要码本把"零件"与"装配体"分开（码本的升维条款），使 PLAN 能要求 `cad_assembly`。等有装配工具时再做。
+**关于装配体。** 2.9.0 起码本把零件与装配体分开（形态 multi_part_assembly），PLAN 要装配体时要求 `cad_assembly`，选中的是 cad.assemble；cad.build 只产出 `cad_part`，不会被选去做装配体。
 
 ## 10 已知限制
 
@@ -411,11 +429,11 @@ uv sync --frozen && .venv/bin/python -m pytest -q -p no:cacheprovider   # 358 �
 - **入口探测**沿 `at` 的那一条射线进行。型腔的中心正对已有孔时，`depth=` 会报"没有材料"，要换 `at` 或改用 through。
 - **`fillet edges=vertical`** 会选中所有竖直棱。相邻两条棱距离小于 2r 时做不出来，错误提示会给出这组边能做的最大半径。
 
-## 11 装配工具 cad.assemble（第 1 阶段原型，未登记）
+## 11 装配工具 cad.assemble（2.9.0 起登记）
 
 依据 mengosv2 `docs/alignment/arch/立项-CAD装配工具-2026-11-16.md` §四、§九。本节是技术说明，不是给模型看的说明文字；工具说明与报错提示的定稿属于第 2 阶段，逐条报批。
 
-**入口。** `assembly.py`，协议与 `cad_tool.py` 相同（stdin 一行 JSON、stdout 一行 JSON，进程入口固定 `PYTHONHASHSEED=0`）。第 2 阶段并进 `cad_tool.TOOLS` 与 registration.json。
+**入口。** `assembly.py`，协议与 `cad_tool.py` 相同（stdin 一行 JSON、stdout 一行 JSON，进程入口固定 `PYTHONHASHSEED=0`）。2.9.0 起 `cad_tool.py` 把 `cad.assemble` 转给它，登记在 registration.json。
 
 **入参：装配计划。**
 
