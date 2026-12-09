@@ -32,7 +32,8 @@ def test_same_as_2_2_0(cid, tmp_path):
     g = GOLD["cases"][cid]
     r = run(ROOT, g["tool"], CASES[cid]["payload"], tmp_path)
     assert r.get("ok"), r
-    files = {f["path"]: f for f in r["output"].get("files", [])}
+    # 2.6.5：有告警时多一个诊断文件（role table.diagnostics），不在 2.2.0 的金样里
+    files = {f["path"]: f for f in r["output"].get("files", []) if f["role"] != "table.diagnostics"}
     assert set(files) == set(g["files"])
     for path, want in g["files"].items():
         data = (tmp_path / path).read_bytes()
@@ -44,6 +45,8 @@ def test_same_as_2_2_0(cid, tmp_path):
             for sh in v["sheets"]:
                 for k in NEW_VIEW_FIELDS_230:
                     sh.pop(k, None)
+                for c in sh.get("columns", []):
+                    c.pop("ref", None)          # 2.7.2：列上新增 ref（入参里的列名，只在和 key 不同时写出）
             assert hashlib.sha256(render.dumps(v)).hexdigest() == want["sha256"], path
         else:
             assert hashlib.sha256(data).hexdigest() == want["sha256"], path

@@ -20,6 +20,10 @@ NUMERIC = ("integer", "number", "money", "percent")
 FNS = ("sum", "avg", "min", "max", "count", "formula", "none")
 # 2.1.0 G1：样式值只有四种属性；颜色取命名色板（Excel 色值、产出台浅色与深色主题各一套）。名字不能读成数（不进 08 PD-1e 证件账）。
 STYLE_KEYS = ("fill", "color", "bold", "italic")
+# 2.7.2 TB-4：editable（可否更改；负责人 12-03 23:04 要正向：不写即可以改，写 false 不可更改）只在静态三层收——列的默认样式、行与格的 $style；
+#   表头、合计行、条件规则的样式里写了拒
+STYLE_KEYS_STATIC = STYLE_KEYS + ("editable",)
+EDITABLE_WHERE = "editable 只写在列的默认样式和行、格的 $style 里"
 PALETTE = {   # 名字: (Excel 与浅色主题, 深色主题底色, 深色主题字色)
     "红": ("#FF0000", "#8E1B1B", "#FF7B72"), "橙": ("#FFC000", "#8A5A00", "#FFB547"),
     "黄": ("#FFFF00", "#6B6400", "#F2E35A"), "绿": ("#00B050", "#1B6B3A", "#5FD38D"),
@@ -252,7 +256,7 @@ def infer_type(values):
 # ---------------------------------------------------------------- 结构
 class Column:
     __slots__ = ("key", "title", "type", "unit", "decimals", "formula", "node", "align", "width", "inferred",
-                 "style", "date_format", "thousands", "numbering", "identifier", "required", "count")
+                 "style", "date_format", "thousands", "numbering", "identifier", "required", "count", "alias")
 
     def to_json(self):
         o = {"key": self.key, "title": self.title, "type": self.type}
@@ -279,6 +283,8 @@ class Column:
             o["required"] = True          # 2.4.0：必填列（只在为真时写出，旧表的表模型逐字节不变）
         if getattr(self, "count", False):
             o["count"] = True             # 2.5.1：只认经 $count 写入的格（只在为真时写出）
+        if getattr(self, "alias", None):
+            o["alias"] = self.alias       # 2.6.1：被丢掉的不合规 key（只在有时写出；表模型重读时照样认它，公式不失效）
         return o
 
     @property
@@ -305,10 +311,13 @@ class Sheet:
         return next(c for c in self.columns if c.key == key)
 
     def find(self, name):
-        """按 key 或列标题找列；找不到返回 None。"""
+        """按 key 或列标题找列；找不到返回 None。2.6.1：被丢掉的不合规 key 作别名，排在 key 之后、标题之前。"""
         n = _norm(name)
         for c in self.columns:
             if c.key == name:
+                return c
+        for c in self.columns:
+            if getattr(c, "alias", None) and _norm(c.alias) == n:
                 return c
         for c in self.columns:
             if _norm(c.title) == n:
@@ -676,10 +685,20 @@ def _sheet(s, where, i, t, used, from_model, build=False) -> Sheet:
         raise BadInput("rows 是行的数组：每行是一个数组（按列的顺序）或一个对象（列名 → 值）", f"{where}.rows")
     if len(rows) > MAX_ROWS:
         raise BadInput(f"一张表最多 {MAX_ROWS:,} 行", f"{where}.rows")
-    sh.columns = [_column(c, f"{where}.columns[{j}]", j) for j, c in enumerate(cols)]
+    split = [_drop_bad_key(c, f"{where}.columns[{j}]", t, from_model) for j, c in enumerate(cols)]
+    sh.columns = [_column(c, f"{where}.columns[{j}]", j) for j, (c, _) in enumerate(split)]
+    for col, (_, alias) in zip(sh.columns, split):
+        col.alias = alias
     keys = [c.key for c in sh.columns]
     if len(set(keys)) != len(keys):
         dup = next(k for k in keys if keys.count(k) > 1)
+        raise BadInput(f"列的 key 重复：{dup}", f"{where}.columns")
+    # 2.6.1（验收返工）：被丢掉的不合规 key 留作别名，几列写了同一个（比时同 Sheet.find：NFKC、去空白、不分大小写）⟹ 与合规 key 重复同样拒、同一句拒因
+    #   （否则只有第一列认得到，后面的列静默留空）
+    aliases = [c.alias for c in sh.columns if getattr(c, "alias", None)]
+    normed = [_norm(a) for a in aliases]
+    if len(set(normed)) != len(normed):
+        dup = next(a for a, n in zip(aliases, normed) if normed.count(n) > 1)
         raise BadInput(f"列的 key 重复：{dup}", f"{where}.columns")
     titles = [_norm(c.title) for c in sh.columns]
     if len(set(titles)) != len(titles):
@@ -838,6 +857,26 @@ def _declared_types(s, sh, where, errs=None):
             errs.append(e)          # 2.3.5：各列独立，收齐后与行宽、逐格的错误一起报
 
 
+def _drop_bad_key(c, where, t, from_model=False):
+    """2.6.1（mengosv2 读图器 2.0 第 2 轮 T6）：列的 key 是字符串、但写了不合规的字符（如中文）⟹ 不拒整张表：这个 key 不作 key
+    （key 由工具照“没写 key”补成 c<序号>），留作这一列的别名——对象行、公式、核对项里写它照样找得到这一列（Sheet.find：key、别名、标题依次认）；
+    回执 warnings 记一条。表模型里写出别名（alias，只在有时写出），重读表模型时照样认。返回 (去掉 key 的列, 别名或 None)。
+    提示文字是逐字稿草稿（进模型的文字，待调度过目）。"""
+    if not isinstance(c, dict):
+        return c, None
+    if from_model and "alias" in c:           # 表模型重读：别名是工具自己写的
+        alias = c["alias"]
+        if not isinstance(alias, str) or not alias or len(alias) > 200:
+            raise BadInput("alias 是字符串：表模型里被丢掉的 key", f"{where}.alias")
+        return {k: v for k, v in c.items() if k != "alias"}, alias
+    if isinstance(c.get("key"), str) and c["key"] and not KEY_RE.match(c["key"]):
+        t.warnings.append({"where": f"{where}.key", "code": "key_dropped",
+                           "message": f"列“{c.get('title')}”的 key“{c['key']}”不合规（key 由字母、数字、下划线组成，字母或下划线开头，最多 32 个字符），"
+                                      f"工具另编了 key；写“{c['key']}”的地方照样认这一列"})
+        return {k: v for k, v in c.items() if k != "key"}, c["key"]
+    return c, None
+
+
 def _column(c, where, j) -> Column:
     col = Column()
     col.inferred = False
@@ -871,7 +910,7 @@ def _column(c, where, j) -> Column:
     if a is not None and a not in ("left", "center", "right"):
         raise BadInput("align 只能是 left、center、right", f"{where}.align")
     col.align = a
-    col.style = _style(c.get("style"), f"{where}.style")
+    col.style = _style(c.get("style"), f"{where}.style", static=True)
     df = c.get("date_format")
     if df is not None and df not in DATE_FORMATS:
         raise BadInput(f"date_format 只能是 {' / '.join(DATE_FORMATS)}", f"{where}.date_format")
@@ -928,8 +967,8 @@ def _apply_count(r, where, sh, ri):
                     sh.formula_dropped = notes
                 rid = r.get("$id") if isinstance(r, dict) else None
                 msg = (f"行 {rid} " if isinstance(rid, str) and rid else "有一行") + f"写了这张表没有的列“{k}”，没有收；这张表的列是：" + "、".join(str(x.title) for x in sh.columns)
-                if msg not in notes:
-                    notes.append(msg)
+                if ("row", ri, msg) not in notes:
+                    notes.append(("row", ri, msg))      # 2.6.4：unfilled 只出 U4（第几行没有收），原话进 warnings
                 continue
             j = sh.columns.index(c)
             if not getattr(c, "count", False) and c.formula is None and c.numbering is None:
@@ -994,8 +1033,8 @@ def _row_inner(r, where, sh, plain, t, from_model, ri):
                     notes = []
                     sh.formula_dropped = notes
                 msg = (f"行 {rid} " if isinstance(rid, str) and rid else "有一行") + f"写了这张表没有的列“{k}”，没有收；这张表的列是：" + "、".join(str(x.title) for x in sh.columns)
-                if msg not in notes:
-                    notes.append(msg)
+                if ("row", ri, msg) not in notes:
+                    notes.append(("row", ri, msg))      # 2.6.4：unfilled 只出 U4（第几行没有收），原话进 warnings
                 continue
             j = sh.columns.index(c)
             if _is_expr(v) and (c.formula is not None or c.numbering is not None):
@@ -1147,7 +1186,7 @@ def locate(t, addr):
         raise LocateFail("sheet", addr)
     col = sh.find(parts[2].strip())
     if col is None:
-        col = next((c for c in sh.columns if squash(c.key) == cn or squash(c.title) == cn), None)
+        col = next((c for c in sh.columns if squash(c.key) == cn or squash(c.title) == cn or (getattr(c, "alias", None) and squash(c.alias) == cn)), None)
     if col is None:
         raise LocateFail("col", addr)
     j = sh.columns.index(col)
@@ -1162,6 +1201,35 @@ def locate(t, addr):
     if not hit:
         raise LocateFail("row", addr)
     return sh, hit[0], j
+
+
+# 2.7.2 TB-3（架构线 12-03 23:03 同意 A 为主、B 为辅；不改语法、不多认写法）：格公式算不出时给更准的原因（进回执 warnings）。
+#   两句是模型看得到的字，负责人 2026-12-03 23:26 逐字定稿（26 号 L2、L3）。
+HINT_DOT_PATH = "{dot} 指单格要写成 {slash}。"
+HINT_ROW_NAME = "{name} 不是这张表的列；它是 {sheet} 里的一行，指那一格写 {sheet}/{name}/列名。"
+_DOT3 = re.compile(r"(?<![\w./])([^\W\d][\w]*)\.([^\s.()+\-*/,=<>\"“”]+)\.([^\s.()+\-*/,=<>\"“”]+)")
+
+
+def _dot_path_hint(t, src):
+    """式里第一处“甲.乙.丙”换成“甲/乙/丙”能对上一格时，给 HINT_DOT_PATH；否则 None。"""
+    for m in _DOT3.finditer(src or ""):
+        slash = "/".join(m.groups())
+        try:
+            locate(t, slash)
+        except LocateFail:
+            continue
+        return HINT_DOT_PATH.format(dot=m.group(0), slash=slash)
+    return None
+
+
+def _row_name_hint(t, name):
+    """名字不是本表的列、却恰是某一张表里唯一一行的名字（前三列逐字同，去空白、NFKC）时，给 HINT_ROW_NAME；否则 None。"""
+    sn = squash(name)
+    if not sn:
+        return None
+    hits = [x for x in (getattr(t, "book", None) or t.sheets)
+            if sum(1 for r in x.rows if r is not None and any(isinstance(v, str) and squash(v) == sn for v in r[:3])) == 1]
+    return HINT_ROW_NAME.format(name=name, sheet=hits[0].name or hits[0].id) if len(hits) == 1 else None
 
 
 def row_name(t, sh, ri):
@@ -1218,7 +1286,8 @@ def _exprs(t):
         def resolve(name, _sh=sh):
             c = _sh.find(name)
             if c is None:
-                raise F.FormulaError(f"式里的“{name}”不是这张表的列；引用别的格写 表名/行名/列名")
+                hint = _row_name_hint(t, name)   # 2.7.2 TB-3 B2：名字是某张表里的一行
+                raise F.FormulaError(hint or f"式里的“{name}”不是这张表的列；引用别的格写 表名/行名/列名")
             if c.formula is not None or c.numbering is not None:
                 raise F.FormulaError(f"“{c.title}”是{'公式列' if c.formula else '编号列'}；格公式只引用输入列")
             return c.key
@@ -1236,7 +1305,8 @@ def _exprs(t):
             fail[loc] = ("ref", err.kind, err.addr, err.detail.n if err.detail is not None else 0)
             continue
         except F.FormulaError as err:
-            fail[loc] = ("syntax", e.src, str(err))
+            msg = _dot_path_hint(t, e.src) or str(err)   # 2.7.2 TB-3 B1：点号三段、换成斜杠对得上一格
+            fail[loc] = ("syntax", e.src, msg, err.fns)   # 2.6.6：fns 不在可用函数里的函数（结构化）
             continue
         if k != "num":
             fail[loc] = ("syntax", e.src, f"结果要是数（{'条件' if k == 'bool' else '文字'}不行）")
@@ -1317,7 +1387,7 @@ def _exprs(t):
                 fail.setdefault(loc, ("empty", err.addr, err.loc) if err.kind == "empty" else ("notnum", err.addr, err.detail))
             except F.FormulaError as err:
                 v = None
-                fail.setdefault(loc, ("syntax", e.src, str(err)))
+                fail.setdefault(loc, ("syntax", e.src, str(err), err.fns))
             col = sh.columns[loc[3]]
             if v is not None:
                 v = quantize(v, None)
@@ -1367,7 +1437,28 @@ def _exprs(t):
 
 
 def expr_fail_notes(t):
-    """算不出的格公式，每格一句（进模型的话；功能清单 A4 草案，指格的说法按 A6 统一成 表名/行名/列名）。"""
+    """算不出的格公式，每格一句。2.6.4（残差契约口径 U6）：只说哪一格没有算出值，不说依赖链与原因；原因见 expr_fail_reasons（进 warnings）。
+    2.6.6（未填项按子要求报）：“格公式算得出”拆成子要求，按求值器记下的结构（t.expr_fail 的种类与字段）逐条报未满足的那一处——
+    用了不在可用函数里的函数（UNFILLED_CELL_FN）、引用的格没有值（UNFILLED_CELL_EMPTY）、除数为零（UNFILLED_CELL_DIVZERO）；
+    其他算不出的情形仍是 U6（UNFILLED_CELL_EXPR）。"""
+    out = []
+    for loc, why in t.expr_fail.items():
+        cell = cell_label(t, t.book[loc[1]], loc[2], loc[3])
+        k = why[0]
+        if k == "syntax" and len(why) > 3 and why[3]:
+            out.append(UNFILLED_CELL_FN.format(cell=cell, fns="、".join(why[3])))
+        elif k == "empty" and why[2] is not None:
+            ref = why[2]
+            out.append(UNFILLED_CELL_EMPTY.format(cell=cell, ref=cell_label(t, t.book[ref[1]], ref[2], ref[3])))
+        elif k == "divzero":
+            out.append(UNFILLED_CELL_DIVZERO.format(cell=cell))
+        else:
+            out.append(UNFILLED_CELL_EXPR.format(cell=cell))
+    return out
+
+
+def expr_fail_reasons(t):
+    """算不出的格公式的原因，每格一句 [(位置, 原话)]（r19 功能清单 A4 的原句；2.6.4 起只进回执 warnings，供人查，不进未填项）。"""
     out = []
     for loc, why in t.expr_fail.items():
         sh = t.book[loc[1]]
@@ -1399,6 +1490,7 @@ def expr_fail_notes(t):
             out.append(f"{me} 算不出：算式里除数为零")
         else:
             out.append(f"{me} 算不出：格公式“{why[1]}”写法不对：{why[2]}")
+        out[-1] = (loc, out[-1])
     return out
 
 
@@ -1960,15 +2052,19 @@ def _level_of(sh, e):
 
 
 # ---------------------------------------------------------------- 样式（G1）
-def _style(v, where):
-    """样式值 {fill?, color?, bold?, italic?} → 规范写法（颜色用色板里的中文名）；缺席或空对象 → None。"""
+def _style(v, where, static=False):
+    """样式值 {fill?, color?, bold?, italic?, editable?} → 规范写法（颜色用色板里的中文名）；缺席或空对象 → None。
+    static=True：列的默认样式、行与格的 $style（收 editable）；否则表头、合计行、条件规则（不收 editable）。"""
     if v is None:
         return None
     if not isinstance(v, dict):
         raise BadInput("样式是对象：{fill 底色, color 字色, bold 加粗, italic 斜体}", where)
-    _allowed(v, STYLE_KEYS, where)
+    keys = STYLE_KEYS_STATIC if static else STYLE_KEYS
+    if not static and "editable" in v:
+        raise BadInput(EDITABLE_WHERE, f"{where}.editable")
+    _allowed(v, keys, where)
     out = {}
-    for k in STYLE_KEYS:
+    for k in keys:
         if k not in v:
             continue
         x = v[k]
@@ -1998,7 +2094,7 @@ def _display(v, sh, where):
         raise BadInput(f"{DISPLAY_KEY} 是对象：{{row: 整行的样式, cells: {{列名: 这一格的样式}}}}", where)
     _allowed(v, ("row", "cells"), where)
     out = {}
-    row = _style(v.get("row"), f"{where}.row")
+    row = _style(v.get("row"), f"{where}.row", static=True)
     if row:
         out["row"] = row
     cells = v.get("cells")
@@ -2012,7 +2108,7 @@ def _display(v, sh, where):
                 raise BadInput(f"cells 里的“{k}”不是这张表的列", f"{where}.cells")
             if c.key in cs:
                 raise BadInput(f"cells 里“{c.title}”写了两次", f"{where}.cells")
-            st = _style(st, f"{where}.cells.{k}")
+            st = _style(st, f"{where}.cells.{k}", static=True)
             if st:
                 cs[c.key] = st
         if cs:
@@ -2316,7 +2412,8 @@ def _formulas(sh, where, t):
                     sh.formula_dropped = dropped
                 except AttributeError:
                     raise BadInput(f"公式“{c.formula}”：{e}", w) from None
-            dropped.append(f"列 {c.key}（{c.title}）的公式“{c.formula}”没有用上：{e}")
+            # 2.6.4（残差契约口径 U5）：存结构，unfilled 只说哪一列的公式没有算出值；原因（异常原文）进回执 warnings
+            dropped.append(("formula", j, c.key, c.title, f"列 {c.key}（{c.title}）的公式“{c.formula}”没有用上：{e}", e.fns))   # 2.6.6：+ fns
             c.formula = None
             c.node = None
             cols[c.key] = [r[j] for r in sh.rows]
@@ -2681,30 +2778,95 @@ def _ri_of_src(sh, src_row):
     return src_row
 
 
-def unfilled(t):
-    """未填项清单：每个必填列（required: true，输入列）没有值的格一条（缺席、null、空串）；某张表没有任何数据行也报一条。
-    r19（功能清单 A4、A6、B2）：指格一律写“表名/行名/列名”（cell_label，与核对未过的话同一个函数）；算不出的格公式说出缺哪一格；
-    写法不对、没有收的格说出原因。次序：表的最上一层的说明、各表（按表的次序）没有收的格、算不出的格、未填的格。"""
+# 2.6.4 残差契约口径（mengosv2 工程设计-残差契约口径 2026-12-01 §T.2；用户 2026-12-01 逐字确认 U1–U7）：未填项每项只指明是哪一处，
+#   不写原因、不写改法；原因照旧记下，进回执 warnings（unfilled_warnings），供人查，不进引擎残差。改句只改这几个常量。
+#   U1 {格} 未填　U2 表 {id或“名”} 没有数据行　U3 {格} 没有收　U4 表 {名} 第 {n} 行没有收
+#   U5 表 {id} 列 {key}（{title}）的公式没有算出值　U6 {格} 没有算出值（expr_fail_notes）　U7 表的最上一层的 {键、键} 没有收
+UNFILLED_SINGLE = "表的最上一层的 {keys} 没有收"
+UNFILLED_FORMULA = "表 {label} 列 {key}（{title}）的公式没有算出值"
+# 2.6.6（mengosv2 实验-残差口径对照 §16.4–16.5；立法者 2026-12-02 批句式）：“公式算得出”拆成子要求，逐条报未满足的那一处；
+#   不给“（可用：…）”的复述、现值、改法、原因。判定取求值器的结构化结果（FormulaError.fns、t.expr_fail 的种类），不解析原因文本。
+#   列公式只有“用了不在可用函数里的函数”会进未填项（列公式不引用别的格；整列除零留空、只记告警，不进未填项）。
+# 2.6.7（mengosv2 实验-残差口径对照 §17.7，立法者 2026-12-02「同意。」）：这两句句末接完整的可用函数清单——
+#   清单是“只能用可用函数”这条子要求本身的内容，由求值器的函数表生成（formula.FN_LIST，次序同函数表），不手写；
+#   仍不给现值、应值、改法、原因。其他句子（引用缺值、除数为零、兜底）不动。
+UNFILLED_FN_AVAIL = "；可用函数：" + F.FN_LIST
+UNFILLED_FORMULA_FN = "表 {label} 列 {key}（{title}）的公式用了不在可用函数里的 {fns}" + UNFILLED_FN_AVAIL
+UNFILLED_CELL_FN = "{cell} 的格公式用了不在可用函数里的 {fns}" + UNFILLED_FN_AVAIL
+UNFILLED_CELL_EMPTY = "{cell} 的格公式引用的 {ref} 没有值"
+UNFILLED_CELL_DIVZERO = "{cell} 的格公式除数为零"
+UNFILLED_CELL_EXPR = "{cell} 没有算出值"
+UNFILLED_ROW = "表 {name} 第 {n} 行没有收"
+UNFILLED_CELL = "{cell} 没有收"
+
+
+def _sheet_label(sh):
+    return sh.id if sh.id else f"“{sh.name}”"
+
+
+def _row_where(sh, sri):
+    return f"{getattr(sh, '_where', None) or 'table'}.rows[{sri}]"
+
+
+def _dropped_items(t):
+    """未填项里“没有收、没有算出值”的各处，按 unfilled 的次序：[(未填项一句, 回执 warnings 一条或 None)]。"""
     out = []
     sd = getattr(t, "single_dropped", None)
     if sd:
-        out.append("表的最上一层写了 " + "、".join(sd) + "，没有收：有 sheets 时这些写进各张表里")
-    failed = {(loc[1], loc[2], loc[3]) for loc in getattr(t, "expr_fail", {})}
-    fail_notes = expr_fail_notes(t) if getattr(t, "expr_fail", None) else []
+        out.append((UNFILLED_SINGLE.format(keys="、".join(sd)),
+                    {"where": "table", "code": "top_level_dropped",
+                     "message": "表的最上一层写了 " + "、".join(sd) + "，没有收：有 sheets 时这些写进各张表里"}))
     for sh in t.sheets:
-        label = sh.id if sh.id else f"“{sh.name}”"
-        for msg in getattr(sh, "formula_dropped", None) or []:
-            out.append(f"表 {label} {msg}")
+        label = _sheet_label(sh)
+        seen = set()
+        for item in getattr(sh, "formula_dropped", None) or []:
+            if item[0] == "formula":
+                _, j, key, title, why, fns = item
+                line = (UNFILLED_FORMULA_FN.format(label=label, key=key, title=title, fns="、".join(fns)) if fns
+                        else UNFILLED_FORMULA.format(label=label, key=key, title=title))
+                out.append((line,
+                            {"where": f"{getattr(sh, '_where', None) or 'table'}.columns[{j}].formula", "code": "formula_dropped",
+                             "message": f"表 {label} {why}"}))
+            else:
+                _, sri, why = item
+                line = UNFILLED_ROW.format(name=sh.name, n=sri + 1)
+                out.append((None if line in seen else line, {"where": _row_where(sh, sri), "code": "column_dropped", "message": f"表 {label} {why}"}))
+                seen.add(line)
         src_to_ri = {sv: ri for ri, sv in enumerate(sh.src or [])}
         for (sri, j, why) in getattr(sh, "cell_notes", None) or []:
             ri = src_to_ri.get(sri)
             if ri is None or ri >= len(sh.rows) or j is None:
-                out.append(f"表 {sh.name} 第 {sri + 1} 行：{why}")
+                line = UNFILLED_ROW.format(name=sh.name, n=sri + 1)
+                w = {"where": _row_where(sh, sri), "code": "row_dropped", "message": f"表 {sh.name} 第 {sri + 1} 行：{why}"}
             else:
-                out.append(f"{cell_label(t, sh, ri, j)} 没有收：{why}")
-    out.extend(fail_notes)
+                cell = cell_label(t, sh, ri, j)
+                line = UNFILLED_CELL.format(cell=cell)
+                w = {"where": _row_where(sh, sri), "code": "cell_dropped", "message": f"{cell} 没有收：{why}"}
+            out.append((None if line in seen else line, w))
+            seen.add(line)
+    if getattr(t, "expr_fail", None):
+        reasons = dict(expr_fail_reasons(t))
+        for loc, line in zip(list(t.expr_fail), expr_fail_notes(t)):
+            sh = t.book[loc[1]]
+            sri = sh.src[loc[2]] if sh.src is not None and loc[2] < len(sh.src) else loc[2]
+            out.append((line, {"where": _row_where(sh, sri), "code": "expr_fail", "message": reasons[loc]}))
+    return out
+
+
+def unfilled_warnings(t):
+    """2.6.4：未填项里没有收、没有算出值的各处的原因（原来写在未填项里的原话），进 table.build 回执的 warnings。"""
+    return [w for _, w in _dropped_items(t) if w is not None]
+
+
+def unfilled(t):
+    """未填项清单：每个必填列（required: true，输入列）没有值的格一条（缺席、null、空串）；某张表没有任何数据行也报一条。
+    r19（功能清单 A4、A6、B2）：指格一律写“表名/行名/列名”（cell_label，与核对未过的话同一个函数）。
+    2.6.4（残差契约口径，17 TL-30e 改句）：每项只指明是哪一处（U1–U7），原因进回执 warnings（unfilled_warnings）。
+    次序：表的最上一层、各表（按表的次序）没有收的列公式与格、没有算出值的格、未填的格、没有数据行的表。"""
+    out = [line for line, _ in _dropped_items(t) if line is not None]
+    failed = {(loc[1], loc[2], loc[3]) for loc in getattr(t, "expr_fail", {})}
     for sh in t.sheets:
-        label = sh.id if sh.id else f"“{sh.name}”"
+        label = _sheet_label(sh)
         if not sh.rows:
             out.append(f"表 {label} 没有数据行")
             continue
@@ -2719,7 +2881,7 @@ def unfilled(t):
                 if (src, j) in getattr(sh, "count_blank", {}):
                     continue                     # 2.5.2：按规范留空，不计入未填
                 if (sh._index, ri, j) in failed:
-                    continue                     # 已在“算不出”里说过
+                    continue                     # 已在“没有算出值”里说过
                 if v is None or (isinstance(v, str) and v.strip() == ""):
                     out.append(f"{cell_label(t, sh, ri, j)} 未填")
     if len(out) > UNFILLED_MAX:

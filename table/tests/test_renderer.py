@@ -18,7 +18,8 @@ def test_row_and_sheet_keys_fall_back_to_input_ordinals():
     # 包不补 id（2.3.0 r10）：没写 id 的表按 sheets 里的 #序号；没写 id 的行按入参 rows 里的 #序号（分组时取 src 对回）
     assert 'const sheetId = (s, si) => s.id || "#" + si;' in PAGE
     assert 'const rowId = (s, r) => (s.ids && s.ids[r]) || "#" + (s.src ? s.src[r] : r);' in PAGE
-    assert '"_sa"' not in PAGE
+    # 2.7.2："_sa" 只出现在对上 mengos.marks 的那一个常量里（引擎的单张表写法），选区句柄不用它
+    assert PAGE.count('"_sa"') == 1 and 'const MARK_SINGLE_SHEET = "_sa";' in PAGE
 
 
 def test_ctrl_or_cmd_adds_and_cap_is_200_cells():

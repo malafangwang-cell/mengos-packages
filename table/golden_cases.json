@@ -409,7 +409,7 @@
    "sheets[0].name": "零件_外购",
    "sheets[1].rows": 2,
    "stats.sheets": 2,
-   "file_count": 6,
+   "file_count": 7,
    "warnings[0].code": "sheet_name",
    "md_contains": [
     "## 零件_外购",
@@ -818,6 +818,9 @@
   },
   "expect": {
    "unfilled": [
+    "T/第1行/数量 没有收"
+   ],
+   "warnings_contain": [
     "T/第1行/数量 没有收：整数列不能有小数：2.5"
    ]
   }
@@ -15459,7 +15462,7 @@
     "单重/面积",
     "总重"
    ],
-   "file_count": 4,
+   "file_count": 5,
    "xlsx_contains": {
     "xl/workbook.xml": [
      "<sheet name=\"总清单\" sheetId=\"1\"",
@@ -15987,7 +15990,7 @@
   },
   "expect": {
    "verdict": "fail",
-   "summary": "4 条核对不通过，共 5 处问题",
+   "summary": "4 条核对项未满足，共 7 处",
    "checks[8].verdict": "pass",
    "checks[9].problems[0].actual": "1,290",
    "checks[9].problems[0].expected": "1,296（02横梁 第 1 行）",
@@ -16510,7 +16513,7 @@
   },
   "expect": {
    "verdict": "pass",
-   "summary": "全部通过（期望清单 5 条）",
+   "summary": "适用的核对项都已满足",
    "checks[9].verdict": "pass",
    "checks[10].verdict": "pass",
    "checks[11].verdict": "pass",
@@ -16919,7 +16922,7 @@
    "checks[2].where": [
     "办公室装修采购清单 第 4 行"
    ],
-   "summary": "全部通过"
+   "summary": "适用的核对项都已满足"
   }
  },
  {
@@ -17293,6 +17296,9 @@
   },
   "expect": {
    "unfilled": [
+    "办公室装修采购清单/办公桌/金额 没有收"
+   ],
+   "warnings_contain": [
     "办公室装修采购清单/办公桌/金额 没有收：“金额”是公式列，格里不能写 $expr"
    ]
   }
@@ -17396,6 +17402,9 @@
   },
   "expect": {
    "unfilled": [
+    "01立柱/立柱/数量 没有算出值"
+   ],
+   "warnings_contain": [
     "01立柱/立柱/数量 算不出：格公式“@r9.数量”写法不对：@r9.数量：“01立柱”里没有 id 为 r9 的行（被引用的行要写 $id）"
    ]
   }
@@ -17510,6 +17519,10 @@
   },
   "expect": {
    "unfilled": [
+    "01立柱/甲/数量 没有算出值",
+    "01立柱/乙/数量 没有算出值"
+   ],
+   "warnings_contain": [
     "01立柱/甲/数量 算不出：这几格互相引用成了环：01立柱/甲/数量、01立柱/乙/数量",
     "01立柱/乙/数量 算不出：这几格互相引用成了环：01立柱/甲/数量、01立柱/乙/数量"
    ]
@@ -17614,6 +17627,9 @@
   },
   "expect": {
    "unfilled": [
+    "01立柱/立柱/数量 没有算出值"
+   ],
+   "warnings_contain": [
     "01立柱/立柱/数量 算不出：格公式“672*1.005”算出 675.36，“数量”是整数列；要取整就在式里写 roundup、rounddown、ceiling、floor 或 round"
    ]
   }
@@ -18233,6 +18249,73 @@
    "model": {
     "sheets[0].columns[2].identifier": true
    }
+  }
+ },
+ {
+  "id": "b_key_dropped_261",
+  "note": "2.6.1：列的 key 写了不合规的字符（中文）⟹ 不拒整张表，工具另编 key，原 key 留作别名（公式、对象行照样认），warnings 记一条",
+  "tool": "table.build",
+  "payload": {
+   "table": {
+    "title": "虚构表",
+    "columns": [
+     {
+      "key": "名目",
+      "title": "名目"
+     },
+     {
+      "key": "数值",
+      "title": "数值",
+      "type": "number"
+     },
+     {
+      "key": "two",
+      "title": "两倍",
+      "type": "number",
+      "formula": "数值 * 2"
+     },
+     {
+      "key": "three",
+      "title": "三倍",
+      "type": "number",
+      "formula": "数值 * 3"
+     }
+    ],
+    "rows": [
+     [
+      "甲",
+      3,
+      null,
+      null
+     ],
+     {
+      "名目": "乙",
+      "数值": 4
+     }
+    ]
+   }
+  },
+  "expect": {
+   "sheets[0].columns": [
+    "名目",
+    "数值",
+    "两倍",
+    "三倍"
+   ],
+   "sheets[0].rows": 2,
+   "warning_codes": [
+    "key_dropped",
+    "key_dropped"
+   ],
+   "model_contains": [
+    "\"key\":\"c1\"",
+    "\"alias\":\"名目\"",
+    "\"alias\":\"数值\"",
+    "\"6\"",
+    "\"8\"",
+    "\"9\"",
+    "\"12\""
+   ]
   }
  },
  {

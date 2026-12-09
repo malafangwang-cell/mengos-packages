@@ -18,6 +18,7 @@ from pathlib import Path
 import jsonschema
 import pytest
 
+import diag  # 2.6.5：诊断与解释到产出文件里取（tests/diag.py）
 import table_tool
 from contribution_ref import (MergeError, base_slot_keys, canonical_json, contribution_info, empty_slots, merge,
                               skeleton, touched_keys, validate_annotations)
@@ -25,7 +26,7 @@ from contribution_ref import (MergeError, base_slot_keys, canonical_json, contri
 ROOT = Path(__file__).resolve().parents[1]
 FIX = ROOT / "tests" / "fixtures"
 CFIX = FIX / "contribution"
-REG = json.loads((ROOT / "registration.json").read_text(encoding="utf-8"))
+REG = __import__("diag").strip_272(json.loads((ROOT / "registration.json").read_text(encoding="utf-8")))   # 2.7.2：去掉 readonly 再比早先的钉值
 UNITS = {u["tool_id"]: u for u in REG["units"]}
 BUILD = UNITS["table.build"]["signature"]["input_schema"]
 CHECK = UNITS["table.check"]["signature"]["input_schema"]
@@ -225,7 +226,7 @@ def test_table_merge_case_merge_then_build(case, tmp_path):
     if b["ok"]:
         assert r["ok"], r
         assert r["output"]["sheets"] == b["sheets"]
-        assert [w["code"] for w in r["output"]["warnings"]] == b["warning_codes"]
+        assert [w["code"] for w in diag.warnings(r["output"], tmp_path / "w")] == b["warning_codes"]
         if "empty_cells" in b:
             assert r["output"]["stats"]["empty_cells"] == b["empty_cells"]
         if "unfilled" in b:
@@ -257,7 +258,7 @@ def test_incremental_rows_merge_to_the_table_written_at_once(tmp_path):
     jsonschema.validate(first, BUILD)
     assert empty_slots(BUILD, first) == []          # sheets 不设 fill，没有空槽
     r0 = run("table.build", first, tmp_path, "v0")
-    assert r0["ok"] and [w["code"] for w in r0["output"]["warnings"]] == ["no_rows"], r0
+    assert r0["ok"] and [w["code"] for w in diag.warnings(r0["output"], tmp_path / "v0")] == ["no_rows"], r0
     d1 = {"table": {"sheets": [{"id": "bom", "rows": rows[:2]}]}}
     d2 = {"table": {"sheets": [{"id": "bom", "rows": rows[2:]}]}}
     # 2.4.0：行按 $id 成键，两批不相交（同批也可合并）
@@ -360,10 +361,17 @@ def _strip_210(node):
     spec = importlib.util.spec_from_file_location("mr", ROOT / "tools" / "make_registration.py")
     mr = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mr)
-    added = mr.FORMULA_ADD + mr.STYLE_DESC + mr.TOT_ADD + mr.NUMBER_ADD + mr.STRUCT_DESC + mr.NUM22_DESC + mr.REF_ADD + [mr.CHECK_EXPECT_ADD] + list(mr.CHECK_ADD_261) + ["改既有的行（改值、删行、插行、排序、对调）或删表、调表序时，不带 base，整张表重写。",
+    added = mr.FORMULA_ADD + mr.STYLE_DESC + mr.TOT_ADD + mr.NUMBER_ADD + mr.STRUCT_DESC + mr.NUM22_DESC + mr.REF_ADD + [mr.CHECK_EXPECT_ADD] + ["改既有的行（改值、删行、插行、排序、对调）或删表、调表序时，不带 base，整张表重写。",
                                                         "产出台与 Excel 重算一致；个别取整或比较的边界值可能不一致时会告警，点名到格。"]
 
     def text(t):
+        # 2.6.5：卡上改字先还原成 2.6.4 原句（K2 在 CHECK_EXPECT_ADD 里，随它整句去掉，不在这里还原）
+        import diag
+        for new, old in diag.card_272_edits() + diag.card_269_edits() + diag.card_267_edits():   # 2.6.9 引用句定稿、2.6.7 卡上可用函数合成一处，先还原成 2.6.6 原句
+            t = t.replace(new, old)
+        for new, old in diag.card_265_edits():
+            if new not in (mr.CARD_K2_EXPECT, mr.CARD_K5_EXPR):
+                t = t.replace(new, old)
         # 2.3.5（F2-1）：rows 句与 formula 说明先换回 2.3.4 原文（tests/test_230.py 的 ROWS_235，同一张对照表）
         from test_230 import ROWS_235
         for new, old in ROWS_235:
@@ -371,7 +379,7 @@ def _strip_210(node):
         t = t.replace("、样式与条件格式）", "）").replace("只写列名时按 sum；", "只写列名时按 sum。")
         for a in added:
             t = t.replace(a.replace('\\"', '"'), "")
-        return t
+        return t.replace(mr.CARD_K5_EXPR, "核对项里‘应等于’后面的算式可以原样写进来。")   # 2.6.5 K5：在 added 去掉之后还原
 
     def walk(n):
         if isinstance(n, dict) and list(n) == ["anyOf"] and len(n["anyOf"]) == 2 and n["anyOf"][1].get("required") == ["$expr"]:
@@ -459,8 +467,9 @@ def test_whole_mode_output_unchanged_since_1_0_1(case, tmp_path):
     p = subprocess.run([sys.executable, str(ROOT / "table_tool.py")], input=json.dumps(env, ensure_ascii=False).encode(),
                        capture_output=True, cwd=str(ROOT), timeout=120)
     line = p.stdout.decode("utf-8")
-    out = json.loads(line)["output"]
+    out = diag.as_264(json.loads(line)["output"], w)       # 2.6.5：告警从诊断文件放回，files 去掉诊断文件
     old = json.loads(case["stdout"])["output"]
+    old["stats"].pop("warnings")                           # 2.6.5：stats 不再计告警条数
     for f in out["files"]:
         data = (w / f["path"]).read_bytes()
         if f["format"] == "view":
@@ -468,6 +477,8 @@ def test_whole_mode_output_unchanged_since_1_0_1(case, tmp_path):
             for sh in v["sheets"]:
                 for k in NEW_VIEW_FIELDS_210:
                     sh.pop(k, None)
+                for c in sh.get("columns", []):
+                    c.pop("ref", None)          # 2.7.2：列上新增 ref（入参里的列名，只在和 key 不同时写出）
             assert sha(render.dumps(v)) == case["file_sha256"][f["path"]], f["path"]
         elif f["format"] == "xlsx":
             want = WX["cases"][case["id"]]
@@ -538,14 +549,15 @@ def test_tables_without_rows_are_ok_with_warning(label, table, where, tmp_path):
     jsonschema.validate({"table": table}, BUILD)
     r = run("table.build", {"table": table}, tmp_path)
     assert r["ok"], (label, r)
-    ws = [w for w in r["output"]["warnings"] if w["code"] == "no_rows"]
-    assert [w["where"] for w in ws] == [where], (label, r["output"]["warnings"])
+    allw = diag.warnings(r["output"], tmp_path / "w")
+    ws = [w for w in allw if w["code"] == "no_rows"]
+    assert [w["where"] for w in ws] == [where], (label, allw)
     assert all(t.get("value") is None for s in r["output"]["sheets"] if s["rows"] == 0 for t in s.get("totals", []))
 
 
 def test_unreferenced_columns_still_inferred(tmp_path):
     r = run("table.build", {"table": {"title": "T", "columns": ["名称", "数量"], "rows": [["a", 1]]}}, tmp_path)
-    assert r["ok"] and r["output"]["warnings"] == []
+    assert r["ok"] and diag.warnings(r["output"], tmp_path / "w") == []
     m = json.loads((tmp_path / "w" / "T.table.json").read_text(encoding="utf-8"))
     assert [c["type"] for c in m["sheets"][0]["columns"]] == ["text", "integer"]
 
@@ -558,7 +570,7 @@ def test_check_and_export_keep_1_x_typing_rules(tmp_path):
     re_ = run("table.export", {"table": {**t, "rows": []}, "formats": ["md"]}, tmp_path, "e")
     assert not re_["ok"] and re_["error"]["code"] == "BAD_INPUT"   # 1.x：零行时推断为文字列，不能 sum（与 1.0.1 同）
     re2 = run("table.export", {"table": {"title": "T", "columns": [{"title": "数量", "type": "integer"}]}, "formats": ["md"]}, tmp_path, "e2")
-    assert re2["ok"] and re2["output"]["warnings"] == [], re2
+    assert re2["ok"] and diag.warnings(re2["output"], tmp_path / "e2") == [], re2
 
 
 # ───────────────────────── TB-8 数组行严格 ─────────────────────────

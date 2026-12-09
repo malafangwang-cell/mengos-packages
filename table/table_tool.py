@@ -38,6 +38,9 @@ FORMATS = {
     "xlsx": (".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "table.excel"),
     "csv": (".csv", "text/csv; charset=utf-8", "table.csv"),
 }
+# 2.6.5（mengosv2 17 TL-4c 回执即模型所见）：诊断与解释不进 output，写进产出文件，供人查
+DIAG_EXT, DIAG_ROLE = ".diagnostics.json", "table.diagnostics"      # build、export：原 output.warnings 全文
+CHECK_REPORT_NAME, CHECK_REPORT_ROLE = "check-report.json", "table.check.report"   # check：带全字段的逐条结果
 BUILD_ALWAYS = ["json", "view", "md"]
 BUILD_EXTRA = ["xlsx", "csv"]
 EXPORT_FORMATS = ["xlsx", "csv", "md", "json"]
@@ -140,25 +143,29 @@ def _render(t, fmt, name):
     raise AssertionError(fmt)
 
 
-def _write(t, formats, name, workdir):
-    """先全部生成、核对大小，再一次写出；中途出错不留半截文件。"""
+def _check_workdir(workdir):
     from model import BadInput
     if not workdir:
         raise BadInput("要产出文件时必须提供 workdir（引擎为每次调用新建的空目录）", "workdir")
     if not isinstance(workdir, str) or not os.path.isabs(workdir) or not os.path.isdir(workdir):
         raise BadInput("workdir 必须是已存在目录的绝对路径", "workdir")
+
+
+def _write(t, formats, name, workdir, extra=()):
+    """先全部生成、核对大小，再一次写出；中途出错不留半截文件。
+    2.6.5：extra 是另外要写的文件 [(文件名, 字节, media_type, format, role)]（诊断文件、核对报告），排在表的各格式之后。"""
+    _check_workdir(workdir)
     out, total, seen = [], 0, set()
-    for fmt in formats:
-        for fn, data, media, f, role in _render(t, fmt, name):
-            if fn in seen:
-                continue
-            seen.add(fn)
-            if len(data) > MAX_FILE_BYTES:
-                raise ResourceLimit(f"{fn} 超过 {MAX_FILE_BYTES // 1024 // 1024} MB")
-            total += len(data)
-            if total > MAX_TOTAL_BYTES:
-                raise ResourceLimit(f"文件合计超过 {MAX_TOTAL_BYTES // 1024 // 1024} MB")
-            out.append((fn, data, media, f, role))
+    for fn, data, media, f, role in [x for fmt in formats for x in _render(t, fmt, name)] + list(extra):
+        if fn in seen:
+            continue
+        seen.add(fn)
+        if len(data) > MAX_FILE_BYTES:
+            raise ResourceLimit(f"{fn} 超过 {MAX_FILE_BYTES // 1024 // 1024} MB")
+        total += len(data)
+        if total > MAX_TOTAL_BYTES:
+            raise ResourceLimit(f"文件合计超过 {MAX_TOTAL_BYTES // 1024 // 1024} MB")
+        out.append((fn, data, media, f, role))
     files = []
     for fn, data, media, f, role in out:
         with open(os.path.join(workdir, fn), "wb") as fh:
@@ -171,6 +178,23 @@ def _write(t, formats, name, workdir):
 def _warnings(t):
     keep = ("where", "code", "message", "line", "hint")
     return [{k: w[k] for k in keep if k in w} for w in t.warnings]
+
+
+def _json_file(fn, obj, role):
+    import render
+    return (fn, render.dumps(obj), "application/json", "json", role)
+
+
+def _diagnostics(name, warnings):
+    """2.6.5：原 output.warnings 全文 → <名>.diagnostics.json（role table.diagnostics）；没有告警时不写。"""
+    return [_json_file(name + DIAG_EXT, {"warnings": warnings}, DIAG_ROLE)] if warnings else []
+
+
+def _stats(t):
+    """2.6.5：output 的 stats 不再带告警条数（告警只在诊断文件里）。"""
+    s = t.stats()
+    s.pop("warnings", None)
+    return s
 
 
 def _sheets(t):
@@ -192,9 +216,12 @@ def table_build(payload, workdir=None):
     t = _table(payload, build=True)
     name = _name(payload, t)
     extra = _formats(payload, BUILD_EXTRA, ["xlsx"])
-    from model import unfilled
-    out = {"title": t.title, "table_sha256": t.sha, "name": name, "sheets": _sheets(t), "stats": t.stats(),
-           "warnings": _warnings(t), "files": _write(t, BUILD_ALWAYS + extra, name, workdir),
+    from model import unfilled, unfilled_warnings
+    # 2.6.4（残差契约口径）：未填项里没有收、没有算出值的原因不进 unfilled，接在告警末尾（供人查）
+    # 2.6.5（17 TL-4c）：告警不进 output，全文写进 <名>.diagnostics.json（files 里登记）
+    diag = _diagnostics(name, _warnings(t) + unfilled_warnings(t))
+    out = {"title": t.title, "table_sha256": t.sha, "name": name, "sheets": _sheets(t), "stats": _stats(t),
+           "files": _write(t, BUILD_ALWAYS + extra, name, workdir, diag),
            "unfilled": unfilled(t)}          # 2.4.0：未填项清单（output_schema 标 x-mengos-unfilled，17 TL-30e）
     # r18r（立法者 2026-11-23）：未严格审计的格不进回执——这个记号只在导出的工作簿里写说明，与循环无关
     if t.assumptions:
@@ -246,7 +273,9 @@ def _resolve_object(payload):
 
 
 def table_check(payload, workdir=None):
-    """表 + 期望清单 → 每条 pass / fail / unknown 与总判定。不产出文件。"""
+    """表 + 期望清单 → 每条 pass / fail / unknown 与总判定。
+    2.6.5（17 TL-4c、TL-21a）：output 的 checks 条目只留要求、位置、结论与适用性；带全字段的逐条结果写进 workdir 的
+    check-report.json（role table.check.report），在 files 里登记。没有 workdir（直调）时不写文件，files 为空数组。"""
     from checker import ExpectError, overall, run_checks, summary
     from model import BadInput
     _allowed(payload, ["table", "object", "expect"])
@@ -261,14 +290,18 @@ def table_check(payload, workdir=None):
     except ExpectError as e:
         raise BadInput("期望清单：" + e.message, "expect", e.hint, line=e.line) from None
     v = overall(checks)
-    from checker import failed_items
-    failed = failed_items(checks)
-    for c in checks:
-        c.pop("_order", None)
-    out = {"verdict": v, "covered": v != "unknown", "checks": checks, "table_sha256": t.sha, "summary": summary(checks), "failed": failed}
+    from checker import contract_checks, failed_items, public_checks
+    full = {"verdict": v, "covered": v != "unknown", "checks": public_checks(checks), "table_sha256": t.sha, "summary": summary(checks), "failed": failed_items(checks)}
     if assumptions:
-        out["assumptions"] = assumptions
-    return out
+        full["assumptions"] = assumptions
+    files = []
+    if workdir:
+        _check_workdir(workdir)
+        fn, data, media, f, role = _json_file(CHECK_REPORT_NAME, full, CHECK_REPORT_ROLE)
+        with open(os.path.join(workdir, fn), "wb") as fh:
+            fh.write(data)
+        files = [{"path": fn, "format": f, "role": role, "media_type": media, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}]
+    return {**full, "checks": contract_checks(full["checks"]), "files": files}
 
 
 def table_export(payload, workdir=None):
@@ -290,7 +323,8 @@ def table_export(payload, workdir=None):
     formats = _formats(payload, EXPORT_FORMATS, [])
     if not formats:
         raise BadInput("formats 不能为空", "formats")
-    return {"table_sha256": t.sha, "name": name, "warnings": _warnings(t), "files": _write(t, formats, name, workdir)}
+    # 2.6.5（17 TL-4c）：告警不进 output，全文写进 <名>.diagnostics.json
+    return {"table_sha256": t.sha, "name": name, "files": _write(t, formats, name, workdir, _diagnostics(name, _warnings(t)))}
 
 
 TOOLS = {"table.build": table_build, "table.check": table_check, "table.export": table_export}
