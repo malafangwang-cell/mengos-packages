@@ -1,0 +1,5569 @@
+{
+ "cases": {
+  "b_assumptions": {
+   "output": {
+    "assumptions": [
+     "价格为 2026 年 10 月华东市场均价"
+    ],
+    "name": "钢材",
+    "sheets": [
+     {
+      "columns": [
+       "牌号",
+       "屈服强度",
+       "价格"
+      ],
+      "name": "钢材",
+      "rows": 4
+     }
+    ],
+    "stats": {
+     "cells": 12,
+     "columns": 3,
+     "empty_cells": 0,
+     "formula_columns": 0,
+     "rows": 4,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "ba0cce669154abc97804a30e6cf45ec210906cdc9f02b430ce17bb90abc1eb40",
+    "title": "钢材",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "b_bool": {
+   "output": {
+    "name": "外购",
+    "sheets": [
+     {
+      "columns": [
+       "件",
+       "外购"
+      ],
+      "name": "外购",
+      "rows": 3
+     }
+    ],
+    "stats": {
+     "cells": 6,
+     "columns": 2,
+     "empty_cells": 0,
+     "formula_columns": 0,
+     "rows": 3,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "c91614d76d857606330b23b910703a9671b1870ba56b0fefb0f739e8a067563a",
+    "title": "外购",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "b_count_min_max": {
+   "output": {
+    "name": "钢材",
+    "sheets": [
+     {
+      "columns": [
+       "牌号",
+       "屈服强度",
+       "价格"
+      ],
+      "name": "钢材",
+      "rows": 4,
+      "totals": [
+       {
+        "column": "牌号",
+        "fn": "count",
+        "value": "4"
+       },
+       {
+        "column": "屈服强度",
+        "fn": "max",
+        "value": "355"
+       },
+       {
+        "column": "价格",
+        "fn": "min",
+        "value": "4200"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 12,
+     "columns": 3,
+     "empty_cells": 0,
+     "formula_columns": 0,
+     "rows": 4,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "b1460c2c40ad5f68f516554869382f75cf44e9b3287974d7cf8ed413084ef0c1",
+    "title": "钢材",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "b_dates": {
+   "output": {
+    "name": "到货",
+    "sheets": [
+     {
+      "columns": [
+       "批次",
+       "到货日期"
+      ],
+      "name": "到货",
+      "rows": 4
+     }
+    ],
+    "stats": {
+     "cells": 8,
+     "columns": 2,
+     "empty_cells": 1,
+     "formula_columns": 0,
+     "rows": 4,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "c1b312716b1b4b25da3e067fa96f4b34fd675fdbff187f0aacfdf573fdcf17fa",
+    "title": "到货",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "b_dict_rows": {
+   "output": {
+    "name": "人员",
+    "sheets": [
+     {
+      "columns": [
+       "姓名",
+       "部门",
+       "工号"
+      ],
+      "name": "人员",
+      "rows": 2
+     }
+    ],
+    "stats": {
+     "cells": 6,
+     "columns": 3,
+     "empty_cells": 1,
+     "formula_columns": 0,
+     "rows": 2,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "b8311a860a362a33545a5cf39af28cdac94adbcc23c84de96d8cbff245119b22",
+    "title": "人员",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "b_div_zero": {
+   "output": {
+    "name": "单价",
+    "sheets": [
+     {
+      "columns": [
+       "金额",
+       "数量",
+       "单价"
+      ],
+      "name": "单价",
+      "rows": 2
+     }
+    ],
+    "stats": {
+     "cells": 6,
+     "columns": 3,
+     "empty_cells": 1,
+     "formula_columns": 1,
+     "rows": 2,
+     "sheets": 1,
+     "warnings": 1
+    },
+    "table_sha256": "c363e863bbfed26a7d0ecfc45d97c14dcf6899c16af1aa53e8d46350ae3fc4f3",
+    "title": "单价",
+    "unfilled": [],
+    "warnings": [
+     {
+      "code": "div_zero",
+      "message": "“单价”有 1 行除以零，这些格子留空",
+      "where": "table.columns[2].formula"
+     }
+    ]
+   },
+   "tool": "table.build"
+  },
+  "b_formula_excel": {
+   "output": {
+    "name": "减速机物料清单",
+    "sheets": [
+     {
+      "columns": [
+       "零件",
+       "数量",
+       "单价",
+       "金额"
+      ],
+      "name": "减速机物料清单",
+      "rows": 3,
+      "totals": [
+       {
+        "column": "金额",
+        "fn": "sum",
+        "value": "3741"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 12,
+     "columns": 4,
+     "empty_cells": 0,
+     "formula_columns": 1,
+     "rows": 3,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "8d6331568b26cea8a72a99741f6ef50f78eb5cb7a41c6fe6279a3ce34cec2053",
+    "title": "减速机物料清单",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "b_formula_totals": {
+   "output": {
+    "name": "减速机物料清单",
+    "sheets": [
+     {
+      "columns": [
+       "零件",
+       "数量",
+       "单价",
+       "金额"
+      ],
+      "name": "减速机物料清单",
+      "rows": 3,
+      "totals": [
+       {
+        "column": "金额",
+        "fn": "sum",
+        "value": "3741"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 12,
+     "columns": 4,
+     "empty_cells": 0,
+     "formula_columns": 1,
+     "rows": 3,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "8d6331568b26cea8a72a99741f6ef50f78eb5cb7a41c6fe6279a3ce34cec2053",
+    "title": "减速机物料清单",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "b_key_dropped_261": {
+   "output": {
+    "name": "虚构表",
+    "sheets": [
+     {
+      "columns": [
+       "名目",
+       "数值",
+       "两倍",
+       "三倍"
+      ],
+      "name": "虚构表",
+      "rows": 2
+     }
+    ],
+    "stats": {
+     "cells": 8,
+     "columns": 4,
+     "empty_cells": 0,
+     "formula_columns": 2,
+     "rows": 2,
+     "sheets": 1,
+     "warnings": 2
+    },
+    "table_sha256": "34f6cf7b235fe00dc8036f9cdadc7951f00c111140dd96275d12c51d091ffe35",
+    "title": "虚构表",
+    "unfilled": [],
+    "warnings": [
+     {
+      "code": "key_dropped",
+      "message": "列“名目”的 key“名目”不合规（key 由字母、数字、下划线组成，字母或下划线开头，最多 32 个字符），工具另编了 key；写“名目”的地方照样认这一列",
+      "where": "table.columns[0].key"
+     },
+     {
+      "code": "key_dropped",
+      "message": "列“数值”的 key“数值”不合规（key 由字母、数字、下划线组成，字母或下划线开头，最多 32 个字符），工具另编了 key；写“数值”的地方照样认这一列",
+      "where": "table.columns[1].key"
+     }
+    ]
+   },
+   "tool": "table.build"
+  },
+  "b_money_strings": {
+   "output": {
+    "name": "价",
+    "sheets": [
+     {
+      "columns": [
+       "品名",
+       "单价"
+      ],
+      "name": "价",
+      "rows": 2,
+      "totals": [
+       {
+        "column": "单价",
+        "fn": "avg",
+        "value": "10000"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 4,
+     "columns": 2,
+     "empty_cells": 0,
+     "formula_columns": 0,
+     "rows": 2,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "f322e256898d42710016161e94a3347f534694f18d83c70120a4239be8f91615",
+    "title": "价",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "b_multisheet": {
+   "output": {
+    "name": "库存",
+    "sheets": [
+     {
+      "columns": [
+       "名称",
+       "库存"
+      ],
+      "name": "零件_外购",
+      "rows": 1
+     },
+     {
+      "columns": [
+       "名称",
+       "库存"
+      ],
+      "name": "原料",
+      "rows": 2
+     }
+    ],
+    "stats": {
+     "cells": 6,
+     "columns": 4,
+     "empty_cells": 0,
+     "formula_columns": 0,
+     "rows": 3,
+     "sheets": 2,
+     "warnings": 1
+    },
+    "table_sha256": "fd98e6227729e35b8f215e882c032789c7ebbd76aeadfeb10fb8866c40f39730",
+    "title": "库存",
+    "unfilled": [],
+    "warnings": [
+     {
+      "code": "sheet_name",
+      "message": "表名改成了“零件_外购”（Excel 表名最多 31 个字符，不能有 [ ] : * ? / \\，不能重复）",
+      "where": "table.sheets[0].name"
+     }
+    ]
+   },
+   "tool": "table.build"
+  },
+  "b_percent": {
+   "output": {
+    "name": "增长率",
+    "sheets": [
+     {
+      "columns": [
+       "部门",
+       "增长"
+      ],
+      "name": "增长率",
+      "rows": 3,
+      "totals": [
+       {
+        "column": "增长",
+        "fn": "avg",
+        "value": "0.058"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 6,
+     "columns": 2,
+     "empty_cells": 0,
+     "formula_columns": 0,
+     "rows": 3,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "915088bf6b9e301e906d3c708ce032c0993c3bad54d0ae4ccfef5e4e310e0357",
+    "title": "增长率",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "b_round_fn": {
+   "output": {
+    "name": "函数",
+    "sheets": [
+     {
+      "columns": [
+       "甲",
+       "乙",
+       "商",
+       "取大"
+      ],
+      "name": "函数",
+      "rows": 1
+     }
+    ],
+    "stats": {
+     "cells": 4,
+     "columns": 4,
+     "empty_cells": 0,
+     "formula_columns": 2,
+     "rows": 1,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "0811c3a59bf2664696b4fadb1bb3678e7376f68a86c8a54cf5235d7ab9ea93cb",
+    "title": "函数",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "b_short_rows": {
+   "output": {
+    "name": "面积",
+    "sheets": [
+     {
+      "columns": [
+       "宽",
+       "高",
+       "面积"
+      ],
+      "name": "面积",
+      "rows": 2
+     }
+    ],
+    "stats": {
+     "cells": 6,
+     "columns": 3,
+     "empty_cells": 0,
+     "formula_columns": 1,
+     "rows": 2,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "7b7a412a81c4cfc4ff5ec2fb90c0028793bf16cc1aa74761e39bb8baa530c048",
+    "title": "面积",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "b_simple": {
+   "output": {
+    "name": "季度销量",
+    "sheets": [
+     {
+      "columns": [
+       "地区",
+       "一季度",
+       "二季度"
+      ],
+      "name": "季度销量",
+      "rows": 2
+     }
+    ],
+    "stats": {
+     "cells": 6,
+     "columns": 3,
+     "empty_cells": 0,
+     "formula_columns": 0,
+     "rows": 2,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "7f677477c7aab0f42cc3a48503f6e23175a424036f8d1fd47da33f00a049bfb9",
+    "title": "季度销量",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "b_twice": {
+   "output": {
+    "name": "减速机物料清单",
+    "sheets": [
+     {
+      "columns": [
+       "零件",
+       "数量",
+       "单价",
+       "金额"
+      ],
+      "name": "减速机物料清单",
+      "rows": 3,
+      "totals": [
+       {
+        "column": "金额",
+        "fn": "sum",
+        "value": "3741"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 12,
+     "columns": 4,
+     "empty_cells": 0,
+     "formula_columns": 1,
+     "rows": 3,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "3870bd80dddbe21c46f11c4d50fe045b5e49647ca3f1960a8f8334278b85bb4a",
+    "title": "减速机物料清单",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "c_builtin_placeholder": {
+   "output": {
+    "checks": [
+     {
+      "kind": "empty_column",
+      "line": 0,
+      "reason": "这些列一个值都没有",
+      "src": "(内置) 报价：没有整列为空",
+      "verdict": "fail",
+      "where": [
+       "备注"
+      ]
+     },
+     {
+      "actual": 2,
+      "kind": "placeholder",
+      "line": 0,
+      "src": "(内置) 报价：没有“待补”“TODO”之类占位",
+      "verdict": "fail",
+      "where": [
+       "报价!B2",
+       "报价!B3"
+      ]
+     }
+    ],
+    "covered": true,
+    "failed": [
+     "核对项“(内置) 报价：没有整列为空”未满足：备注",
+     "核对项“(内置) 报价：没有“待补”“TODO”之类占位”未满足：报价!B2、报价!B3"
+    ],
+    "summary": "2 条核对不通过，共 2 处问题",
+    "table_sha256": "b28bbe8f0610fabccdfe9a6698adf367faa33b51ec0cabfda766e5801bf4ee47",
+    "verdict": "fail"
+   },
+   "tool": "table.check"
+  },
+  "c_missing_column": {
+   "output": {
+    "checks": [
+     {
+      "kind": "empty_column",
+      "line": 0,
+      "src": "(内置) 钢材：没有整列为空",
+      "verdict": "pass"
+     },
+     {
+      "kind": "placeholder",
+      "line": 0,
+      "src": "(内置) 钢材：没有“待补”“TODO”之类占位",
+      "verdict": "pass"
+     },
+     {
+      "kind": "columns",
+      "line": 1,
+      "reason": "表里没有这些列",
+      "src": "columns 牌号 密度",
+      "verdict": "fail",
+      "where": [
+       "密度"
+      ]
+     }
+    ],
+    "covered": true,
+    "failed": [
+     "核对项“columns 牌号 密度”未满足：密度"
+    ],
+    "summary": "1 条核对不通过，共 1 处问题",
+    "table_sha256": "1ba40408cd797c80d340b7983497fff46f961efb8c2f4e2aebd762a06331426b",
+    "verdict": "fail"
+   },
+   "tool": "table.check"
+  },
+  "c_nonempty_fail": {
+   "output": {
+    "checks": [
+     {
+      "kind": "empty_column",
+      "line": 0,
+      "src": "(内置) 排班：没有整列为空",
+      "verdict": "pass"
+     },
+     {
+      "kind": "placeholder",
+      "line": 0,
+      "src": "(内置) 排班：没有“待补”“TODO”之类占位",
+      "verdict": "pass"
+     },
+     {
+      "actual": 2,
+      "kind": "nonempty",
+      "line": 1,
+      "problems": [
+       {
+        "actual": null,
+        "cell": "排班!C2",
+        "expected": "不为空",
+        "row": 1,
+        "rule": "nonempty 晚班",
+        "sheet": "排班"
+       },
+       {
+        "actual": null,
+        "cell": "排班!B3",
+        "expected": "不为空",
+        "row": 2,
+        "rule": "nonempty 早班",
+        "sheet": "排班"
+       }
+      ],
+      "src": "nonempty 早班 晚班",
+      "verdict": "fail",
+      "where": [
+       "排班!C2",
+       "排班!B3"
+      ]
+     }
+    ],
+    "covered": true,
+    "failed": [
+     "核对项“nonempty 早班 晚班”未满足：排班!C2、排班!B3"
+    ],
+    "summary": "1 条核对不通过，共 2 处问题",
+    "table_sha256": "7da77f7b042682313eb7517acf00e85a5567234c8fcc5e27e3cd376a200a48bd",
+    "verdict": "fail"
+   },
+   "tool": "table.check"
+  },
+  "c_object": {
+   "output": {
+    "checks": [
+     {
+      "kind": "empty_column",
+      "line": 0,
+      "src": "(内置) 甲：没有整列为空",
+      "verdict": "pass"
+     },
+     {
+      "kind": "placeholder",
+      "line": 0,
+      "src": "(内置) 甲：没有“待补”“TODO”之类占位",
+      "verdict": "pass"
+     },
+     {
+      "kind": "empty_column",
+      "line": 0,
+      "src": "(内置) 乙：没有整列为空",
+      "verdict": "pass"
+     },
+     {
+      "kind": "placeholder",
+      "line": 0,
+      "src": "(内置) 乙：没有“待补”“TODO”之类占位",
+      "verdict": "pass"
+     },
+     {
+      "actual": 2,
+      "expected": {
+       "min": 2
+      },
+      "kind": "rows",
+      "line": 1,
+      "src": "rows min=2 sheet=乙",
+      "verdict": "pass"
+     },
+     {
+      "actual": "15",
+      "expected": "15",
+      "kind": "total",
+      "line": 2,
+      "src": "sheet=乙 total 库存 sum=15",
+      "verdict": "pass"
+     },
+     {
+      "kind": "unique",
+      "line": 4,
+      "src": "unique 名称",
+      "verdict": "pass"
+     }
+    ],
+    "covered": true,
+    "failed": [],
+    "summary": "全部通过（期望清单 3 条）",
+    "table_sha256": "1f9211c06e6cd975284651700f0e65fd63a0220cb4a25b9b6c172ef71ca36455",
+    "verdict": "pass"
+   },
+   "tool": "table.check"
+  },
+  "c_pass": {
+   "output": {
+    "checks": [
+     {
+      "kind": "empty_column",
+      "line": 0,
+      "src": "(内置) 减速机物料清单：没有整列为空",
+      "verdict": "pass"
+     },
+     {
+      "kind": "placeholder",
+      "line": 0,
+      "src": "(内置) 减速机物料清单：没有“待补”“TODO”之类占位",
+      "verdict": "pass"
+     },
+     {
+      "kind": "columns",
+      "line": 1,
+      "src": "columns 零件 数量 单价 金额",
+      "verdict": "pass"
+     },
+     {
+      "kind": "unique",
+      "line": 2,
+      "src": "unique 零件",
+      "verdict": "pass"
+     },
+     {
+      "kind": "nonempty",
+      "line": 3,
+      "src": "nonempty *",
+      "verdict": "pass"
+     },
+     {
+      "actual": "3741",
+      "expected": "3741",
+      "kind": "total",
+      "line": 4,
+      "src": "total 金额 sum=3741",
+      "verdict": "pass"
+     },
+     {
+      "actual": 3,
+      "expected": {
+       "max": 3,
+       "min": 3
+      },
+      "kind": "rows",
+      "line": 5,
+      "src": "rows min=3 max=3",
+      "verdict": "pass"
+     }
+    ],
+    "covered": true,
+    "failed": [],
+    "summary": "全部通过（期望清单 5 条）",
+    "table_sha256": "8d6331568b26cea8a72a99741f6ef50f78eb5cb7a41c6fe6279a3ce34cec2053",
+    "verdict": "pass"
+   },
+   "tool": "table.check"
+  },
+  "c_range_sorted": {
+   "output": {
+    "checks": [
+     {
+      "kind": "empty_column",
+      "line": 0,
+      "src": "(内置) 钢材：没有整列为空",
+      "verdict": "pass"
+     },
+     {
+      "kind": "placeholder",
+      "line": 0,
+      "src": "(内置) 钢材：没有“待补”“TODO”之类占位",
+      "verdict": "pass"
+     },
+     {
+      "kind": "range",
+      "line": 1,
+      "src": "range 屈服强度 min=200 max=400",
+      "verdict": "pass"
+     },
+     {
+      "kind": "sorted",
+      "line": 2,
+      "src": "sorted 价格 asc",
+      "verdict": "pass"
+     },
+     {
+      "kind": "sorted",
+      "line": 3,
+      "reason": "这些格子破坏了顺序",
+      "src": "sorted 屈服强度 desc",
+      "verdict": "fail",
+      "where": [
+       "钢材!B3"
+      ]
+     }
+    ],
+    "covered": true,
+    "failed": [
+     "核对项“sorted 屈服强度 desc”未满足：钢材!B3"
+    ],
+    "summary": "1 条核对不通过，共 1 处问题",
+    "table_sha256": "1ba40408cd797c80d340b7983497fff46f961efb8c2f4e2aebd762a06331426b",
+    "verdict": "fail"
+   },
+   "tool": "table.check"
+  },
+  "c_total_fail": {
+   "output": {
+    "checks": [
+     {
+      "kind": "empty_column",
+      "line": 0,
+      "src": "(内置) 减速机物料清单：没有整列为空",
+      "verdict": "pass"
+     },
+     {
+      "kind": "placeholder",
+      "line": 0,
+      "src": "(内置) 减速机物料清单：没有“待补”“TODO”之类占位",
+      "verdict": "pass"
+     },
+     {
+      "actual": "3741",
+      "expected": "3700",
+      "kind": "total",
+      "line": 1,
+      "src": "total 金额 sum=3700",
+      "verdict": "fail"
+     }
+    ],
+    "covered": true,
+    "failed": [
+     "核对项“total 金额 sum=3700”未满足"
+    ],
+    "summary": "1 条核对不通过，共 1 处问题",
+    "table_sha256": "8d6331568b26cea8a72a99741f6ef50f78eb5cb7a41c6fe6279a3ce34cec2053",
+    "verdict": "fail"
+   },
+   "tool": "table.check"
+  },
+  "c_total_tol": {
+   "output": {
+    "checks": [
+     {
+      "kind": "empty_column",
+      "line": 0,
+      "src": "(内置) 减速机物料清单：没有整列为空",
+      "verdict": "pass"
+     },
+     {
+      "kind": "placeholder",
+      "line": 0,
+      "src": "(内置) 减速机物料清单：没有“待补”“TODO”之类占位",
+      "verdict": "pass"
+     },
+     {
+      "actual": "3741",
+      "expected": "3740",
+      "kind": "total",
+      "line": 1,
+      "src": "total 金额 sum=3740 tol=1",
+      "verdict": "pass"
+     }
+    ],
+    "covered": true,
+    "failed": [],
+    "summary": "全部通过（期望清单 1 条）",
+    "table_sha256": "8d6331568b26cea8a72a99741f6ef50f78eb5cb7a41c6fe6279a3ce34cec2053",
+    "verdict": "pass"
+   },
+   "tool": "table.check"
+  },
+  "c_unique_fail": {
+   "output": {
+    "checks": [
+     {
+      "kind": "empty_column",
+      "line": 0,
+      "src": "(内置) 钢材：没有整列为空",
+      "verdict": "pass"
+     },
+     {
+      "kind": "placeholder",
+      "line": 0,
+      "src": "(内置) 钢材：没有“待补”“TODO”之类占位",
+      "verdict": "pass"
+     },
+     {
+      "actual": 2,
+      "kind": "unique",
+      "line": 1,
+      "problems": [
+       {
+        "actual": "与钢材 第 1 行、钢材 第 3 行重复",
+        "expected": "不重复",
+        "row": 1,
+        "rule": "unique 牌号",
+        "sheet": "钢材"
+       },
+       {
+        "actual": "与钢材 第 1 行、钢材 第 3 行重复",
+        "expected": "不重复",
+        "row": 3,
+        "rule": "unique 牌号",
+        "sheet": "钢材"
+       }
+      ],
+      "reason": "1 组重复，共 2 行",
+      "src": "unique 牌号",
+      "verdict": "fail",
+      "where": [
+       "钢材!A2",
+       "钢材!A4"
+      ]
+     }
+    ],
+    "covered": true,
+    "failed": [
+     "核对项“unique 牌号”未满足：钢材!A2、钢材!A4"
+    ],
+    "summary": "1 条核对不通过，共 2 处问题",
+    "table_sha256": "ab2ea5f53b76b6f8fa340cb3629bc70df2a7835c5bdf4f4be6ac6de1d3b30efd",
+    "verdict": "fail"
+   },
+   "tool": "table.check"
+  },
+  "e_csv": {
+   "output": {
+    "name": "钢材",
+    "table_sha256": "1ba40408cd797c80d340b7983497fff46f961efb8c2f4e2aebd762a06331426b",
+    "warnings": []
+   },
+   "tool": "table.export"
+  },
+  "e_csv_inject": {
+   "output": {
+    "name": "T",
+    "table_sha256": "786c262e402bf25b8af08081b325e92f029e74bdaab7419acc72ca757eb99515",
+    "warnings": []
+   },
+   "tool": "table.export"
+  },
+  "e_md": {
+   "output": {
+    "name": "T",
+    "table_sha256": "7db5c5d178715a629335816aade0c35cbd65a9a014536adacc46abaed9a29b89",
+    "warnings": []
+   },
+   "tool": "table.export"
+  },
+  "e_model_roundtrip": {
+   "output": {
+    "name": "季度销量",
+    "table_sha256": "f45dee79afed7d33c82722b13b3167ffb2bd0573197be1c93a78da7b273d46a1",
+    "warnings": []
+   },
+   "tool": "table.export"
+  },
+  "e_object": {
+   "output": {
+    "name": "bom",
+    "table_sha256": "8d6331568b26cea8a72a99741f6ef50f78eb5cb7a41c6fe6279a3ce34cec2053",
+    "warnings": []
+   },
+   "tool": "table.export"
+  },
+  "e_twice": {
+   "output": {
+    "name": "钢材",
+    "table_sha256": "2456972e34b0c6f6d5e1a0900ae835f0174bbadeea148b59addb0f82e6082247",
+    "warnings": []
+   },
+   "tool": "table.export"
+  },
+  "e_xlsx": {
+   "output": {
+    "name": "钢材",
+    "table_sha256": "1ba40408cd797c80d340b7983497fff46f961efb8c2f4e2aebd762a06331426b",
+    "warnings": []
+   },
+   "tool": "table.export"
+  },
+  "err_cell_type": {
+   "output": {
+    "name": "T",
+    "sheets": [
+     {
+      "columns": [
+       "数量"
+      ],
+      "name": "T",
+      "rows": 1
+     }
+    ],
+    "stats": {
+     "cells": 1,
+     "columns": 1,
+     "empty_cells": 1,
+     "formula_columns": 0,
+     "rows": 1,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "7c5839fd93413f24466562c5d46ee50208b02f4703f324850bc7b572930d7907",
+    "title": "T",
+    "unfilled": [
+     "T/第1行/数量 没有收"
+    ],
+    "warnings": [
+     {
+      "code": "cell_dropped",
+      "message": "T/第1行/数量 没有收：整数列不能有小数：2.5",
+      "where": "table.rows[0]"
+     }
+    ]
+   },
+   "tool": "table.build"
+  },
+  "err_expr_cycle": {
+   "output": {
+    "name": "SO260415005-立库分包分解清单",
+    "sheets": [
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "01立柱",
+      "rows": 2
+     }
+    ],
+    "stats": {
+     "cells": 26,
+     "columns": 13,
+     "empty_cells": 16,
+     "formula_columns": 0,
+     "rows": 2,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "c72c359510dbf74f59bf5406de8fdbbb7191295a1a506220d48125c43e5a2ea0",
+    "title": "SO260415005 立库分包分解清单",
+    "unfilled": [
+     "01立柱/甲/数量 没有算出值",
+     "01立柱/乙/数量 没有算出值"
+    ],
+    "warnings": [
+     {
+      "code": "expr_fail",
+      "message": "01立柱/甲/数量 算不出：这几格互相引用成了环：01立柱/甲/数量、01立柱/乙/数量",
+      "where": "table.sheets[0].rows[0]"
+     },
+     {
+      "code": "expr_fail",
+      "message": "01立柱/乙/数量 算不出：这几格互相引用成了环：01立柱/甲/数量、01立柱/乙/数量",
+      "where": "table.sheets[0].rows[1]"
+     }
+    ]
+   },
+   "tool": "table.build"
+  },
+  "err_expr_in_formula_col": {
+   "output": {
+    "name": "办公室装修采购清单",
+    "sheets": [
+     {
+      "columns": [
+       "序号",
+       "品名",
+       "规格",
+       "单位",
+       "数量",
+       "单价",
+       "金额",
+       "供应商",
+       "到货日期"
+      ],
+      "name": "办公室装修采购清单",
+      "rows": 1,
+      "totals": [
+       {
+        "column": "金额",
+        "fn": "sum",
+        "value": "10200"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 9,
+     "columns": 9,
+     "empty_cells": 0,
+     "formula_columns": 1,
+     "rows": 1,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "29201d1c270faa6d7b0ade3d77ae4889ace0cb5e70f7f8d43beefbecf532d8fb",
+    "title": "办公室装修采购清单",
+    "unfilled": [
+     "办公室装修采购清单/办公桌/金额 没有收"
+    ],
+    "warnings": [
+     {
+      "code": "cell_dropped",
+      "message": "办公室装修采购清单/办公桌/金额 没有收：“金额”是公式列，格里不能写 $expr",
+      "where": "table.rows[0]"
+     }
+    ]
+   },
+   "tool": "table.build"
+  },
+  "err_expr_integer": {
+   "output": {
+    "name": "SO260415005-立库分包分解清单",
+    "sheets": [
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "01立柱",
+      "rows": 1
+     }
+    ],
+    "stats": {
+     "cells": 13,
+     "columns": 13,
+     "empty_cells": 8,
+     "formula_columns": 0,
+     "rows": 1,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "0600c377b878cbc8608bfd4eaee74697f3711d1b7fa1199126590eb697abe355",
+    "title": "SO260415005 立库分包分解清单",
+    "unfilled": [
+     "01立柱/立柱/数量 没有算出值"
+    ],
+    "warnings": [
+     {
+      "code": "expr_fail",
+      "message": "01立柱/立柱/数量 算不出：格公式“672*1.005”算出 675.36，“数量”是整数列；要取整就在式里写 roundup、rounddown、ceiling、floor 或 round",
+      "where": "table.sheets[0].rows[0]"
+     }
+    ]
+   },
+   "tool": "table.build"
+  },
+  "err_expr_missing_row": {
+   "output": {
+    "name": "SO260415005-立库分包分解清单",
+    "sheets": [
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "01立柱",
+      "rows": 1
+     }
+    ],
+    "stats": {
+     "cells": 13,
+     "columns": 13,
+     "empty_cells": 8,
+     "formula_columns": 0,
+     "rows": 1,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "b8bec4b4e4d86052382e26fd1ff621edc611dd9526cde4118d84e6b23361bbc9",
+    "title": "SO260415005 立库分包分解清单",
+    "unfilled": [
+     "01立柱/立柱/数量 没有算出值"
+    ],
+    "warnings": [
+     {
+      "code": "expr_fail",
+      "message": "01立柱/立柱/数量 算不出：格公式“@r9.数量”写法不对：@r9.数量：“01立柱”里没有 id 为 r9 的行（被引用的行要写 $id）",
+      "where": "table.sheets[0].rows[0]"
+     }
+    ]
+   },
+   "tool": "table.build"
+  },
+  "g11_unique_whole_book": {
+   "output": {
+    "checks": [
+     {
+      "kind": "empty_column",
+      "line": 0,
+      "src": "(内置) 01立柱：没有整列为空",
+      "verdict": "pass"
+     },
+     {
+      "kind": "placeholder",
+      "line": 0,
+      "src": "(内置) 01立柱：没有“待补”“TODO”之类占位",
+      "verdict": "pass"
+     },
+     {
+      "kind": "empty_column",
+      "line": 0,
+      "src": "(内置) 02横梁：没有整列为空",
+      "verdict": "pass"
+     },
+     {
+      "kind": "placeholder",
+      "line": 0,
+      "src": "(内置) 02横梁：没有“待补”“TODO”之类占位",
+      "verdict": "pass"
+     },
+     {
+      "kind": "optional",
+      "line": 1,
+      "reason": "这些列按规定可以整列为空：产品编号、颜色1、单位、备注、单重/面积、总重",
+      "src": "optional 产品编号 颜色1 单位 备注 单重/面积 总重 sheet=*",
+      "verdict": "pass"
+     },
+     {
+      "kind": "unique",
+      "line": 2,
+      "src": "unique 图纸号 sheet=*",
+      "verdict": "pass"
+     }
+    ],
+    "covered": true,
+    "failed": [],
+    "summary": "全部通过（期望清单 2 条）",
+    "table_sha256": "baa8bfafe7aeba3b34b126e0e84834b444e652a7f70758ad83059778cb654959",
+    "verdict": "pass"
+   },
+   "tool": "table.check"
+  },
+  "g1_style_follows_row": {
+   "output": {
+    "name": "办公室装修采购清单",
+    "sheets": [
+     {
+      "columns": [
+       "序号",
+       "品名",
+       "规格",
+       "单位",
+       "数量",
+       "单价",
+       "金额",
+       "供应商",
+       "到货日期"
+      ],
+      "name": "办公室装修采购清单",
+      "rows": 8,
+      "totals": [
+       {
+        "column": "金额",
+        "fn": "sum",
+        "value": "37100"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 72,
+     "columns": 9,
+     "empty_cells": 0,
+     "formula_columns": 1,
+     "rows": 8,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "787d6faea93ae2ce2143acc4cf225d1cd5b75eae8af944efffca1ec93a4324ab",
+    "title": "办公室装修采购清单",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "g2_ceiling_floor": {
+   "output": {
+    "name": "取整",
+    "sheets": [
+     {
+      "columns": [
+       "长度",
+       "上",
+       "下",
+       "截"
+      ],
+      "name": "取整",
+      "rows": 3
+     }
+    ],
+    "stats": {
+     "cells": 12,
+     "columns": 4,
+     "empty_cells": 0,
+     "formula_columns": 3,
+     "rows": 3,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "909b31615814e0d4c6c7da1f8258df8e2c1bfba94f831e772a65a33a002ae416",
+    "title": "取整",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "g3_none_and_ratio_warning": {
+   "output": {
+    "name": "2026-年-11-月部门费用预算",
+    "sheets": [
+     {
+      "columns": [
+       "科目",
+       "部门",
+       "预算",
+       "实际",
+       "差额",
+       "执行率"
+      ],
+      "name": "预算表",
+      "rows": 6,
+      "totals": [
+       {
+        "column": "科目",
+        "fn": "none",
+        "value": null
+       },
+       {
+        "column": "预算",
+        "fn": "sum",
+        "value": "144000"
+       },
+       {
+        "column": "实际",
+        "fn": "sum",
+        "value": "146150"
+       },
+       {
+        "column": "差额",
+        "fn": "sum",
+        "value": "2150"
+       },
+       {
+        "column": "执行率",
+        "fn": "avg",
+        "value": "1.019"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 36,
+     "columns": 6,
+     "empty_cells": 0,
+     "formula_columns": 2,
+     "rows": 6,
+     "sheets": 1,
+     "warnings": 1
+    },
+    "table_sha256": "bc942d7b911e5b5528d10cfe7bc42d61b16451c4b075247ffe33e34cb1ff5557",
+    "title": "2026 年 11 月部门费用预算",
+    "unfilled": [],
+    "warnings": [
+     {
+      "code": "ratio_total",
+      "message": "“执行率”是比率类的公式列，合计用了平均；比率的合计通常要按公式重算（fn 写 formula，例如 实际合计 ÷ 预算合计）",
+      "where": "table.sheets[0].totals[3]"
+     }
+    ]
+   },
+   "tool": "table.build"
+  },
+  "g4_float_boundary": {
+   "output": {
+    "name": "边界",
+    "sheets": [
+     {
+      "columns": [
+       "基数",
+       "系数",
+       "取整"
+      ],
+      "name": "边界",
+      "rows": 4
+     }
+    ],
+    "stats": {
+     "cells": 12,
+     "columns": 3,
+     "empty_cells": 0,
+     "formula_columns": 1,
+     "rows": 4,
+     "sheets": 1,
+     "warnings": 4
+    },
+    "table_sha256": "ae39c2735b536f1a7db6a024601f1afae3330e85cb2454bfccf55e2cccb31e35",
+    "title": "边界",
+    "unfilled": [],
+    "warnings": [
+     {
+      "code": "excel_float",
+      "message": "“取整”第 1 行（边界!C2）在 Excel 里重算可能得 5869051；产出台按十进制算得 5869050。双精度浮点在取整或比较的边界上差一个尾数；导出的公式已先归整到 15 位有效数字，仍请在 Excel 里核对这一格",
+      "where": "table.columns[2].formula"
+     },
+     {
+      "code": "excel_float",
+      "message": "“取整”第 2 行（边界!C3）在 Excel 里重算可能得 1786720；产出台按十进制算得 1786719。双精度浮点在取整或比较的边界上差一个尾数；导出的公式已先归整到 15 位有效数字，仍请在 Excel 里核对这一格",
+      "where": "table.columns[2].formula"
+     },
+     {
+      "code": "excel_float",
+      "message": "“取整”第 3 行（边界!C4）在 Excel 里重算可能得 7264081；产出台按十进制算得 7264080。双精度浮点在取整或比较的边界上差一个尾数；导出的公式已先归整到 15 位有效数字，仍请在 Excel 里核对这一格",
+      "where": "table.columns[2].formula"
+     },
+     {
+      "code": "excel_float",
+      "message": "“取整”第 4 行（边界!C5）在 Excel 里重算可能得 100；产出台按十进制算得 99。双精度浮点在取整或比较的边界上差一个尾数；导出的公式已先归整到 15 位有效数字，仍请在 Excel 里核对这一格",
+      "where": "table.columns[2].formula"
+     }
+    ]
+   },
+   "tool": "table.build"
+  },
+  "g5_thousands": {
+   "output": {
+    "name": "千分位",
+    "sheets": [
+     {
+      "columns": [
+       "年份",
+       "产值"
+      ],
+      "name": "千分位",
+      "rows": 2
+     }
+    ],
+    "stats": {
+     "cells": 4,
+     "columns": 2,
+     "empty_cells": 0,
+     "formula_columns": 0,
+     "rows": 2,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "6f2364672ef1a93b59bea2818a84e0b8d9af5e4833140371c55b97b1d64b423e",
+    "title": "千分位",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t1_04_date_format": {
+   "output": {
+    "name": "办公室装修采购清单",
+    "sheets": [
+     {
+      "columns": [
+       "序号",
+       "品名",
+       "规格",
+       "单位",
+       "数量",
+       "单价",
+       "金额",
+       "供应商",
+       "到货日期"
+      ],
+      "name": "办公室装修采购清单",
+      "rows": 8,
+      "totals": [
+       {
+        "column": "金额",
+        "fn": "sum",
+        "value": "37100"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 72,
+     "columns": 9,
+     "empty_cells": 0,
+     "formula_columns": 1,
+     "rows": 8,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "7f3106262561939722da1d7abd21f20ad81d9af90b16e2ec932ae4530c416aec",
+    "title": "办公室装修采购清单",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t2_02_seq_after_delete": {
+   "output": {
+    "name": "办公室装修采购清单",
+    "sheets": [
+     {
+      "columns": [
+       "序号",
+       "品名",
+       "规格",
+       "单位",
+       "数量",
+       "单价",
+       "金额",
+       "供应商",
+       "到货日期"
+      ],
+      "name": "办公室装修采购清单",
+      "rows": 7,
+      "totals": [
+       {
+        "column": "金额",
+        "fn": "sum",
+        "value": "34380"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 63,
+     "columns": 9,
+     "empty_cells": 0,
+     "formula_columns": 1,
+     "rows": 7,
+     "sheets": 1,
+     "warnings": 1
+    },
+    "table_sha256": "de47967bbfe42f5989457ae6eb5503aa8dbb08e11705a13650331fca9cfc19a6",
+    "title": "办公室装修采购清单",
+    "unfilled": [],
+    "warnings": [
+     {
+      "code": "formula_value_ignored",
+      "message": "“序号”是编号列，行里给的值不用，由工具编号",
+      "where": "table.rows[0]"
+     }
+    ]
+   },
+   "tool": "table.build"
+  },
+  "t2_03_blank_row": {
+   "output": {
+    "checks": [
+     {
+      "kind": "empty_column",
+      "line": 0,
+      "src": "(内置) 办公室装修采购清单：没有整列为空",
+      "verdict": "pass"
+     },
+     {
+      "kind": "placeholder",
+      "line": 0,
+      "src": "(内置) 办公室装修采购清单：没有“待补”“TODO”之类占位",
+      "verdict": "pass"
+     },
+     {
+      "actual": 1,
+      "kind": "empty_row",
+      "line": 0,
+      "reason": "有 1 行整行为空（还没填）；空行不计入合计，不算错",
+      "src": "(内置) 办公室装修采购清单：有没有整行为空的行",
+      "verdict": "pass",
+      "where": [
+       "办公室装修采购清单 第 4 行"
+      ]
+     }
+    ],
+    "covered": true,
+    "failed": [],
+    "summary": "全部通过",
+    "table_sha256": "e70307532785a091c76b8a8ff148e45652b5d37913534ba1ccb368e948c094dd",
+    "verdict": "pass"
+   },
+   "tool": "table.check"
+  },
+  "t3_03_roundup": {
+   "output": {
+    "name": "钢货架分包分解单-草稿",
+    "sheets": [
+     {
+      "columns": [
+       "编号",
+       "名称",
+       "规格",
+       "材质",
+       "单位",
+       "单件数量",
+       "套数",
+       "总数量",
+       "单重",
+       "总重",
+       "损耗率",
+       "下料数量"
+      ],
+      "name": "钢货架分包分解单（草稿）",
+      "rows": 11
+     }
+    ],
+    "stats": {
+     "cells": 132,
+     "columns": 12,
+     "empty_cells": 21,
+     "formula_columns": 3,
+     "rows": 11,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "cbc3844e86e7bf3e27b39ef2585deb21d68982899442f50c06b64b6c049af5ba",
+    "title": "钢货架分包分解单（草稿）",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t3_04_if_text": {
+   "output": {
+    "name": "2026-年-11-月部门费用预算",
+    "sheets": [
+     {
+      "columns": [
+       "科目",
+       "部门",
+       "预算",
+       "实际",
+       "差额",
+       "执行率",
+       "状态"
+      ],
+      "name": "预算表",
+      "rows": 6,
+      "totals": [
+       {
+        "column": "预算",
+        "fn": "sum",
+        "value": "144000"
+       },
+       {
+        "column": "实际",
+        "fn": "sum",
+        "value": "146150"
+       },
+       {
+        "column": "差额",
+        "fn": "sum",
+        "value": "2150"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 42,
+     "columns": 7,
+     "empty_cells": 0,
+     "formula_columns": 3,
+     "rows": 6,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "db63fbb8d7d2f8e86e321cbf198480e004e296738d640901a65b13c6f59e1501",
+    "title": "2026 年 11 月部门费用预算",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t3_05_share": {
+   "output": {
+    "name": "2026-年-11-月部门费用预算",
+    "sheets": [
+     {
+      "columns": [
+       "科目",
+       "部门",
+       "预算",
+       "实际",
+       "差额",
+       "执行率",
+       "占比"
+      ],
+      "name": "预算表",
+      "rows": 6,
+      "totals": [
+       {
+        "column": "预算",
+        "fn": "sum",
+        "value": "144000"
+       },
+       {
+        "column": "实际",
+        "fn": "sum",
+        "value": "146150"
+       },
+       {
+        "column": "差额",
+        "fn": "sum",
+        "value": "2150"
+       },
+       {
+        "column": "占比",
+        "fn": "sum",
+        "value": "1"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 42,
+     "columns": 7,
+     "empty_cells": 0,
+     "formula_columns": 3,
+     "rows": 6,
+     "sheets": 1,
+     "warnings": 1
+    },
+    "table_sha256": "3c1d17164e64d1d07e4051990467e92d48ab1a27cfdf6c2de01f348d7465edc9",
+    "title": "2026 年 11 月部门费用预算",
+    "unfilled": [],
+    "warnings": [
+     {
+      "code": "ratio_total",
+      "message": "“占比”是比率类的公式列，合计用了求和；比率的合计通常要按公式重算（fn 写 formula，例如 实际合计 ÷ 预算合计）",
+      "where": "table.sheets[0].totals[3]"
+     }
+    ]
+   },
+   "tool": "table.build"
+  },
+  "t3_06_totals_mixed": {
+   "output": {
+    "name": "办公室装修采购清单",
+    "sheets": [
+     {
+      "columns": [
+       "序号",
+       "品名",
+       "规格",
+       "单位",
+       "数量",
+       "单价",
+       "金额",
+       "供应商",
+       "到货日期"
+      ],
+      "name": "办公室装修采购清单",
+      "rows": 8,
+      "totals": [
+       {
+        "column": "数量",
+        "fn": "sum",
+        "value": "55"
+       },
+       {
+        "column": "单价",
+        "fn": "avg",
+        "value": "2504.38"
+       },
+       {
+        "column": "金额",
+        "fn": "sum",
+        "value": "37100"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 72,
+     "columns": 9,
+     "empty_cells": 0,
+     "formula_columns": 1,
+     "rows": 8,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "4d190d361238572f071a83080887da8ad7fa40ef2fe5914449e237b2fa13ec5e",
+    "title": "办公室装修采购清单",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t3_07_group_add_row": {
+   "output": {
+    "name": "办公室装修采购清单",
+    "sheets": [
+     {
+      "columns": [
+       "序号",
+       "品名",
+       "规格",
+       "单位",
+       "数量",
+       "单价",
+       "金额",
+       "供应商",
+       "到货日期"
+      ],
+      "name": "办公室装修采购清单",
+      "rows": 9,
+      "totals": [
+       {
+        "column": "金额",
+        "fn": "sum",
+        "value": "38600"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 81,
+     "columns": 9,
+     "empty_cells": 0,
+     "formula_columns": 1,
+     "rows": 9,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "ac59c20b1aea0e5e4cebe67f788a78c0c43dff5a96614ac892e8f67dfda54f67",
+    "title": "办公室装修采购清单",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t3_07_group_subtotal": {
+   "output": {
+    "name": "办公室装修采购清单",
+    "sheets": [
+     {
+      "columns": [
+       "序号",
+       "品名",
+       "规格",
+       "单位",
+       "数量",
+       "单价",
+       "金额",
+       "供应商",
+       "到货日期"
+      ],
+      "name": "办公室装修采购清单",
+      "rows": 8,
+      "totals": [
+       {
+        "column": "金额",
+        "fn": "sum",
+        "value": "37100"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 72,
+     "columns": 9,
+     "empty_cells": 0,
+     "formula_columns": 1,
+     "rows": 8,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "0ae319ea5b1e1fcd94b56cfc498ca8ce88e6af7dab528ae93291ac97ee338132",
+    "title": "办公室装修采购清单",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t3_09_tons": {
+   "output": {
+    "name": "钢货架分包分解单-草稿",
+    "sheets": [
+     {
+      "columns": [
+       "编号",
+       "名称",
+       "规格",
+       "材质",
+       "单位",
+       "单件数量",
+       "套数",
+       "总数量",
+       "单重",
+       "总重",
+       "损耗率",
+       "总重（吨）"
+      ],
+      "name": "钢货架分包分解单（草稿）",
+      "rows": 11,
+      "totals": [
+       {
+        "column": "总重",
+        "fn": "sum",
+        "value": "2116.8"
+       },
+       {
+        "column": "总重（吨）",
+        "fn": "sum",
+        "value": "2.118"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 132,
+     "columns": 12,
+     "empty_cells": 21,
+     "formula_columns": 3,
+     "rows": 11,
+     "sheets": 1,
+     "warnings": 1
+    },
+    "table_sha256": "2f8cba054e8307d375d2d1e9cd07dce3630b1cfa5fac0fd4084c05f1d57c947a",
+    "title": "钢货架分包分解单（草稿）",
+    "unfilled": [],
+    "warnings": [
+     {
+      "code": "rounded_sum",
+      "message": "“总重（吨）”各行先按显示位数舍入再相加，合计为 2.118；各行不舍入、相加后再舍入为 2.117。产出台与 Excel 都按逐行舍入（精度口径 b），两边一致",
+      "where": "table.totals[1]"
+     }
+    ]
+   },
+   "tool": "table.build"
+  },
+  "t3_10_cumsum": {
+   "output": {
+    "name": "2026-年-11-月部门费用预算",
+    "sheets": [
+     {
+      "columns": [
+       "科目",
+       "部门",
+       "预算",
+       "实际",
+       "差额",
+       "执行率",
+       "累计实际"
+      ],
+      "name": "预算表",
+      "rows": 6,
+      "totals": [
+       {
+        "column": "预算",
+        "fn": "sum",
+        "value": "144000"
+       },
+       {
+        "column": "实际",
+        "fn": "sum",
+        "value": "146150"
+       },
+       {
+        "column": "差额",
+        "fn": "sum",
+        "value": "2150"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 42,
+     "columns": 7,
+     "empty_cells": 0,
+     "formula_columns": 3,
+     "rows": 6,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "4f010b8c95871f791ad99a54773d6fdc818ef4bc6b255122779c2d3a2c03cfb5",
+    "title": "2026 年 11 月部门费用预算",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t3_11_ratio_total": {
+   "output": {
+    "name": "2026-年-11-月部门费用预算",
+    "sheets": [
+     {
+      "columns": [
+       "科目",
+       "部门",
+       "预算",
+       "实际",
+       "差额",
+       "执行率"
+      ],
+      "name": "预算表",
+      "rows": 6,
+      "totals": [
+       {
+        "column": "预算",
+        "fn": "sum",
+        "value": "144000"
+       },
+       {
+        "column": "实际",
+        "fn": "sum",
+        "value": "146150"
+       },
+       {
+        "column": "差额",
+        "fn": "sum",
+        "value": "2150"
+       },
+       {
+        "column": "执行率",
+        "fn": "formula",
+        "value": "1.015"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 36,
+     "columns": 6,
+     "empty_cells": 0,
+     "formula_columns": 2,
+     "rows": 6,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "94d410a65391db9d9e4b02f851f0ba8b6486b15e98fe40b0b33f8280ee9bea1d",
+    "title": "2026 年 11 月部门费用预算",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t4_01_rule_amount": {
+   "output": {
+    "name": "办公室装修采购清单",
+    "sheets": [
+     {
+      "columns": [
+       "序号",
+       "品名",
+       "规格",
+       "单位",
+       "数量",
+       "单价",
+       "金额",
+       "供应商",
+       "到货日期"
+      ],
+      "name": "办公室装修采购清单",
+      "rows": 8,
+      "totals": [
+       {
+        "column": "金额",
+        "fn": "sum",
+        "value": "37100"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 72,
+     "columns": 9,
+     "empty_cells": 0,
+     "formula_columns": 1,
+     "rows": 8,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "a11dfeb422bec4df39766770261819c1023433ef9f72a7988066d770d77e94d2",
+    "title": "办公室装修采购清单",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t4_01_rule_follows_value": {
+   "output": {
+    "name": "办公室装修采购清单",
+    "sheets": [
+     {
+      "columns": [
+       "序号",
+       "品名",
+       "规格",
+       "单位",
+       "数量",
+       "单价",
+       "金额",
+       "供应商",
+       "到货日期"
+      ],
+      "name": "办公室装修采购清单",
+      "rows": 8,
+      "totals": [
+       {
+        "column": "金额",
+        "fn": "sum",
+        "value": "46060"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 72,
+     "columns": 9,
+     "empty_cells": 0,
+     "formula_columns": 1,
+     "rows": 8,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "5ab4e9d07e0e24ca1aac1fd43c59b1b5dfc03c44276513fa32685814a746c285",
+    "title": "办公室装修采购清单",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t4_02_rule_sign": {
+   "output": {
+    "name": "2026-年-11-月部门费用预算",
+    "sheets": [
+     {
+      "columns": [
+       "科目",
+       "部门",
+       "预算",
+       "实际",
+       "差额",
+       "执行率"
+      ],
+      "name": "预算表",
+      "rows": 6,
+      "totals": [
+       {
+        "column": "预算",
+        "fn": "sum",
+        "value": "144000"
+       },
+       {
+        "column": "实际",
+        "fn": "sum",
+        "value": "146150"
+       },
+       {
+        "column": "差额",
+        "fn": "sum",
+        "value": "2150"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 36,
+     "columns": 6,
+     "empty_cells": 0,
+     "formula_columns": 2,
+     "rows": 6,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "a585cb0c0359e6affc0775f5b5007fa77562c4942373e2ced44036c8293d8fd7",
+    "title": "2026 年 11 月部门费用预算",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t4_03_cell_style": {
+   "output": {
+    "name": "办公室装修采购清单",
+    "sheets": [
+     {
+      "columns": [
+       "序号",
+       "品名",
+       "规格",
+       "单位",
+       "数量",
+       "单价",
+       "金额",
+       "供应商",
+       "到货日期"
+      ],
+      "name": "办公室装修采购清单",
+      "rows": 8,
+      "totals": [
+       {
+        "column": "金额",
+        "fn": "sum",
+        "value": "37100"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 72,
+     "columns": 9,
+     "empty_cells": 0,
+     "formula_columns": 1,
+     "rows": 8,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "d462c7d2425a2cfdc5b68b57f0c7eeb00cfcbfa9590a3d9bf6164bf13c89a017",
+    "title": "办公室装修采购清单",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t4_04_row_gray": {
+   "output": {
+    "name": "办公室装修采购清单",
+    "sheets": [
+     {
+      "columns": [
+       "序号",
+       "品名",
+       "规格",
+       "单位",
+       "数量",
+       "单价",
+       "金额",
+       "供应商",
+       "到货日期"
+      ],
+      "name": "办公室装修采购清单",
+      "rows": 8,
+      "totals": [
+       {
+        "column": "金额",
+        "fn": "sum",
+        "value": "37100"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 72,
+     "columns": 9,
+     "empty_cells": 0,
+     "formula_columns": 1,
+     "rows": 8,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "5457b63d31992422d0a4e2384d0c952b96fc324e016543071fcc2b96c0425b35",
+    "title": "办公室装修采购清单",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t4_05_kind_styles": {
+   "output": {
+    "name": "办公室装修采购清单",
+    "sheets": [
+     {
+      "columns": [
+       "序号",
+       "品名",
+       "规格",
+       "单位",
+       "数量",
+       "单价",
+       "金额",
+       "供应商",
+       "到货日期"
+      ],
+      "name": "办公室装修采购清单",
+      "rows": 8,
+      "totals": [
+       {
+        "column": "金额",
+        "fn": "sum",
+        "value": "37100"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 72,
+     "columns": 9,
+     "empty_cells": 0,
+     "formula_columns": 1,
+     "rows": 8,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "031c920c8ad0b93ebf2c21dbfa1d73c493999fc6900e6afdd1c254fb338cbfcc",
+    "title": "办公室装修采购清单",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t4_06_header_align_width": {
+   "output": {
+    "name": "办公室装修采购清单",
+    "sheets": [
+     {
+      "columns": [
+       "序号",
+       "品名",
+       "规格",
+       "单位",
+       "数量",
+       "单价",
+       "金额",
+       "供应商",
+       "到货日期"
+      ],
+      "name": "办公室装修采购清单",
+      "rows": 8,
+      "totals": [
+       {
+        "column": "金额",
+        "fn": "sum",
+        "value": "37100"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 72,
+     "columns": 9,
+     "empty_cells": 0,
+     "formula_columns": 1,
+     "rows": 8,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "8e8952ad915979e90b486ed87f8d05404bfeb5351f0d7620d9fdbbaef8421b49",
+    "title": "办公室装修采购清单",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t4_07_row_and_rule": {
+   "output": {
+    "name": "办公室装修采购清单",
+    "sheets": [
+     {
+      "columns": [
+       "序号",
+       "品名",
+       "规格",
+       "单位",
+       "数量",
+       "单价",
+       "金额",
+       "供应商",
+       "到货日期"
+      ],
+      "name": "办公室装修采购清单",
+      "rows": 8,
+      "totals": [
+       {
+        "column": "金额",
+        "fn": "sum",
+        "value": "37100"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 72,
+     "columns": 9,
+     "empty_cells": 0,
+     "formula_columns": 1,
+     "rows": 8,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "e426fa58392e73bfce2a4fff7cb671e1f47e948074b87516f50ec8abcb97df09",
+    "title": "办公室装修采购清单",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t4_08_cell_over_row": {
+   "output": {
+    "name": "办公室装修采购清单",
+    "sheets": [
+     {
+      "columns": [
+       "序号",
+       "品名",
+       "规格",
+       "单位",
+       "数量",
+       "单价",
+       "金额",
+       "供应商",
+       "到货日期"
+      ],
+      "name": "办公室装修采购清单",
+      "rows": 8,
+      "totals": [
+       {
+        "column": "金额",
+        "fn": "sum",
+        "value": "37100"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 72,
+     "columns": 9,
+     "empty_cells": 0,
+     "formula_columns": 1,
+     "rows": 8,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "5beab954cf1a8edf48dfd9ab827453e899d24353747898266f35f50d0d7c030e",
+    "title": "办公室装修采购清单",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t4_09_rule_over_cell": {
+   "output": {
+    "name": "办公室装修采购清单",
+    "sheets": [
+     {
+      "columns": [
+       "序号",
+       "品名",
+       "规格",
+       "单位",
+       "数量",
+       "单价",
+       "金额",
+       "供应商",
+       "到货日期"
+      ],
+      "name": "办公室装修采购清单",
+      "rows": 8,
+      "totals": [
+       {
+        "column": "金额",
+        "fn": "sum",
+        "value": "37100"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 72,
+     "columns": 9,
+     "empty_cells": 0,
+     "formula_columns": 1,
+     "rows": 8,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "935d8e8cd2cb5e6fad9f260314d42a48f081740c289c2e3f75e40ae6fcb14691",
+    "title": "办公室装修采购清单",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t4_10_rule_order": {
+   "output": {
+    "name": "2026-年-11-月部门费用预算",
+    "sheets": [
+     {
+      "columns": [
+       "科目",
+       "部门",
+       "预算",
+       "实际",
+       "差额",
+       "执行率"
+      ],
+      "name": "预算表",
+      "rows": 6,
+      "totals": [
+       {
+        "column": "预算",
+        "fn": "sum",
+        "value": "144000"
+       },
+       {
+        "column": "实际",
+        "fn": "sum",
+        "value": "146150"
+       },
+       {
+        "column": "差额",
+        "fn": "sum",
+        "value": "2150"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 36,
+     "columns": 6,
+     "empty_cells": 0,
+     "formula_columns": 2,
+     "rows": 6,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "33cd7c3fa4a2549ae61ffd2fd69ea329633046a43e6c31f294081ab8b4bf7659",
+    "title": "2026 年 11 月部门费用预算",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t4_11_color_scale": {
+   "output": {
+    "name": "2026-年-11-月部门费用预算",
+    "sheets": [
+     {
+      "columns": [
+       "科目",
+       "部门",
+       "预算",
+       "实际",
+       "差额",
+       "执行率"
+      ],
+      "name": "预算表",
+      "rows": 6,
+      "totals": [
+       {
+        "column": "预算",
+        "fn": "sum",
+        "value": "144000"
+       },
+       {
+        "column": "实际",
+        "fn": "sum",
+        "value": "146150"
+       },
+       {
+        "column": "差额",
+        "fn": "sum",
+        "value": "2150"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 36,
+     "columns": 6,
+     "empty_cells": 0,
+     "formula_columns": 2,
+     "rows": 6,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "81606cce438fa8f9c64b84693b6421c4a2294b0b823be172cc4301549cadfec8",
+    "title": "2026 年 11 月部门费用预算",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t4_12_rule_row": {
+   "output": {
+    "name": "办公室装修采购清单",
+    "sheets": [
+     {
+      "columns": [
+       "序号",
+       "品名",
+       "规格",
+       "单位",
+       "数量",
+       "单价",
+       "金额",
+       "供应商",
+       "到货日期"
+      ],
+      "name": "办公室装修采购清单",
+      "rows": 8,
+      "totals": [
+       {
+        "column": "金额",
+        "fn": "sum",
+        "value": "37100"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 72,
+     "columns": 9,
+     "empty_cells": 0,
+     "formula_columns": 1,
+     "rows": 8,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "a2e6861c1eafb4d71fc7837545e0ccb82cf7f19be43e95cf3d8b6886a57fdfa1",
+    "title": "办公室装修采购清单",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t4_13_rule_cross_column": {
+   "output": {
+    "name": "2026-年-11-月部门费用预算",
+    "sheets": [
+     {
+      "columns": [
+       "科目",
+       "部门",
+       "预算",
+       "实际",
+       "差额",
+       "执行率"
+      ],
+      "name": "预算表",
+      "rows": 6,
+      "totals": [
+       {
+        "column": "预算",
+        "fn": "sum",
+        "value": "144000"
+       },
+       {
+        "column": "实际",
+        "fn": "sum",
+        "value": "146150"
+       },
+       {
+        "column": "差额",
+        "fn": "sum",
+        "value": "2150"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 36,
+     "columns": 6,
+     "empty_cells": 0,
+     "formula_columns": 2,
+     "rows": 6,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "eb36f482d796be9df823fdc2d20a286e98f42f71a69e91a16acf00011f9e6f3a",
+    "title": "2026 年 11 月部门费用预算",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t5_01_group_outline": {
+   "output": {
+    "name": "钢货架分包分解单",
+    "sheets": [
+     {
+      "columns": [
+       "编号",
+       "类别",
+       "名称",
+       "规格",
+       "材质",
+       "单位",
+       "单件数量",
+       "套数",
+       "总数量",
+       "单重",
+       "总重",
+       "损耗率",
+       "下料数量",
+       "备注"
+      ],
+      "name": "钢货架分包分解单",
+      "rows": 11,
+      "totals": [
+       {
+        "column": "总重",
+        "fn": "sum",
+        "value": "2116.8"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 154,
+     "columns": 14,
+     "empty_cells": 26,
+     "formula_columns": 3,
+     "rows": 11,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "86ac33360690700ca6f22b8862ca7b7afdbab774479f6db8be16ac07b59f172f",
+    "title": "钢货架分包分解单",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t5_02_insert_shifts": {
+   "output": {
+    "name": "编号",
+    "sheets": [
+     {
+      "columns": [
+       "编号",
+       "类别",
+       "名称"
+      ],
+      "name": "编号",
+      "rows": 12
+     }
+    ],
+    "stats": {
+     "cells": 36,
+     "columns": 3,
+     "empty_cells": 0,
+     "formula_columns": 0,
+     "rows": 12,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "555a8ad75ec6c365f580de52952047bd510abb9305cfd3fce36a824f4a20e758",
+    "title": "编号",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t5_02_outline_numbering": {
+   "output": {
+    "name": "钢货架分包分解单",
+    "sheets": [
+     {
+      "columns": [
+       "编号",
+       "类别",
+       "名称",
+       "规格",
+       "材质",
+       "单位",
+       "单件数量",
+       "套数",
+       "总数量",
+       "单重",
+       "总重",
+       "损耗率",
+       "下料数量",
+       "备注"
+      ],
+      "name": "钢货架分包分解单",
+      "rows": 11
+     }
+    ],
+    "stats": {
+     "cells": 154,
+     "columns": 14,
+     "empty_cells": 26,
+     "formula_columns": 3,
+     "rows": 11,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "d9dce303942979e6e3996fdedc2879769b46b8b1f5276359367cd97c8fbe581f",
+    "title": "钢货架分包分解单",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t5_03_merge_formula": {
+   "output": {
+    "name": "钢货架分包分解单",
+    "sheets": [
+     {
+      "columns": [
+       "编号",
+       "类别",
+       "名称",
+       "规格",
+       "材质",
+       "单位",
+       "单件数量",
+       "套数",
+       "总数量",
+       "单重",
+       "总重",
+       "损耗率",
+       "下料数量",
+       "备注"
+      ],
+      "name": "钢货架分包分解单",
+      "rows": 11,
+      "totals": [
+       {
+        "column": "总重",
+        "fn": "sum",
+        "value": "2116.8"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 154,
+     "columns": 14,
+     "empty_cells": 26,
+     "formula_columns": 3,
+     "rows": 11,
+     "sheets": 1,
+     "warnings": 2
+    },
+    "table_sha256": "e01de545ddbc46a95901c117fa59f585aa2c7cad3bd83f3574c57f9a73030a8a",
+    "title": "钢货架分包分解单",
+    "unfilled": [],
+    "warnings": [
+     {
+      "code": "merge_blank",
+      "message": "合并的几行“单件数量”各不相同，合并行上留空；要相加就在 merge_rows.agg 里写 \"单件数量\": \"sum\"",
+      "where": "table.agg"
+     },
+     {
+      "code": "merge_blank",
+      "message": "合并的几行“套数”各不相同，合并行上留空；要相加就在 merge_rows.agg 里写 \"套数\": \"sum\"",
+      "where": "table.agg"
+     }
+    ]
+   },
+   "tool": "table.build"
+  },
+  "t6_02_sumif": {
+   "output": {
+    "name": "2026-年-11-月部门费用预算",
+    "sheets": [
+     {
+      "columns": [
+       "科目",
+       "部门",
+       "预算",
+       "实际",
+       "差额",
+       "执行率"
+      ],
+      "name": "预算表",
+      "rows": 6,
+      "totals": [
+       {
+        "column": "预算",
+        "fn": "sum",
+        "value": "144000"
+       },
+       {
+        "column": "实际",
+        "fn": "sum",
+        "value": "146150"
+       },
+       {
+        "column": "差额",
+        "fn": "sum",
+        "value": "2150"
+       }
+      ]
+     },
+     {
+      "columns": [
+       "日期",
+       "科目",
+       "部门",
+       "金额",
+       "经办人"
+      ],
+      "name": "费用明细",
+      "rows": 12,
+      "totals": [
+       {
+        "column": "金额",
+        "fn": "sum",
+        "value": "146150"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 96,
+     "columns": 11,
+     "empty_cells": 0,
+     "formula_columns": 3,
+     "rows": 18,
+     "sheets": 2,
+     "warnings": 0
+    },
+    "table_sha256": "9bc2b584f8b23c5ecb14530125af1a24bec45a6d5bad91927d8401385a95f31b",
+    "title": "2026 年 11 月部门费用预算",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t6_04_derive_summary": {
+   "output": {
+    "name": "2026-年-11-月部门费用预算",
+    "sheets": [
+     {
+      "columns": [
+       "科目",
+       "部门",
+       "预算",
+       "实际",
+       "差额",
+       "执行率"
+      ],
+      "name": "预算表",
+      "rows": 6,
+      "totals": [
+       {
+        "column": "预算",
+        "fn": "sum",
+        "value": "144000"
+       },
+       {
+        "column": "实际",
+        "fn": "sum",
+        "value": "146150"
+       },
+       {
+        "column": "差额",
+        "fn": "sum",
+        "value": "2150"
+       }
+      ]
+     },
+     {
+      "columns": [
+       "日期",
+       "科目",
+       "部门",
+       "金额",
+       "经办人"
+      ],
+      "name": "费用明细",
+      "rows": 12,
+      "totals": [
+       {
+        "column": "金额",
+        "fn": "sum",
+        "value": "146150"
+       }
+      ]
+     },
+     {
+      "columns": [
+       "部门",
+       "预算",
+       "实际"
+      ],
+      "name": "汇总",
+      "rows": 4,
+      "totals": [
+       {
+        "column": "预算",
+        "fn": "sum",
+        "value": "144000"
+       },
+       {
+        "column": "实际",
+        "fn": "sum",
+        "value": "146150"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 108,
+     "columns": 14,
+     "empty_cells": 0,
+     "formula_columns": 3,
+     "rows": 22,
+     "sheets": 3,
+     "warnings": 0
+    },
+    "table_sha256": "eec58b9e05f89f06616458f4151dc6cd67fc2ebce5d4575154c6fc0230158c23",
+    "title": "2026 年 11 月部门费用预算",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t6_05_rename_reorder": {
+   "output": {
+    "name": "2026-年-11-月部门费用预算",
+    "sheets": [
+     {
+      "columns": [
+       "日期",
+       "科目",
+       "部门",
+       "金额",
+       "经办人"
+      ],
+      "name": "11月流水",
+      "rows": 12,
+      "totals": [
+       {
+        "column": "金额",
+        "fn": "sum",
+        "value": "146150"
+       }
+      ]
+     },
+     {
+      "columns": [
+       "科目",
+       "部门",
+       "预算",
+       "实际",
+       "差额",
+       "执行率"
+      ],
+      "name": "预算表",
+      "rows": 6,
+      "totals": [
+       {
+        "column": "预算",
+        "fn": "sum",
+        "value": "144000"
+       },
+       {
+        "column": "实际",
+        "fn": "sum",
+        "value": "146150"
+       },
+       {
+        "column": "差额",
+        "fn": "sum",
+        "value": "2150"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 96,
+     "columns": 11,
+     "empty_cells": 0,
+     "formula_columns": 3,
+     "rows": 18,
+     "sheets": 2,
+     "warnings": 0
+    },
+    "table_sha256": "3874d81a941f1b786c35bfdfd7e8fa87672dd655915b19a9bb84693c1be36ad5",
+    "title": "2026 年 11 月部门费用预算",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t6_08_copy_sheet": {
+   "output": {
+    "name": "2026-年-11-月部门费用预算",
+    "sheets": [
+     {
+      "columns": [
+       "科目",
+       "部门",
+       "预算",
+       "实际",
+       "差额",
+       "执行率"
+      ],
+      "name": "预算表",
+      "rows": 6,
+      "totals": [
+       {
+        "column": "预算",
+        "fn": "sum",
+        "value": "144000"
+       },
+       {
+        "column": "实际",
+        "fn": "sum",
+        "value": "146150"
+       },
+       {
+        "column": "差额",
+        "fn": "sum",
+        "value": "2150"
+       }
+      ]
+     },
+     {
+      "columns": [
+       "科目",
+       "部门",
+       "预算",
+       "实际",
+       "差额",
+       "执行率"
+      ],
+      "name": "预算表-调整版",
+      "rows": 6,
+      "totals": [
+       {
+        "column": "预算",
+        "fn": "sum",
+        "value": "158400"
+       },
+       {
+        "column": "实际",
+        "fn": "sum",
+        "value": "146150"
+       },
+       {
+        "column": "差额",
+        "fn": "sum",
+        "value": "-12250"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 72,
+     "columns": 12,
+     "empty_cells": 0,
+     "formula_columns": 4,
+     "rows": 12,
+     "sheets": 2,
+     "warnings": 0
+    },
+    "table_sha256": "b249fa8291c22959ddeb52e2f0302a42307beda4d9a6e2bf4577a62a70169272",
+    "title": "2026 年 11 月部门费用预算",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t7_01_default_look": {
+   "output": {
+    "name": "办公室装修采购清单",
+    "sheets": [
+     {
+      "columns": [
+       "序号",
+       "品名",
+       "规格",
+       "单位",
+       "数量",
+       "单价",
+       "金额",
+       "供应商",
+       "到货日期"
+      ],
+      "name": "办公室装修采购清单",
+      "rows": 8,
+      "totals": [
+       {
+        "column": "金额",
+        "fn": "sum",
+        "value": "37100"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 72,
+     "columns": 9,
+     "empty_cells": 0,
+     "formula_columns": 1,
+     "rows": 8,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "9cb516a412ed1665ee47892e084fb06f7e563db9cda3fa6f218a3209caabaf5b",
+    "title": "办公室装修采购清单",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t7_11_rule_default_threshold": {
+   "output": {
+    "name": "办公室装修采购清单",
+    "sheets": [
+     {
+      "columns": [
+       "序号",
+       "品名",
+       "规格",
+       "单位",
+       "数量",
+       "单价",
+       "金额",
+       "供应商",
+       "到货日期"
+      ],
+      "name": "办公室装修采购清单",
+      "rows": 8,
+      "totals": [
+       {
+        "column": "金额",
+        "fn": "sum",
+        "value": "37100"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 72,
+     "columns": 9,
+     "empty_cells": 0,
+     "formula_columns": 1,
+     "rows": 8,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "12515660252f096ebe4d4b745c2a97ca763f0caded6a873db99259406826c43c",
+    "title": "办公室装修采购清单",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t7_14_header_gray": {
+   "output": {
+    "name": "办公室装修采购清单",
+    "sheets": [
+     {
+      "columns": [
+       "序号",
+       "品名",
+       "规格",
+       "单位",
+       "数量",
+       "单价",
+       "金额",
+       "供应商",
+       "到货日期"
+      ],
+      "name": "办公室装修采购清单",
+      "rows": 8,
+      "totals": [
+       {
+        "column": "金额",
+        "fn": "sum",
+        "value": "37100"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 72,
+     "columns": 9,
+     "empty_cells": 0,
+     "formula_columns": 1,
+     "rows": 8,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "abfb85e6e1f0afacc5bf30f3a7c7406af0747dc48ab38aafa7bb4de137a8b675",
+    "title": "办公室装修采购清单",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t8_01_full": {
+   "output": {
+    "name": "钢货架分包分解单",
+    "sheets": [
+     {
+      "columns": [
+       "编号",
+       "类别",
+       "名称",
+       "规格",
+       "材质",
+       "单位",
+       "单件数量",
+       "套数",
+       "总数量",
+       "单重",
+       "总重",
+       "损耗率",
+       "下料数量",
+       "备注"
+      ],
+      "name": "钢货架分包分解单",
+      "rows": 11,
+      "totals": [
+       {
+        "column": "总重",
+        "fn": "sum",
+        "value": "2116.8"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 154,
+     "columns": 14,
+     "empty_cells": 26,
+     "formula_columns": 3,
+     "rows": 11,
+     "sheets": 1,
+     "warnings": 2
+    },
+    "table_sha256": "b053c1571c2a8556d258689866ed594d6ff421d028b5de4a80d7e2f72df18caa",
+    "title": "钢货架分包分解单",
+    "unfilled": [],
+    "warnings": [
+     {
+      "code": "merge_blank",
+      "message": "合并的几行“单件数量”各不相同，合并行上留空；要相加就在 merge_rows.agg 里写 \"单件数量\": \"sum\"",
+      "where": "table.agg"
+     },
+     {
+      "code": "merge_blank",
+      "message": "合并的几行“套数”各不相同，合并行上留空；要相加就在 merge_rows.agg 里写 \"套数\": \"sum\"",
+      "where": "table.agg"
+     }
+    ]
+   },
+   "tool": "table.build"
+  },
+  "t8_02_issue_rules": {
+   "output": {
+    "checks": [
+     {
+      "kind": "empty_column",
+      "line": 0,
+      "src": "(内置) 钢货架分包分解单：没有整列为空",
+      "verdict": "pass"
+     },
+     {
+      "kind": "placeholder",
+      "line": 0,
+      "src": "(内置) 钢货架分包分解单：没有“待补”“TODO”之类占位",
+      "verdict": "pass"
+     },
+     {
+      "actual": 2,
+      "kind": "unique",
+      "line": 1,
+      "problems": [
+       {
+        "actual": "与钢货架分包分解单 第 9 行、钢货架分包分解单 第 10 行重复",
+        "expected": "不重复",
+        "row": 9,
+        "rule": "unique 名称 规格",
+        "sheet": "钢货架分包分解单"
+       },
+       {
+        "actual": "与钢货架分包分解单 第 9 行、钢货架分包分解单 第 10 行重复",
+        "expected": "不重复",
+        "row": 10,
+        "rule": "unique 名称 规格",
+        "sheet": "钢货架分包分解单"
+       }
+      ],
+      "reason": "1 组重复，共 2 行",
+      "src": "unique 名称 规格",
+      "verdict": "fail",
+      "where": [
+       "钢货架分包分解单!C10",
+       "钢货架分包分解单!D10",
+       "钢货架分包分解单!C11",
+       "钢货架分包分解单!D11"
+      ]
+     },
+     {
+      "actual": 3,
+      "kind": "nonempty",
+      "line": 2,
+      "problems": [
+       {
+        "actual": null,
+        "cell": "钢货架分包分解单!E2",
+        "expected": "不为空",
+        "row": 1,
+        "rule": "nonempty 材质",
+        "sheet": "钢货架分包分解单"
+       },
+       {
+        "actual": null,
+        "cell": "钢货架分包分解单!E6",
+        "expected": "不为空",
+        "row": 5,
+        "rule": "nonempty 材质",
+        "sheet": "钢货架分包分解单"
+       },
+       {
+        "actual": null,
+        "cell": "钢货架分包分解单!E12",
+        "expected": "不为空",
+        "row": 11,
+        "rule": "nonempty 材质",
+        "sheet": "钢货架分包分解单"
+       }
+      ],
+      "src": "nonempty 材质",
+      "verdict": "fail",
+      "where": [
+       "钢货架分包分解单!E2",
+       "钢货架分包分解单!E6",
+       "钢货架分包分解单!E12"
+      ]
+     }
+    ],
+    "covered": true,
+    "failed": [
+     "核对项“unique 名称 规格”未满足：钢货架分包分解单!C10、钢货架分包分解单!D10、钢货架分包分解单!C11、钢货架分包分解单!D11",
+     "核对项“nonempty 材质”未满足：钢货架分包分解单!E2、钢货架分包分解单!E6、钢货架分包分解单!E12"
+    ],
+    "summary": "2 条核对不通过，共 5 处问题",
+    "table_sha256": "b155d53a6d8d6b37eadccdae126d2251c68a7fc9260dbdf464c3ecf3c74442d0",
+    "verdict": "fail"
+   },
+   "tool": "table.check"
+  },
+  "t8_03_after_edit": {
+   "output": {
+    "name": "2026-年-11-月部门费用预算",
+    "sheets": [
+     {
+      "columns": [
+       "科目",
+       "部门",
+       "预算",
+       "实际",
+       "差额",
+       "执行率"
+      ],
+      "name": "预算表",
+      "rows": 6,
+      "totals": [
+       {
+        "column": "预算",
+        "fn": "sum",
+        "value": "144000"
+       },
+       {
+        "column": "实际",
+        "fn": "sum",
+        "value": "150150"
+       },
+       {
+        "column": "差额",
+        "fn": "sum",
+        "value": "6150"
+       }
+      ]
+     },
+     {
+      "columns": [
+       "日期",
+       "科目",
+       "部门",
+       "金额",
+       "经办人"
+      ],
+      "name": "费用明细",
+      "rows": 12,
+      "totals": [
+       {
+        "column": "金额",
+        "fn": "sum",
+        "value": "150150"
+       }
+      ]
+     },
+     {
+      "columns": [
+       "部门",
+       "预算",
+       "实际"
+      ],
+      "name": "汇总",
+      "rows": 4,
+      "totals": [
+       {
+        "column": "预算",
+        "fn": "sum",
+        "value": "144000"
+       },
+       {
+        "column": "实际",
+        "fn": "sum",
+        "value": "150150"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 108,
+     "columns": 14,
+     "empty_cells": 0,
+     "formula_columns": 3,
+     "rows": 22,
+     "sheets": 3,
+     "warnings": 0
+    },
+    "table_sha256": "dc2e5f4daa680fa7887385ca3b7d7227a12dbad2f3a551bec2354c9f594e4de0",
+    "title": "2026 年 11 月部门费用预算",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t8_03_linked": {
+   "output": {
+    "name": "2026-年-11-月部门费用预算",
+    "sheets": [
+     {
+      "columns": [
+       "科目",
+       "部门",
+       "预算",
+       "实际",
+       "差额",
+       "执行率"
+      ],
+      "name": "预算表",
+      "rows": 6,
+      "totals": [
+       {
+        "column": "预算",
+        "fn": "sum",
+        "value": "144000"
+       },
+       {
+        "column": "实际",
+        "fn": "sum",
+        "value": "146150"
+       },
+       {
+        "column": "差额",
+        "fn": "sum",
+        "value": "2150"
+       }
+      ]
+     },
+     {
+      "columns": [
+       "日期",
+       "科目",
+       "部门",
+       "金额",
+       "经办人"
+      ],
+      "name": "费用明细",
+      "rows": 12,
+      "totals": [
+       {
+        "column": "金额",
+        "fn": "sum",
+        "value": "146150"
+       }
+      ]
+     },
+     {
+      "columns": [
+       "部门",
+       "预算",
+       "实际"
+      ],
+      "name": "汇总",
+      "rows": 4,
+      "totals": [
+       {
+        "column": "预算",
+        "fn": "sum",
+        "value": "144000"
+       },
+       {
+        "column": "实际",
+        "fn": "sum",
+        "value": "146150"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 108,
+     "columns": 14,
+     "empty_cells": 0,
+     "formula_columns": 3,
+     "rows": 22,
+     "sheets": 3,
+     "warnings": 0
+    },
+    "table_sha256": "c172a1bbfa7f716d5c777ffde2a4dfc483d301ce154cc99b09ea95c5947e24cb",
+    "title": "2026 年 11 月部门费用预算",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t8_06_rescale": {
+   "output": {
+    "name": "钢货架分包分解单",
+    "sheets": [
+     {
+      "columns": [
+       "编号",
+       "类别",
+       "名称",
+       "规格",
+       "材质",
+       "单位",
+       "单件数量",
+       "套数",
+       "总数量",
+       "单重",
+       "总重",
+       "损耗率",
+       "下料数量",
+       "备注"
+      ],
+      "name": "钢货架分包分解单",
+      "rows": 11,
+      "totals": [
+       {
+        "column": "总重",
+        "fn": "sum",
+        "value": "3175.2"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 154,
+     "columns": 14,
+     "empty_cells": 26,
+     "formula_columns": 3,
+     "rows": 11,
+     "sheets": 1,
+     "warnings": 2
+    },
+    "table_sha256": "75c8e7a63e04e246828fe0be58ff1b425d2b71a73aea7a084379d60f15c6d58a",
+    "title": "钢货架分包分解单",
+    "unfilled": [],
+    "warnings": [
+     {
+      "code": "merge_blank",
+      "message": "合并的几行“单件数量”各不相同，合并行上留空；要相加就在 merge_rows.agg 里写 \"单件数量\": \"sum\"",
+      "where": "table.agg"
+     },
+     {
+      "code": "merge_blank",
+      "message": "合并的几行“套数”各不相同，合并行上留空；要相加就在 merge_rows.agg 里写 \"套数\": \"sum\"",
+      "where": "table.agg"
+     }
+    ]
+   },
+   "tool": "table.build"
+  },
+  "t8_07_append_300": {
+   "output": {
+    "name": "2026-年-11-月部门费用预算",
+    "sheets": [
+     {
+      "columns": [
+       "科目",
+       "部门",
+       "预算",
+       "实际",
+       "差额",
+       "执行率"
+      ],
+      "name": "预算表",
+      "rows": 6,
+      "totals": [
+       {
+        "column": "预算",
+        "fn": "sum",
+        "value": "144000"
+       },
+       {
+        "column": "实际",
+        "fn": "sum",
+        "value": "176150"
+       },
+       {
+        "column": "差额",
+        "fn": "sum",
+        "value": "32150"
+       }
+      ]
+     },
+     {
+      "columns": [
+       "日期",
+       "科目",
+       "部门",
+       "金额",
+       "经办人"
+      ],
+      "name": "费用明细",
+      "rows": 312,
+      "totals": [
+       {
+        "column": "金额",
+        "fn": "sum",
+        "value": "176150"
+       }
+      ]
+     }
+    ],
+    "stats": {
+     "cells": 1596,
+     "columns": 11,
+     "empty_cells": 0,
+     "formula_columns": 3,
+     "rows": 318,
+     "sheets": 2,
+     "warnings": 0
+    },
+    "table_sha256": "eb16c99cd4c252ee5f271f42023ecf04563d88bc0cf550d17f59118562f74a48",
+    "title": "2026 年 11 月部门费用预算",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t9_01_ceiling_cells": {
+   "output": {
+    "name": "SO260415005-立库分包分解清单",
+    "sheets": [
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "01立柱",
+      "rows": 6
+     },
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "02横梁",
+      "rows": 6
+     }
+    ],
+    "stats": {
+     "cells": 156,
+     "columns": 26,
+     "empty_cells": 82,
+     "formula_columns": 0,
+     "rows": 12,
+     "sheets": 2,
+     "warnings": 0
+    },
+    "table_sha256": "baa8bfafe7aeba3b34b126e0e84834b444e652a7f70758ad83059778cb654959",
+    "title": "SO260415005 立库分包分解清单",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t9_04_sheet_order": {
+   "output": {
+    "name": "SO260415005-立库分包分解清单",
+    "sheets": [
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "总清单",
+      "rows": 4
+     },
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "01立柱",
+      "rows": 6
+     },
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "02横梁",
+      "rows": 6
+     },
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "03背交叉",
+      "rows": 0
+     },
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "04吊梁天轨",
+      "rows": 0
+     },
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "05三脚架",
+      "rows": 0
+     },
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "06地轨",
+      "rows": 0
+     },
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "07撞头",
+      "rows": 0
+     },
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "标准件",
+      "rows": 3
+     }
+    ],
+    "stats": {
+     "cells": 247,
+     "columns": 117,
+     "empty_cells": 132,
+     "formula_columns": 0,
+     "rows": 19,
+     "sheets": 9,
+     "warnings": 5
+    },
+    "table_sha256": "f13302169904dbbe3ba1aadd625121e34374822ddc8eaecdc6991dd4b8794038",
+    "title": "SO260415005 立库分包分解清单",
+    "unfilled": [
+     "表 s03 没有数据行",
+     "表 s04 没有数据行",
+     "表 s05 没有数据行",
+     "表 s06 没有数据行",
+     "表 s07 没有数据行"
+    ],
+    "warnings": [
+     {
+      "code": "no_rows",
+      "message": "“03背交叉”还没有行，只交出表头",
+      "where": "table.sheets[3].rows"
+     },
+     {
+      "code": "no_rows",
+      "message": "“04吊梁天轨”还没有行，只交出表头",
+      "where": "table.sheets[4].rows"
+     },
+     {
+      "code": "no_rows",
+      "message": "“06地轨”还没有行，只交出表头",
+      "where": "table.sheets[5].rows"
+     },
+     {
+      "code": "no_rows",
+      "message": "“07撞头”还没有行，只交出表头",
+      "where": "table.sheets[6].rows"
+     },
+     {
+      "code": "no_rows",
+      "message": "“05三脚架”还没有行，只交出表头",
+      "where": "table.sheets[8].rows"
+     }
+    ]
+   },
+   "tool": "table.build"
+  },
+  "t9_05_insert_ref": {
+   "output": {
+    "name": "SO260415005-立库分包分解清单",
+    "sheets": [
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "01立柱",
+      "rows": 7
+     }
+    ],
+    "stats": {
+     "cells": 91,
+     "columns": 13,
+     "empty_cells": 48,
+     "formula_columns": 0,
+     "rows": 7,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "466877d47228b6fca7cd81621df3c504bb959995b6fddaf5c039494d12c7a84d",
+    "title": "SO260415005 立库分包分解清单",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t9_07_cell_exprs": {
+   "output": {
+    "name": "SO260415005-立库分包分解清单",
+    "sheets": [
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "总清单",
+      "rows": 4
+     },
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "01立柱",
+      "rows": 6
+     },
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "02横梁",
+      "rows": 6
+     }
+    ],
+    "stats": {
+     "cells": 208,
+     "columns": 39,
+     "empty_cells": 108,
+     "formula_columns": 0,
+     "rows": 16,
+     "sheets": 3,
+     "warnings": 0
+    },
+    "table_sha256": "2caac663fac80ac7520372b2843661b75f4d8b29fabb390056b8ee395444500d",
+    "title": "SO260415005 立库分包分解清单",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t9_08_derive_std": {
+   "output": {
+    "name": "SO260415005-立库分包分解清单",
+    "sheets": [
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "01立柱",
+      "rows": 6
+     },
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "02横梁",
+      "rows": 6
+     },
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "标准件",
+      "rows": 3
+     }
+    ],
+    "stats": {
+     "cells": 195,
+     "columns": 39,
+     "empty_cells": 106,
+     "formula_columns": 0,
+     "rows": 15,
+     "sheets": 3,
+     "warnings": 0
+    },
+    "table_sha256": "4450071654795ff124513596ee870046ba6fb9b1ba32942bae9dc710e8523031",
+    "title": "SO260415005 立库分包分解清单",
+    "unfilled": [],
+    "warnings": []
+   },
+   "tool": "table.build"
+  },
+  "t9_08_near_key": {
+   "output": {
+    "name": "SO260415005-立库分包分解清单",
+    "sheets": [
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "01立柱",
+      "rows": 6
+     },
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "02横梁",
+      "rows": 6
+     },
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "标准件",
+      "rows": 4
+     }
+    ],
+    "stats": {
+     "cells": 208,
+     "columns": 39,
+     "empty_cells": 114,
+     "formula_columns": 0,
+     "rows": 16,
+     "sheets": 3,
+     "warnings": 1
+    },
+    "table_sha256": "85b0cd654a4c182ec4dd978c4e62f02905d12b8385c957fc741a2bff8ac9ffb5",
+    "title": "SO260415005 立库分包分解清单",
+    "unfilled": [],
+    "warnings": [
+     {
+      "code": "merge_key_near",
+      "message": "派生表的键“螺栓、M10×25”与“螺栓、M10x25”写法相近而不同，没有合并；要合并请先统一写法",
+      "where": "table.sheets[2].derive"
+     }
+    ]
+   },
+   "tool": "table.build"
+  },
+  "t9_09_cross_checks": {
+   "output": {
+    "checks": [
+     {
+      "kind": "empty_column",
+      "line": 0,
+      "src": "(内置) 总清单：没有整列为空",
+      "verdict": "pass"
+     },
+     {
+      "kind": "placeholder",
+      "line": 0,
+      "src": "(内置) 总清单：没有“待补”“TODO”之类占位",
+      "verdict": "pass"
+     },
+     {
+      "kind": "empty_column",
+      "line": 0,
+      "src": "(内置) 01立柱：没有整列为空",
+      "verdict": "pass"
+     },
+     {
+      "kind": "placeholder",
+      "line": 0,
+      "src": "(内置) 01立柱：没有“待补”“TODO”之类占位",
+      "verdict": "pass"
+     },
+     {
+      "kind": "empty_column",
+      "line": 0,
+      "src": "(内置) 02横梁：没有整列为空",
+      "verdict": "pass"
+     },
+     {
+      "kind": "placeholder",
+      "line": 0,
+      "src": "(内置) 02横梁：没有“待补”“TODO”之类占位",
+      "verdict": "pass"
+     },
+     {
+      "kind": "empty_column",
+      "line": 0,
+      "src": "(内置) 标准件：没有整列为空",
+      "verdict": "pass"
+     },
+     {
+      "kind": "placeholder",
+      "line": 0,
+      "src": "(内置) 标准件：没有“待补”“TODO”之类占位",
+      "verdict": "pass"
+     },
+     {
+      "kind": "optional",
+      "line": 1,
+      "reason": "这些列按规定可以整列为空：产品编号、图纸号、颜色1、单位、备注、单重/面积、总重",
+      "src": "optional 产品编号 图纸号 颜色1 单位 备注 单重/面积 总重 sheet=*",
+      "verdict": "pass"
+     },
+     {
+      "actual": 1,
+      "kind": "match",
+      "line": 2,
+      "problems": [
+       {
+        "actual": "1,290",
+        "cell": "总清单!G4",
+        "expected": "1,296（02横梁 第 1 行）",
+        "row": 3,
+        "rule": "match 数量 sheet=s00 key=产品名称 against=s01,s02 where=产品角色:主件",
+        "sheet": "总清单"
+       }
+      ],
+      "reason": "1 处对不上",
+      "src": "match 数量 sheet=s00 key=产品名称 against=s01,s02 where=产品角色:主件",
+      "verdict": "fail",
+      "where": [
+       "总清单!G4"
+      ]
+     },
+     {
+      "actual": 1,
+      "kind": "sum_equal",
+      "line": 3,
+      "problems": [
+       {
+        "actual": "螺栓、M10×25：6223",
+        "cell": "标准件!G3",
+        "expected": "6224（01立柱、02横梁之和）",
+        "row": 2,
+        "rule": "sum_equal 数量 sheet=s99 by=产品名称,规格 from=s01,s02 where=产品角色:五金",
+        "sheet": "标准件"
+       }
+      ],
+      "reason": "1 处对不上",
+      "src": "sum_equal 数量 sheet=s99 by=产品名称,规格 from=s01,s02 where=产品角色:五金",
+      "verdict": "fail",
+      "where": [
+       "标准件!G3"
+      ]
+     },
+     {
+      "actual": {
+       "01立柱": "pass",
+       "02横梁": "fail",
+       "总清单": "pass",
+       "标准件": "pass"
+      },
+      "kind": "nonempty",
+      "line": 4,
+      "problems": [
+       {
+        "actual": null,
+        "cell": "02横梁!F4",
+        "expected": "不为空",
+        "row": 3,
+        "rule": "nonempty 材质",
+        "sheet": "02横梁"
+       }
+      ],
+      "src": "nonempty 材质 sheet=*",
+      "verdict": "fail",
+      "where": [
+       "02横梁!F4"
+      ]
+     },
+     {
+      "actual": 2,
+      "kind": "unique",
+      "line": 5,
+      "problems": [
+       {
+        "actual": "与标准件 第 2 行、标准件 第 3 行重复",
+        "expected": "不重复",
+        "row": 2,
+        "rule": "unique 产品名称 规格 sheet=s99",
+        "sheet": "标准件"
+       },
+       {
+        "actual": "与标准件 第 2 行、标准件 第 3 行重复",
+        "expected": "不重复",
+        "row": 3,
+        "rule": "unique 产品名称 规格 sheet=s99",
+        "sheet": "标准件"
+       }
+      ],
+      "reason": "1 组重复，共 2 行",
+      "src": "unique 产品名称 规格 sheet=s99",
+      "verdict": "fail",
+      "where": [
+       "标准件!C3",
+       "标准件!E3",
+       "标准件!C4",
+       "标准件!E4"
+      ]
+     }
+    ],
+    "covered": true,
+    "failed": [
+     "核对项“match 数量 sheet=s00 key=产品名称 against=s01,s02 where=产品角色:主件”未满足：总清单!G4",
+     "核对项“sum_equal 数量 sheet=s99 by=产品名称,规格 from=s01,s02 where=产品角色:五金”未满足：标准件!G3",
+     "核对项“nonempty 材质 sheet=*”未满足：02横梁!F4",
+     "核对项“unique 产品名称 规格 sheet=s99”未满足：标准件!C3、标准件!E3、标准件!C4、标准件!E4"
+    ],
+    "summary": "4 条核对不通过，共 5 处问题",
+    "table_sha256": "9ec86843870578b13e5f0d177df63b1bd3417ce7ffaaa3b784e7948344b56360",
+    "verdict": "fail"
+   },
+   "tool": "table.check"
+  },
+  "t9_10_all_pass": {
+   "output": {
+    "checks": [
+     {
+      "kind": "empty_column",
+      "line": 0,
+      "src": "(内置) 总清单：没有整列为空",
+      "verdict": "pass"
+     },
+     {
+      "kind": "placeholder",
+      "line": 0,
+      "src": "(内置) 总清单：没有“待补”“TODO”之类占位",
+      "verdict": "pass"
+     },
+     {
+      "kind": "empty_column",
+      "line": 0,
+      "src": "(内置) 01立柱：没有整列为空",
+      "verdict": "pass"
+     },
+     {
+      "kind": "placeholder",
+      "line": 0,
+      "src": "(内置) 01立柱：没有“待补”“TODO”之类占位",
+      "verdict": "pass"
+     },
+     {
+      "kind": "empty_column",
+      "line": 0,
+      "src": "(内置) 02横梁：没有整列为空",
+      "verdict": "pass"
+     },
+     {
+      "kind": "placeholder",
+      "line": 0,
+      "src": "(内置) 02横梁：没有“待补”“TODO”之类占位",
+      "verdict": "pass"
+     },
+     {
+      "kind": "empty_column",
+      "line": 0,
+      "src": "(内置) 标准件：没有整列为空",
+      "verdict": "pass"
+     },
+     {
+      "kind": "placeholder",
+      "line": 0,
+      "src": "(内置) 标准件：没有“待补”“TODO”之类占位",
+      "verdict": "pass"
+     },
+     {
+      "kind": "optional",
+      "line": 1,
+      "reason": "这些列按规定可以整列为空：产品编号、图纸号、颜色1、单位、备注、单重/面积、总重",
+      "src": "optional 产品编号 图纸号 颜色1 单位 备注 单重/面积 总重 sheet=*",
+      "verdict": "pass"
+     },
+     {
+      "kind": "match",
+      "line": 2,
+      "src": "match 数量 sheet=s00 key=产品名称 against=s01,s02 where=产品角色:主件",
+      "verdict": "pass"
+     },
+     {
+      "kind": "sum_equal",
+      "line": 3,
+      "src": "sum_equal 数量 sheet=s99 by=产品名称,规格 from=s01,s02 where=产品角色:五金",
+      "verdict": "pass"
+     },
+     {
+      "actual": {
+       "01立柱": "pass",
+       "02横梁": "pass",
+       "总清单": "pass",
+       "标准件": "pass"
+      },
+      "kind": "nonempty",
+      "line": 4,
+      "src": "nonempty 材质 sheet=*",
+      "verdict": "pass"
+     },
+     {
+      "kind": "unique",
+      "line": 5,
+      "src": "unique 产品名称 规格 sheet=s99",
+      "verdict": "pass"
+     }
+    ],
+    "covered": true,
+    "failed": [],
+    "summary": "全部通过（期望清单 5 条）",
+    "table_sha256": "5a4ebc8689d9d7a157bc80d92ad4889637f8e57c2e949e588973745f2c6e0578",
+    "verdict": "pass"
+   },
+   "tool": "table.check"
+  },
+  "t9_11_deliverable": {
+   "output": {
+    "name": "SO260415005-立库分包分解清单",
+    "sheets": [
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "总清单",
+      "rows": 4
+     },
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "01立柱",
+      "rows": 6
+     },
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "02横梁",
+      "rows": 6
+     },
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "03背交叉",
+      "rows": 0
+     },
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "04吊梁天轨",
+      "rows": 0
+     },
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "05三脚架",
+      "rows": 0
+     },
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "06地轨",
+      "rows": 0
+     },
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "07撞头",
+      "rows": 0
+     },
+     {
+      "columns": [
+       "序号",
+       "产品编号",
+       "产品名称",
+       "图纸号",
+       "规格",
+       "材质",
+       "数量",
+       "单位",
+       "颜色1",
+       "产品角色",
+       "备注",
+       "单重/面积",
+       "总重"
+      ],
+      "name": "标准件",
+      "rows": 3
+     }
+    ],
+    "stats": {
+     "cells": 247,
+     "columns": 117,
+     "empty_cells": 132,
+     "formula_columns": 0,
+     "rows": 19,
+     "sheets": 9,
+     "warnings": 5
+    },
+    "table_sha256": "f13302169904dbbe3ba1aadd625121e34374822ddc8eaecdc6991dd4b8794038",
+    "title": "SO260415005 立库分包分解清单",
+    "unfilled": [
+     "表 s03 没有数据行",
+     "表 s04 没有数据行",
+     "表 s05 没有数据行",
+     "表 s06 没有数据行",
+     "表 s07 没有数据行"
+    ],
+    "warnings": [
+     {
+      "code": "no_rows",
+      "message": "“03背交叉”还没有行，只交出表头",
+      "where": "table.sheets[3].rows"
+     },
+     {
+      "code": "no_rows",
+      "message": "“04吊梁天轨”还没有行，只交出表头",
+      "where": "table.sheets[4].rows"
+     },
+     {
+      "code": "no_rows",
+      "message": "“06地轨”还没有行，只交出表头",
+      "where": "table.sheets[5].rows"
+     },
+     {
+      "code": "no_rows",
+      "message": "“07撞头”还没有行，只交出表头",
+      "where": "table.sheets[6].rows"
+     },
+     {
+      "code": "no_rows",
+      "message": "“05三脚架”还没有行，只交出表头",
+      "where": "table.sheets[8].rows"
+     }
+    ]
+   },
+   "tool": "table.build"
+  },
+  "w_formula_no_column": {
+   "output": {
+    "name": "T",
+    "sheets": [
+     {
+      "columns": [
+       "数量",
+       "单价",
+       "甲",
+       "金额"
+      ],
+      "name": "T",
+      "rows": 1
+     }
+    ],
+    "stats": {
+     "cells": 4,
+     "columns": 4,
+     "empty_cells": 0,
+     "formula_columns": 2,
+     "rows": 1,
+     "sheets": 1,
+     "warnings": 1
+    },
+    "table_sha256": "557b8ee1ecdbbad2c6e8555ef4f33729f1676f6480fb7c23470f0b8b73eded19",
+    "title": "T",
+    "unfilled": [],
+    "warnings": [
+     {
+      "code": "formula_no_column",
+      "message": "“甲”的公式“数量*0+168”不依赖任何一列，每行都是同一个数；公式不把数据原样带进表：数要写在输入格里（照常标出处），或引用一列",
+      "where": "table.columns[2].formula"
+     }
+    ]
+   },
+   "tool": "table.build"
+  },
+  "w_numeric_as_text": {
+   "output": {
+    "name": "T",
+    "sheets": [
+     {
+      "columns": [
+       "编号",
+       "单价",
+       "零件"
+      ],
+      "name": "T",
+      "rows": 2
+     }
+    ],
+    "stats": {
+     "cells": 6,
+     "columns": 3,
+     "empty_cells": 0,
+     "formula_columns": 0,
+     "rows": 2,
+     "sheets": 1,
+     "warnings": 1
+    },
+    "table_sha256": "47cd7bcac8cd5d32e2ba1d616e28ec2d7464a081f8e2f50d703e6645eadfb88e",
+    "title": "T",
+    "unfilled": [],
+    "warnings": [
+     {
+      "code": "numeric_as_text",
+      "message": "“单价”写成了文字列，可它的值都是数；表格里的数默认就是数字，可以计算。这一列若是编号、代码一类的标识符，写 \"identifier\": true",
+      "where": "table.columns[1].type"
+     }
+    ]
+   },
+   "tool": "table.build"
+  },
+  "x_build_bad_count": {
+   "output": {
+    "name": "计数",
+    "sheets": [
+     {
+      "columns": [
+       "名称",
+       "数量"
+      ],
+      "name": "计数",
+      "rows": 2
+     }
+    ],
+    "stats": {
+     "cells": 4,
+     "columns": 2,
+     "empty_cells": 2,
+     "formula_columns": 0,
+     "rows": 2,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "5d99a2476ad113658c6c51ab0416a9b61e2e540f03bca7d53672bf2847d75eba",
+    "title": "计数",
+    "unfilled": [
+     "表 计数 第 2 行没有收",
+     "计数/甲/数量 没有收",
+     "计数/甲/数量 未填",
+     "计数/乙/数量 未填"
+    ],
+    "warnings": [
+     {
+      "code": "row_dropped",
+      "message": "表 计数 第 2 行：$count 应当是对象：{列名: 值}，这一行的 $count 没有收",
+      "where": "table.sheets[0].rows[1]"
+     },
+     {
+      "code": "cell_dropped",
+      "message": "计数/甲/数量 没有收：“x” 不是数值",
+      "where": "table.sheets[0].rows[0]"
+     }
+    ]
+   },
+   "tool": "table.build"
+  },
+  "x_build_ceil_formula": {
+   "output": {
+    "name": "采购",
+    "sheets": [
+     {
+      "columns": [
+       "零件",
+       "用量",
+       "需求数量"
+      ],
+      "name": "采购",
+      "rows": 1
+     }
+    ],
+    "stats": {
+     "cells": 3,
+     "columns": 3,
+     "empty_cells": 1,
+     "formula_columns": 0,
+     "rows": 1,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "3445fea2cfafdd72799bb481d3d75cc1fd98db035a8477fb7dd7e9effc3a5393",
+    "title": "采购",
+    "unfilled": [
+     "表 cg 列 q（需求数量）的公式没有算出值",
+     "采购/螺栓/需求数量 未填"
+    ],
+    "warnings": [
+     {
+      "code": "formula_dropped",
+      "message": "表 cg 列 q（需求数量）的公式“ceil(a * 2.5)”没有用上：不认识的函数 ceil（可用：round、abs、min、max、sqrt、roundup、rounddown、ceiling、floor、and、or、not、if、total、cumsum、sumif、countif）",
+      "where": "table.sheets[0].columns[2].formula"
+     }
+    ]
+   },
+   "tool": "table.build"
+  },
+  "x_build_missing_row_ref": {
+   "output": {
+    "name": "采购",
+    "sheets": [
+     {
+      "columns": [
+       "零件",
+       "用量",
+       "需求数量"
+      ],
+      "name": "采购",
+      "rows": 1
+     }
+    ],
+    "stats": {
+     "cells": 3,
+     "columns": 3,
+     "empty_cells": 1,
+     "formula_columns": 0,
+     "rows": 1,
+     "sheets": 1,
+     "warnings": 0
+    },
+    "table_sha256": "40d3d61a23d53b79145e0b19d24210abcb13625b5ca16ecd5112d0135df41eb6",
+    "title": "采购",
+    "unfilled": [
+     "采购/螺栓/需求数量 没有算出值"
+    ],
+    "warnings": [
+     {
+      "code": "expr_fail",
+      "message": "采购/螺栓/需求数量 算不出：算式里的 采购/垫圈/用量 在表里没有这一行",
+      "where": "table.sheets[0].rows[0]"
+     }
+    ]
+   },
+   "tool": "table.build"
+  },
+  "x_builtin_only": {
+   "output": {
+    "checks": [
+     {
+      "kind": "empty_column",
+      "line": 0,
+      "src": "(内置) 总表：没有整列为空",
+      "verdict": "pass"
+     },
+     {
+      "kind": "placeholder",
+      "line": 0,
+      "src": "(内置) 总表：没有“待补”“TODO”之类占位",
+      "verdict": "pass"
+     },
+     {
+      "actual": 1,
+      "kind": "empty_row",
+      "line": 0,
+      "reason": "有 1 行整行为空（还没填）；空行不计入合计，不算错",
+      "src": "(内置) 总表：有没有整行为空的行",
+      "verdict": "pass",
+      "where": [
+       "总表 第 2 行"
+      ]
+     }
+    ],
+    "covered": true,
+    "failed": [],
+    "summary": "全部通过",
+    "table_sha256": "1864a19d8805e27521f652e7f19e80cbd85455f98b9e17bb3b2e896f42d665ff",
+    "verdict": "pass"
+   },
+   "tool": "table.check"
+  },
+  "x_empty_content_checks": {
+   "output": {
+    "checks": [
+     {
+      "kind": "empty_column",
+      "line": 0,
+      "na": true,
+      "src": "(内置) 总表：没有整列为空",
+      "verdict": "pass"
+     },
+     {
+      "kind": "placeholder",
+      "line": 0,
+      "na": true,
+      "src": "(内置) 总表：没有“待补”“TODO”之类占位",
+      "verdict": "pass"
+     },
+     {
+      "kind": "range",
+      "line": 1,
+      "na": true,
+      "reason": "这一列没有数值",
+      "src": "range 数量 min=1 sheet=总表",
+      "verdict": "unknown"
+     },
+     {
+      "kind": "nonempty",
+      "line": 2,
+      "na": true,
+      "src": "nonempty 物品 数量 sheet=总表",
+      "verdict": "pass"
+     },
+     {
+      "kind": "unique",
+      "line": 3,
+      "na": true,
+      "src": "unique 物品 sheet=总表",
+      "verdict": "pass"
+     },
+     {
+      "kind": "columns",
+      "line": 4,
+      "src": "columns 物品 数量 sheet=总表",
+      "verdict": "pass"
+     },
+     {
+      "actual": 0,
+      "expected": {
+       "min": 1
+      },
+      "kind": "rows",
+      "line": 5,
+      "src": "rows min=1 sheet=总表",
+      "verdict": "fail"
+     }
+    ],
+    "covered": true,
+    "failed": [
+     "核对项“rows min=1 sheet=总表”未满足：还差 1 行"
+    ],
+    "summary": "1 条核对不通过，共 1 处问题",
+    "table_sha256": "0d9f8b2042df153c349ee4ecb2049fe7fc062f29e1eaf3f68271fa226bc453e7",
+    "verdict": "fail"
+   },
+   "tool": "table.check"
+  },
+  "x_export_div_zero": {
+   "output": {
+    "name": "除零",
+    "table_sha256": "b8a1e7a6cbafb4264bd557e3c68381f260fb7c6f774e21958a3d4376a99bc00a",
+    "warnings": [
+     {
+      "code": "div_zero",
+      "message": "“c”有 1 行除以零，这些格子留空",
+      "where": "table.columns[2].formula"
+     }
+    ]
+   },
+   "tool": "table.export"
+  },
+  "x_facts_cells": {
+   "output": {
+    "checks": [
+     {
+      "kind": "empty_column",
+      "line": 0,
+      "src": "(内置) 排布事实：没有整列为空",
+      "verdict": "pass"
+     },
+     {
+      "kind": "placeholder",
+      "line": 0,
+      "src": "(内置) 排布事实：没有“待补”“TODO”之类占位",
+      "verdict": "pass"
+     },
+     {
+      "cells": {
+       "reads": [
+        {
+         "col": "c2",
+         "label": "排布事实/排数/值",
+         "rid": "a",
+         "row": 0,
+         "sheet": 0,
+         "sheet_id": "f",
+         "title": "值"
+        },
+        {
+         "col": "c2",
+         "label": "排布事实/列数/值",
+         "rid": "b",
+         "row": 1,
+         "sheet": 0,
+         "sheet_id": "f",
+         "title": "值"
+        }
+       ],
+       "target": {
+        "col": "c2",
+        "label": "排布事实/托盘数/值",
+        "rid": "c",
+        "row": 2,
+        "sheet": 0,
+        "sheet_id": "f",
+        "title": "值"
+       }
+      },
+      "inputs": [
+       {
+        "col": "c2",
+        "label": "排布事实/排数/值",
+        "rid": "a",
+        "row": 0,
+        "sheet": 0,
+        "sheet_id": "f",
+        "title": "值"
+       },
+       {
+        "col": "c2",
+        "label": "排布事实/列数/值",
+        "rid": "b",
+        "row": 1,
+        "sheet": 0,
+        "sheet_id": "f",
+        "title": "值"
+       }
+      ],
+      "kind": "cell",
+      "line": 1,
+      "restates": true,
+      "src": "cell 排布事实/托盘数/值 = 排布事实/排数/值 * 排布事实/列数/值",
+      "verdict": "pass"
+     },
+     {
+      "cells": {
+       "reads": [
+        {
+         "col": "c2",
+         "label": "排布事实/排数/值",
+         "rid": "a",
+         "row": 0,
+         "sheet": 0,
+         "sheet_id": "f",
+         "title": "值"
+        },
+        {
+         "col": "c2",
+         "label": "排布事实/列数/值",
+         "rid": "b",
+         "row": 1,
+         "sheet": 0,
+         "sheet_id": "f",
+         "title": "值"
+        }
+       ],
+       "target": {
+        "col": "c2",
+        "label": "排布事实/托盘数/值",
+        "rid": "c",
+        "row": 2,
+        "sheet": 0,
+        "sheet_id": "f",
+        "title": "值"
+       }
+      },
+      "inputs": [
+       {
+        "col": "c2",
+        "label": "排布事实/排数/值",
+        "rid": "a",
+        "row": 0,
+        "sheet": 0,
+        "sheet_id": "f",
+        "title": "值"
+       },
+       {
+        "col": "c2",
+        "label": "排布事实/列数/值",
+        "rid": "b",
+        "row": 1,
+        "sheet": 0,
+        "sheet_id": "f",
+        "title": "值"
+       }
+      ],
+      "kind": "cell",
+      "line": 2,
+      "message": "排布事实/托盘数/值 现为 12；按规范它应等于 13，把这一格改成它",
+      "src": "cell 排布事实/托盘数/值 = 13",
+      "verdict": "fail"
+     },
+     {
+      "cells": {
+       "reads": [],
+       "target": {
+        "col": "c2",
+        "label": "排布事实/排数/值",
+        "rid": "a",
+        "row": 0,
+        "sheet": 0,
+        "sheet_id": "f",
+        "title": "值"
+       }
+      },
+      "kind": "cell",
+      "line": 3,
+      "src": "cell 排布事实/排数/值 = 3",
+      "verdict": "pass"
+     }
+    ],
+    "covered": true,
+    "failed": [
+     "核对项“cell 排布事实/托盘数/值 = 13”未满足"
+    ],
+    "summary": "1 条核对不通过，共 1 处问题",
+    "table_sha256": "abfd07bcbd2c851a19de966339444ba818ec904a07b1b561f6f48b62eb9d54da",
+    "verdict": "fail"
+   },
+   "tool": "table.check"
+  },
+  "x_unknown_only": {
+   "output": {
+    "checks": [
+     {
+      "kind": "empty_column",
+      "line": 0,
+      "src": "(内置) 总表：没有整列为空",
+      "verdict": "pass"
+     },
+     {
+      "kind": "placeholder",
+      "line": 0,
+      "src": "(内置) 总表：没有“待补”“TODO”之类占位",
+      "verdict": "pass"
+     },
+     {
+      "kind": "optional",
+      "line": 1,
+      "reason": "这些列按规定可以整列为空：单价",
+      "src": "optional 单价 sheet=总表",
+      "verdict": "pass"
+     },
+     {
+      "kind": "range",
+      "line": 2,
+      "reason": "这一列没有数值",
+      "src": "range 单价 min=1 sheet=总表",
+      "verdict": "unknown"
+     }
+    ],
+    "covered": false,
+    "failed": [],
+    "summary": "全部通过（期望清单 2 条）",
+    "table_sha256": "dda812def44a5aea132f01a96cc662c8286ed978f5d731e148ff8863611a2c5d",
+    "verdict": "unknown"
+   },
+   "tool": "table.check"
+  },
+  "x_zong_all_kinds": {
+   "output": {
+    "checks": [
+     {
+      "kind": "empty_column",
+      "line": 0,
+      "src": "(内置) 总表：没有整列为空",
+      "verdict": "pass"
+     },
+     {
+      "kind": "placeholder",
+      "line": 0,
+      "src": "(内置) 总表：没有“待补”“TODO”之类占位",
+      "verdict": "pass"
+     },
+     {
+      "actual": 1,
+      "kind": "empty_row",
+      "line": 0,
+      "reason": "有 1 行整行为空（还没填）；空行不计入合计，不算错",
+      "src": "(内置) 总表：有没有整行为空的行",
+      "verdict": "pass",
+      "where": [
+       "总表 第 2 行"
+      ]
+     },
+     {
+      "actual": 2,
+      "expected": {
+       "min": 5
+      },
+      "kind": "rows",
+      "line": 1,
+      "src": "rows min=5 sheet=总表",
+      "verdict": "fail"
+     },
+     {
+      "actual": 2,
+      "expected": {
+       "max": 1
+      },
+      "kind": "rows",
+      "line": 2,
+      "src": "rows max=1 sheet=总表",
+      "verdict": "fail"
+     },
+     {
+      "kind": "rows",
+      "line": 3,
+      "reason": "没有名为“分表”的表",
+      "src": "rows min=1 sheet=分表",
+      "verdict": "fail"
+     },
+     {
+      "kind": "columns",
+      "line": 4,
+      "reason": "表里没有这些列",
+      "src": "columns 物品 规格 型号 sheet=总表",
+      "verdict": "fail",
+      "where": [
+       "规格",
+       "型号"
+      ]
+     },
+     {
+      "actual": 2,
+      "kind": "nonempty",
+      "line": 5,
+      "problems": [
+       {
+        "actual": null,
+        "cell": "总表!A3",
+        "expected": "不为空",
+        "row": 2,
+        "rule": "nonempty 物品",
+        "sheet": "总表"
+       },
+       {
+        "actual": null,
+        "cell": "总表!B3",
+        "expected": "不为空",
+        "row": 2,
+        "rule": "nonempty 数量",
+        "sheet": "总表"
+       }
+      ],
+      "src": "nonempty 物品 数量 sheet=总表",
+      "verdict": "fail",
+      "where": [
+       "总表!A3",
+       "总表!B3"
+      ]
+     },
+     {
+      "kind": "unique",
+      "line": 6,
+      "src": "unique 物品 sheet=总表",
+      "verdict": "pass"
+     },
+     {
+      "actual": 1,
+      "kind": "range",
+      "line": 7,
+      "reason": "这些格子超出范围",
+      "src": "range 数量 min=5 sheet=总表",
+      "verdict": "fail",
+      "where": [
+       "总表!B2"
+      ]
+     },
+     {
+      "kind": "sum_equal",
+      "line": 8,
+      "reason": "没有名为“分表”的表",
+      "src": "sum_equal 数量 sheet=总表 from=分表 by=物品",
+      "verdict": "fail"
+     },
+     {
+      "cells": {
+       "reads": [],
+       "target": {
+        "col": "c2",
+        "label": "总表/螺栓/数量",
+        "rid": null,
+        "row": 0,
+        "sheet": 0,
+        "sheet_id": "zong",
+        "title": "数量"
+       }
+      },
+      "hint": "数量按图上数",
+      "kind": "cell",
+      "line": 9,
+      "message": "总表/螺栓/数量 现为 4；按规范它应等于 5，把这一格改成它。提示：数量按图上数",
+      "src": "cell 总表/螺栓/数量 = 5",
+      "verdict": "fail"
+     },
+     {
+      "cells": {
+       "reads": [],
+       "target": {
+        "col": "c1",
+        "label": "总表/螺栓/物品",
+        "rid": null,
+        "row": 0,
+        "sheet": 0,
+        "sheet_id": "zong",
+        "title": "物品"
+       }
+      },
+      "kind": "text",
+      "line": 10,
+      "message": "总表/螺栓/物品 现为“螺栓”；按规范这一格里应有“螺母”（按 规范），把这一格改成含它的写法",
+      "src": "text 总表/螺栓/物品 = \"螺母\"",
+      "verdict": "fail"
+     }
+    ],
+    "covered": true,
+    "failed": [
+     "核对项“rows min=5 sheet=总表”未满足：还差 3 行",
+     "核对项“rows max=1 sheet=总表”未满足：多了 1 行",
+     "核对项“rows min=1 sheet=分表”未满足：缺表 分表",
+     "核对项“columns 物品 规格 型号 sheet=总表”未满足：规格、型号",
+     "核对项“nonempty 物品 数量 sheet=总表”未满足：总表!A3、总表!B3",
+     "核对项“range 数量 min=5 sheet=总表”未满足：总表!B2",
+     "核对项“sum_equal 数量 sheet=总表 from=分表 by=物品”未满足：缺表 分表",
+     "核对项“cell 总表/螺栓/数量 = 5”未满足。提示：数量按图上数；核对项“text 总表/螺栓/物品 = \"螺母\"”未满足"
+    ],
+    "summary": "9 条核对不通过，共 10 处问题",
+    "table_sha256": "1864a19d8805e27521f652e7f19e80cbd85455f98b9e17bb3b2e896f42d665ff",
+    "verdict": "fail"
+   },
+   "tool": "table.check"
+  }
+ },
+ "recorded_on": {
+  "lock": "0fac44a63838b993",
+  "package": "table",
+  "version": "2.6.4"
+ }
+}

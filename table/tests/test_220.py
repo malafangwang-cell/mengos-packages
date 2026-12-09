@@ -13,6 +13,7 @@ import pytest
 import model
 import render
 import table_tool
+import diag  # 2.6.5：诊断与解释到产出文件里取（tests/diag.py）
 from contribution_ref import merge, touched_keys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,7 +30,7 @@ def run(tool, payload, tmp_path, name="w"):
 
 
 def files(r, w):
-    return {f["format"]: (w / f["path"]).read_bytes() for f in r["output"]["files"]}
+    return {f["format"]: (w / f["path"]).read_bytes() for f in diag.table_files(r["output"])}
 
 
 # ───────────────────────── 与引擎的接口（#719 两条要求） ─────────────────────────
@@ -184,7 +185,8 @@ def test_ref_no_match_warns_instead_of_silently_zero(tmp_path):
                                   {"title": "实际", "type": "money", "formula": "sumif(det.科目, 科目, det.金额)"}], "rows": [["办公耗材"], ["差旅费"]]},
         {"id": "det", "columns": [{"key": "k", "title": "科目", "type": "text"}, {"key": "a", "title": "金额", "type": "money"}], "rows": [["差旅费", 5]]}]}
     r, w = run("table.build", {"table": t}, tmp_path)
-    assert [x["code"] for x in r["output"]["warnings"]] == ["ref_no_match"] and "第 1 行" in r["output"]["warnings"][0]["message"]
+    ws = diag.warnings(r["output"], w)
+    assert [x["code"] for x in ws] == ["ref_no_match"] and "第 1 行" in ws[0]["message"]
 
 
 def test_derived_sheet_rows_are_generated_not_given(tmp_path):
@@ -206,10 +208,11 @@ def test_sheet_cycle_is_rejected_naming_the_sheets(tmp_path):
 # ───────────────────────── G11 ─────────────────────────
 def test_check_output_has_summary_and_problems_and_matches_schema(tmp_path):
     c = G["t9_09_cross_checks"]
-    r = table_tool.run({"tool": "table.check", "payload": c["payload"]})
+    r = table_tool.run({"tool": "table.check", "payload": c["payload"], "workdir": str(tmp_path)})
     jsonschema.validate(r["output"], UNITS["table.check"]["signature"]["output_schema"])
-    assert r["output"]["summary"].startswith("4 条核对不通过")
-    probs = [p for ch in r["output"]["checks"] for p in ch.get("problems", [])]
+    assert r["output"]["summary"].startswith("4 条核对项未满足")           # 2.6.5 S1：计数句
+    full = diag.report(r["output"], tmp_path)                              # 2.6.5：problems 在 check-report.json
+    probs = [p for ch in full["checks"] for p in ch.get("problems", [])]
     assert all({"sheet", "rule", "actual"} <= set(p) for p in probs)
 
 
@@ -231,8 +234,8 @@ def test_csv_of_merged_tables_writes_visible_rows_only(tmp_path):
 def test_formula_no_column_warning(formula, warn, tmp_path):
     t = {"title": "T", "columns": [{"title": "数量", "type": "integer"}, {"title": "单价", "type": "money"},
                                   {"title": "金额", "type": "money", "formula": formula}], "rows": [[1, 2]]}
-    r, _ = run("table.build", {"table": t}, tmp_path)
-    assert ("formula_no_column" in [w["code"] for w in r["output"]["warnings"]]) is warn
+    r, w = run("table.build", {"table": t}, tmp_path)
+    assert ("formula_no_column" in [x["code"] for x in diag.warnings(r["output"], w)]) is warn
 
 
 @pytest.mark.parametrize("col,vals,warn", [
@@ -245,9 +248,9 @@ def test_formula_no_column_warning(formula, warn, tmp_path):
     ({"title": "名称", "type": "text"}, ["甲", "12"], False)])
 def test_numeric_as_text_warning(col, vals, warn, tmp_path):
     t = {"title": "T", "columns": [col], "rows": [[v] for v in vals]}
-    r, _ = run("table.build", {"table": t}, tmp_path)
+    r, w = run("table.build", {"table": t}, tmp_path)
     assert r["ok"], r
-    assert ("numeric_as_text" in [w["code"] for w in r["output"]["warnings"]]) is warn
+    assert ("numeric_as_text" in [x["code"] for x in diag.warnings(r["output"], w)]) is warn
 
 
 def test_old_tables_have_no_new_view_fields(tmp_path):

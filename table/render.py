@@ -164,7 +164,7 @@ def view_style(st) -> dict:
         if k in st:
             o[k] = hex_of(st[k], "light", k)
             o[k + "_dark"] = hex_of(st[k], "dark", k)
-    for k in ("bold", "italic"):
+    for k in ("bold", "italic", "editable"):   # 2.7.2 TB-4：editable false 交渲染器画成不可更改、不可选
         if k in st:
             o[k] = st[k]
     return o
@@ -203,13 +203,23 @@ def _view_styles(sh, s):
                       for i, r in enumerate(sh.rules)]
 
 
+def col_ref(c, j):
+    """2.7.2（架构线 17 第十节）：发给引擎的请求里这一列用的名字 = 工具入参里有的名字：作者写了 key 用 key（被丢掉的不合规 key 用别名），
+    没写 key 用标题。工具给没写 key 的列编的 c<序号> 不进请求（引擎不加对照表）。视图只在它和 key 不同时写出 ref，渲染器发请求时用它。
+    表模型重读后分不出 c<序号> 是不是作者写的，一律按工具编的处理、换成标题——标题照样认得出这一列（Sheet.find）。"""
+    if getattr(c, "alias", None):
+        return c.alias
+    return c.title if c.key == f"c{j + 1}" else c.key
+
+
 def to_view(t: Table) -> dict:
     lang = t.lang
     sheets = []
     for sh in t.sheets:
-        cols = [{"key": c.key, "title": c.title, "header": header(c, lang), "type": c.type, "align": c.align,
+        cols = [{"key": c.key, **({"ref": ref} if (ref := col_ref(c, j)) != c.key else {}),
+                 "title": c.title, "header": header(c, lang), "type": c.type, "align": c.align,
                  **({"unit": c.unit} if c.unit else {}), **({"formula": c.formula, "formula_display": formula_text(sh, c)} if c.formula else {}),
-                 **({"numbering": c.numbering} if c.numbering else {})} for c in sh.columns]
+                 **({"numbering": c.numbering} if c.numbering else {})} for j, c in enumerate(sh.columns)]
         s = {"name": sh.name, "columns": cols,
              "rows": [[display(c, v, lang) for c, v in zip(sh.columns, r)] for r in sh.rows],
              "keys": [[sort_key(c, v) for c, v in zip(sh.columns, r)] for r in sh.rows]}

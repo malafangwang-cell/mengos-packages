@@ -75,6 +75,11 @@ def _digest(out, wd):
     return [(f["path"], hashlib.sha256((Path(wd) / f["path"]).read_bytes()).hexdigest()) for f in out["files"]]
 
 
+def _role_json(out, wd, role):
+    f = next((f for f in out.get("files", []) if f["role"] == role), None)
+    return None if f is None else json.loads((Path(wd) / f["path"]).read_text(encoding="utf-8"))
+
+
 def check(case):
     with tempfile.TemporaryDirectory() as wd:
         r = call(case["tool"], case["payload"], wd)
@@ -86,6 +91,14 @@ def check(case):
             return
         assert r["ok"], f"调用失败：{json.dumps(r.get('error'), ensure_ascii=False)[:300]}"
         out = r["output"]
+        # 2.6.5（17 TL-4c）：output 里没有诊断与解释了——build、export 的告警在诊断文件（role table.diagnostics），
+        #   check 带全字段的逐条结果在 check-report.json（role table.check.report）。金样里断告警、problems、reason 的，按这两份文件核；
+        #   output 本身只许少字段、多 files 条目（verdict、failed、unfilled、checks 的契约字段照核 output）。
+        for k in ("warnings", "problems", "reason", "expected", "actual", "message"):
+            assert f'"{k}":' not in json.dumps(out, ensure_ascii=False), f"output 里不应有 {k}"
+        diag = _role_json(out, wd, "table.diagnostics")
+        report = _role_json(out, wd, "table.check.report")
+        full = {**out, "warnings": [] if diag is None else diag["warnings"]} if report is None else report
         if exp.pop("twice", False):
             with tempfile.TemporaryDirectory() as wd2:
                 r2 = call(case["tool"], case["payload"], wd2)
@@ -123,12 +136,13 @@ def check(case):
                 assert got == v, f"model {k}={got}，期望 {v}"
         if "warning_codes" in exp:              # 2.1.0：告警码（按出现次序，逐个相同）
             want = exp.pop("warning_codes")
-            got = [w["code"] for w in out["warnings"]]
+            got = [w["code"] for w in full["warnings"]]
             assert got == want, f"告警码 {got}，期望 {want}"
         for sub in exp.pop("warnings_contain", []):
-            assert any(sub in w["message"] for w in out["warnings"]), f"告警里没有：{sub!r}"
+            assert any(sub in w["message"] for w in full["warnings"]), f"告警里没有：{sub!r}"
         for k, v in exp.items():
-            assert get(out, k) == v, f"{k}={get(out, k)}，期望 {v}"
+            src = full if k.startswith(("warnings", "checks")) else out
+            assert get(src, k) == v, f"{k}={get(src, k)}，期望 {v}"
 
 
 if __name__ == "__main__":

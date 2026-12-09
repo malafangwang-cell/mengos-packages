@@ -4,6 +4,8 @@ table 2.2.0 起已有 numbering: seq（序号由工具编，行里不用写）�
 序号不在入参里（模型写了也不用，出 formula_value_ignored 警告），所以不进证件账（08 PD-1e 只核入参的数据字段）。"""
 import json
 
+import diag  # 2.6.5：诊断与解释到产出文件里取（tests/diag.py）
+
 from test_220 import files, run
 
 COLS = [{"key": "no", "title": "序号", "numbering": "seq"}, {"key": "n", "title": "名称"}, {"key": "q", "title": "数量", "type": "integer"}]
@@ -39,4 +41,4 @@ def test_seq_value_written_by_model_is_not_used(tmp_path):
     """序号列格里写了数：不用，照规则编，出警告；工具编的序号从不出现在入参里。"""
     r, v = view(tmp_path, [[9, "甲", 3], [8, "乙", 5]], "given")
     assert col(v, 0) == ["1", "2"]
-    assert [w["code"] for w in r["output"]["warnings"]] == ["formula_value_ignored"]
+    assert [w["code"] for w in diag.warnings(r["output"], tmp_path / "given")] == ["formula_value_ignored"]

@@ -1,5 +1,7 @@
 # calc v2（计算工具族的替换包）
 
+> 2.2.6（mengosv2 工程设计-E6修法 2026-12-01 §D）：`%` 仍是百分号，但 `%` 后面紧跟能开始一个量的记号（数、名字、左括号）时报 BAD_INPUT：“% 是百分号，只写在数的后面；求余写 mod(a, b)”（`expr_parser.PERCENT_FOLLOWED_MSG`）。E6 实验里模型写 `10275 % 600` 想求余，旧版按 10275% × 600 算出 61650 照收；`15% x`、`50%(2)` 同理。`200 * 15%`、`15% * 200`、`(1 + 5%) * 100`、`50% + 50%` 照收。calc.evaluate 的 expr 与 calc.check_equal 的 left/right 两处说明里“% 是百分号；”改为“% 是百分号，只写在数的后面（如 15%），后面不能再接数；求余写 mod(a, b)；”（草稿，逐字待用户确认）。执行体与 registration 都改了，lock 变，须重新认证与人签。验收在 `tests/test_226_percent.py`。
+
 > 2.2.5（mengosv2 DXF 实验定版，2026-11；工具卡措辞按实验定的规矩（立法者 2026-11-22）定）：只改 calc.evaluate 的 expr 与 calc.assert_equal 的 left/right 两处参数说明，各在“支持 2x、2(x+1) 这类隐式乘法和全角符号。”之后加一句：“可用函数：sqrt、abs、floor、ceil（这四个各一个参数）、max、min、mod(a, b)、log(x, 底)；没有 round，四舍五入写 floor(x + 1/2)，向上取整写 ceil(x)。”（实验里模型写 round、ceiling 被拒）。执行体不改；registration 改了，lock 变（1d3867dbcbe48459 → f6af0e256092e9c9），须重新认证与人签。
 
 > 2.2.4（mengosv2 工单 P4，kernel-spec 17 TL-30d、08 PD-1e v0.2.121）：calc.evaluate 回执的精确值 `value` 与近似值 `approx` 在 output_schema 上标 `"x-mengos-ref": true`（可引用位置声明；两处都是本工具算出的值，不是入参回显）；calc.evaluate 根说明末尾加一句，照立法者 2026-11-21 批定原文（P5 C2）：“拿回的精确值与近似值可以在产物里引用。”algebra、check_equal 不标、说明不动；其余给模型看的文字一字未改；工具代码未改，回执不变。registration 改了（`family_version` 写 2.2.4），lock 变（9d44a4cafdfa8176 → 1d3867dbcbe48459），须重新认证。无指针简写 `{"$ref": 回执节点id}` 照旧由引擎认，说明里不另提。
@@ -121,7 +123,7 @@
 - 没有单位换算、统计与数据表运算、矩阵；需要时另立工具族，例如 qalc。
 - `(-8)^(1/3)` 按主值给出复数结果；要实数立方根请用 `cbrt(-8)`。
 - `log(x)` 按自然对数处理，这一点写进了 input_domain。
-- `%` 只表示百分号；取模写 `mod(a, b)`。
+- `%` 只表示百分号，后面不能再接数、名字或左括号（2.2.6 起报 BAD_INPUT）；取模写 `mod(a, b)`。
 - check_equal 判定不了时返回 `equal = null`、`covered = false`，含义是"不在覆盖范围"，不是失败（TL-22）。
 
 ## 6 安装与替换（服务层 S1）

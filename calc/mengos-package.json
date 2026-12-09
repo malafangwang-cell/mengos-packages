@@ -1,6 +1,6 @@
 {
   "package": "calc",
-  "version": "2.2.5",
+  "version": "2.2.6",
   "publisher": "mengos",
   "scope": "public",
   "title": "精确计算",
@@ -9,7 +9,7 @@
     "calc.algebra": "代数与微积分运算",
     "calc.check_equal": "判断两式是否相等"
   },
-  "content_hash": "54638a9ec2ebe1a3ec59a6d457a91e853c91c28724a0ef461b7a987898d74d84",
+  "content_hash": "a5c48886b0732e781cc554047b5b681be909d138aff8726106106161ed205144",
   "types": [
     {
       "name": "math_expression",

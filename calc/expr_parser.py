@@ -15,7 +15,7 @@ r"""calc v2 · 表达式解析器（安全：不调用 eval/exec，不访问属�
 
 约定（写进登记资产的 input_domain，供模型阅读）：
     · ^ 与 ** 都是乘方；× ÷ · − 和全角括号会被规范化；
-    · % 是百分号（50% = 1/2）；取模用 mod(a, b)；
+    · % 是百分号（50% = 1/2），只写在数的后面；% 后面紧跟数、名字或左括号报写法错误（2.2.6），取模用 mod(a, b)；
     · ° 是角度（sin(30°)）；
     · ln = 自然对数，lg = 常用对数，log(x) = 自然对数，log(x, b) = 以 b 为底；
     · 常数 pi/π、e、I（虚数单位）、oo/∞（无穷，仅极限用）；
@@ -32,6 +32,9 @@ MAX_LEN = 4000
 MAX_TOKENS = 2000
 MAX_DEPTH = 100
 MAX_LITERAL_EXP = 10_000
+
+# 2.2.6 修法 D（mengosv2 工程设计-E6修法 2026-12-01 §D）：% 后面紧跟能开始一个量的记号时报的话。进模型的话，草稿，逐字待用户确认。
+PERCENT_FOLLOWED_MSG = "% 是百分号，只写在数的后面；求余写 mod(a, b)"
 
 FUNCTIONS = {
     # 名称: (最少参数, 最多参数)
@@ -217,6 +220,9 @@ class _Parser:
         node = self.atom()
         while self.peek()[1] in ("!", "%", "°"):
             op = self.take()[1]
+            if op == "%" and self._starts_operand():
+                # 2.2.6：a % b、15% x、50%(2) 不再静默按“百分号再隐式乘法”算（E6：10275 % 600 得 61650 照收）
+                raise ParseError(PERCENT_FOLLOWED_MSG)
             node = {"!": ("fact", node), "%": ("percent", node), "°": ("deg", node)}[op]
         return node
 
