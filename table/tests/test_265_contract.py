@@ -32,6 +32,18 @@ OUT264 = json.loads((ROOT / "tests" / "fixtures" / "out_264.json").read_text(enc
 CASES = make_out_264.cases()
 REC = OUT264["cases"]
 
+# 工-09（判-13 第二节）：与 2.6.4 录的结果比时，去掉两处新东西——内置“有数据行”（没有行的表才出）与 failed 的次序（按上下游排，验收 4 只许次序变）
+NO_ROWS_SUFFIX = "：有数据行"
+NO_ROWS_FAILED = "没有行，只有列名"
+
+
+def w09_checks(checks):
+    return [c for c in checks if not c["src"].endswith(NO_ROWS_SUFFIX)]
+
+
+def w09_failed(failed):
+    return sorted(x for x in (failed or []) if NO_ROWS_FAILED not in x.split("；")[0])
+
 CONTRACT = {"line", "src", "kind", "verdict", "na", "hint", "cells", "restates", "inputs", "where"}
 # §1.3 第 7 条：整份 output 序列化后不该出现的字样（原因、改法、复述现值，以及诊断字段名）
 FORBIDDEN = ["没过：没有名为", "表里没有这些列", "现为", "应等于", "改成它", "不认识的函数", "可用：", "重新读", "不要直接改", "它要用的",
@@ -159,7 +171,7 @@ def test_3_pos_check_report_file_has_full_entries(cid, tmp_path):
     out = run(cid, tmp_path)
     assert [(f["path"], f["role"], f["format"]) for f in out["files"]] == [("check-report.json", "table.check.report", "json")]
     rep = diag.report(out, tmp_path)
-    assert rep["checks"] == REC[cid]["output"]["checks"]
+    assert w09_checks(rep["checks"]) == REC[cid]["output"]["checks"]
 
 
 def test_3_pos_report_carries_reason_expected_actual(tmp_path):
@@ -177,7 +189,7 @@ def test_3_pos_no_workdir_no_file():
 
 def test_4_pos_empty_table_content_checks_na():
     out = table_tool.table_check(CASES["x_empty_content_checks"]["payload"])
-    by = {c["src"]: c for c in out["checks"]}
+    by = {c["src"]: c for c in w09_checks(out["checks"])}
     for src in ("range 数量 min=1 sheet=总表", "nonempty 物品 数量 sheet=总表", "unique 物品 sheet=总表"):
         assert by[src].get("na") is True, src
     assert by["columns 物品 数量 sheet=总表"].get("na") is None and by["rows min=1 sheet=总表"].get("na") is None
@@ -195,7 +207,7 @@ def test_5_pos_verify_report_declares_na():
 
 @pytest.mark.parametrize("cid,want", [
     ("x_zong_all_kinds", S1_UNMET.format(n=9, m=11)),
-    ("x_empty_content_checks", S1_UNMET.format(n=1, m=1) + S1_SEP + S1_NA.format(j=5)),
+    ("x_empty_content_checks", S1_UNMET.format(n=2, m=2) + S1_SEP + S1_NA.format(j=5)),   # 工-09：多内置“有数据行”一条
     ("x_unknown_only", S1_UNKNOWN.format(k=1)),
     ("x_facts_cells", S1_UNMET.format(n=1, m=1)),
     ("x_builtin_only", S1_ALL),
@@ -278,10 +290,11 @@ UNFILLED_266 = {"x_build_ceil_formula": {"表 cg 列 q（需求数量）的公�
 def test_8_neg_results_and_states_same_as_264(cid, tmp_path):
     out, old = run(cid, tmp_path), REC[cid]["output"]
     if REC[cid]["tool"] == "table.check":
-        for k in ("verdict", "covered", "failed", "table_sha256", "assumptions"):
+        for k in ("verdict", "covered", "table_sha256", "assumptions"):
             assert out.get(k) == old.get(k), (cid, k)
-        assert len(out["checks"]) == len(old["checks"])
-        for a, b in zip(out["checks"], old["checks"]):
+        assert w09_failed(out.get("failed")) == w09_failed(old.get("failed")), (cid, "failed")
+        assert len(w09_checks(out["checks"])) == len(old["checks"])
+        for a, b in zip(w09_checks(out["checks"]), old["checks"]):
             assert a == {k: b[k] for k in CONTRACT if k in b}, (cid, a, b)      # cells、restates、inputs、na、where 原样
     else:
         want = {k: v for k, v in old.items() if k != "warnings"}       # 只少 warnings，stats 只少告警条数

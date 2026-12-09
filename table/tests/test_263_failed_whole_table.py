@@ -51,8 +51,9 @@ def test_pos_missing_columns_lists_where():
 def test_pos_rows_count_without_reason_states_actual_and_expected():
     """rows 类没过时 checks 里只有 actual/expected、没有 reason ⟹ 2.6.4：句子里说出还差几行（F4），不复述现有几行。"""
     out = check(book(("zong", "总表", [])), ["rows min=3 sheet=总表"])
-    assert len(out["failed"]) == 1
-    assert out["failed"][0] == "核对项“rows min=3 sheet=总表”未满足：还差 3 行"
+    assert len(out["failed"]) == 2                     # 工-09：没有行的表先报内置“有数据行”
+    assert out["failed"][0] == "总表 没有行，只有列名"
+    assert out["failed"][1] == "核对项“rows min=3 sheet=总表”未满足：还差 3 行"
 
 
 def test_pos_whole_table_items_come_before_cell_items():
@@ -85,7 +86,7 @@ def test_neg_passing_whole_table_items_not_in_failed():
 def test_neg_na_and_unknown_not_in_failed():
     """2.6.2 的 na（被核的表没有数据行）与 unknown（核不了）不是“没过”，不进 failed。"""
     out = check(book(("zong", "总表", [])), ["range 数量 min=1 sheet=总表"])
-    assert out["failed"] == []
+    assert out["failed"] == ["总表 没有行，只有列名"]             # 工-09：range 照旧 na 不报；只多内置“有数据行”一条
 
 
 def test_neg_cell_items_unchanged():

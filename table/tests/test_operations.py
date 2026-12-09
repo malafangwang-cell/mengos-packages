@@ -15,7 +15,7 @@ EXPECTED = [
     {"object": "table", "op": "direct_edit", "tool": "table.build", "selection": "by-id-rows"},
     {"object": "table", "op": "refetch", "tool": "table.build"},
 ]
-LOCK_WITHOUT_OPERATIONS = "11764e41ade69f3c"   # 2.7.2 去掉操作表时的值（2.7.0 时为 2.6.9 在册值 0cf8a99ef9bac49b；2.7.2 卡上改字、样式加 editable 后随之变）
+LOCK_WITHOUT_OPERATIONS = "ed2fa802e42968af"   # 工-09（2.7.4）check 说明加两处、核对加“有数据行”后随之变；原 2.7.2 值 11764e41ade69f3c。2.7.2 去掉操作表时的值（2.7.0 时为 2.6.9 在册值 0cf8a99ef9bac49b；2.7.2 卡上改字、样式加 editable 后随之变）
 
 
 def _lock_module():

@@ -58,7 +58,7 @@ def test_pos4_whole_book_all_empty():
 
 def test_pos5_builtin_on_empty_sheet():
     out = check(book(shi=R1), [])
-    built = [c for c in out["checks"] if c["line"] == 0]
+    built = [c for c in out["checks"] if c["line"] == 0 and not c["src"].endswith("：有数据行")]   # 工-09：没有行的表另报“有数据行”（fail，不是 na）
     for c in built:
         empty = c["src"].startswith("(内置) 总表") or c["src"].startswith("(内置) 分表")
         assert c.get("na") is (True if empty else None), c["src"]
@@ -120,7 +120,7 @@ def _undo_265(s):
     """把 2.6.5 卡上的改字还原成 2.6.4 的原句（K1–K5），去掉接进入参说明的 S2–S5（tests/diag.py）。"""
     import diag
     j = lambda t: json.dumps(t, ensure_ascii=False)[1:-1]
-    for new, old in diag.card_272_edits() + diag.card_269_edits() + diag.card_267_edits() + diag.card_265_edits():   # 2.6.9 引用句定稿、2.6.7 卡上可用函数合成一处，先还原
+    for new, old in diag.card_w09_edits() + diag.card_272_edits() + diag.card_269_edits() + diag.card_267_edits() + diag.card_265_edits():   # 2.6.9 引用句定稿、2.6.7 卡上可用函数合成一处，先还原
         s = s.replace(j(new), j(old))
     return s
 
