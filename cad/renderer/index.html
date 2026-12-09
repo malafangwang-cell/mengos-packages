@@ -35,7 +35,7 @@
   --zhu: #F26B5E; --zhu-soft: #5A2A25;
   color-scheme: dark }
 
-html, body { height: 100%; }
+html, body { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--ink); font: 14px/1.6 var(--sans); }
 button { font: inherit; color: inherit; }
 button:focus-visible, [tabindex]:focus-visible, input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
@@ -70,21 +70,37 @@ header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
 .viewport { position: relative; background: var(--view-bg); border-radius: 12px; overflow: hidden; min-height: 420px; }
 @media (max-width: 860px) { .viewport { min-height: 340px; height: 58vh; } }
 .viewport canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; }
-.tools { position: absolute; left: 10px; right: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; }
-.seg { display: flex; gap: 2px; padding: 3px; background: var(--card); border-radius: 9px; box-shadow: 0 0 0 1px var(--line); pointer-events: auto; align-items: center; }
-.seg button { height: 26px; padding: 0 9px; border: none; border-radius: 6px; background: transparent; color: var(--mute); cursor: pointer; font-size: 12.5px; white-space: nowrap; }
+.tools { position: absolute; left: 12px; right: 12px; top: 12px; display: flex; flex-wrap: wrap; gap: 4px 14px; pointer-events: none; }
+.seg { display: flex; gap: 2px; padding: 0; background: transparent; pointer-events: auto; align-items: center; }
+.seg button { height: 28px; padding: 0 10px; border: none; border-radius: 14px; background: transparent; color: var(--ink-2); cursor: pointer; font-size: 12.5px; white-space: nowrap; }
 .seg button:hover { color: var(--ink); background: var(--chip); }
 .seg button[aria-pressed="true"] { color: var(--bg); background: var(--ink); }
 .seg button[aria-pressed="true"]:hover { color: var(--bg); background: var(--ink-2); }
 .seg .lab { font-size: 11px; color: var(--faint); padding: 0 4px 0 6px; }
 .seg input[type="range"] { width: 110px; accent-color: var(--ink); }
-.hud { position: absolute; left: 12px; bottom: 10px; right: 12px; display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; pointer-events: none; font: 11px var(--mono); color: var(--mute); }
-.hud .pick { background: var(--card); color: var(--ink); border-radius: 8px; padding: 6px 10px; box-shadow: 0 0 0 1px var(--line); font: 12px var(--sans); max-width: 70%; }
+.hud { position: absolute; left: 12px; bottom: 46px; right: 12px; display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; pointer-events: none; font: 11px var(--mono); color: var(--mute); }
+.hud .pick { background: color-mix(in srgb, var(--card) 86%, transparent); color: var(--ink); border-radius: 8px; padding: 6px 10px; font: 12px var(--sans); max-width: 70%; }
 .hud .pick b { font-weight: 500; }
 .hud .pick .mono { color: var(--mute); font-size: 11px; }
-#hudinfo { background: var(--card); color: var(--ink-2); border-radius: 6px; padding: 2px 8px; box-shadow: 0 0 0 1px var(--line); }
-.legend { position: absolute; left: 12px; bottom: 44px; z-index: 1; display: flex; flex-wrap: wrap; gap: 4px 12px; max-width: calc(100% - 24px); background: var(--card); color: var(--ink-2); border-radius: 8px; padding: 5px 10px; box-shadow: 0 0 0 1px var(--line); font-size: 12px; pointer-events: none; }
+#hudinfo { display: none; }
+.legend { position: absolute; left: 12px; bottom: 12px; z-index: 1; display: flex; flex-wrap: wrap; gap: 4px 12px; max-width: calc(100% - 140px); background: color-mix(in srgb, var(--card) 80%, transparent); color: var(--ink-2); border-radius: 8px; padding: 5px 10px; font-size: 12px; pointer-events: none; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.pad { position: absolute; right: 14px; bottom: 14px; z-index: 2; display: grid; grid-template-columns: repeat(3, 34px); grid-template-rows: repeat(3, 34px); gap: 2px; }
+.pad[hidden] { display: none; }
+.pad button { width: 34px; height: 34px; padding: 0; border: none; border-radius: 50%; background: rgba(20,20,20,.55); color: #FAFAF9; cursor: pointer; display: grid; place-items: center; touch-action: none; -webkit-user-select: none; user-select: none; }
+.pad button:hover { background: rgba(20,20,20,.72); }
+.pad button[aria-pressed="true"] { background: rgba(20,20,20,.85); }
+.pad button svg { width: 14px; height: 14px; }
+.pad .u { grid-area: 1 / 2; } .pad .l { grid-area: 2 / 1; } .pad .r { grid-area: 2 / 3; } .pad .d { grid-area: 3 / 2; }
+.viewport.share .pad { bottom: 52px; }
+@media (max-width: 860px) {
+  .viewport.share .pad { bottom: 12px; }
+  .pad { right: 10px; bottom: 12px; grid-template-columns: repeat(3, 30px); grid-template-rows: repeat(3, 30px); }
+  .pad button { width: 30px; height: 30px; }
+  .side-toggle { display: none; }
+  .tools { gap: 2px 8px; }
+  .seg button { padding: 0 8px; }
+}
 .loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--mute); font-size: 13px; }
 
 /* 检视 */
@@ -198,6 +214,13 @@ details.params[open] > summary { margin-bottom: 8px; }
 /* 侧栏可收起（2.9.0）：三维视图占满；再点展开 */
 .side-toggle { margin-left: auto; }
 .main.wide { grid-template-columns: minmax(0, 1fr); }
+/* 视口横向铺满，不框圆角（与演示一致）；零件与装配体同一套 */
+.app.flush { padding: 0; gap: 0; }
+.app.flush header { padding: 12px 16px; }
+.app.flush .main { gap: 0; }
+.app.flush .viewport { border-radius: 0; }
+.app.flush .inspect { border-radius: 0; box-shadow: inset 1px 0 0 var(--line); }
+@media (max-width: 860px) { .app.flush .inspect { box-shadow: inset 0 1px 0 var(--line); } }
 .main.wide .inspect { display: none; }
 /* 元件模式（2.9.1） */
 .comp { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); }
@@ -229,7 +252,7 @@ details.params[open] > summary { margin-bottom: 8px; }
 <body>
 <div class="embed" id="embed" hidden></div>
 <div class="comp" id="comp" hidden></div>
-<div class="app" id="app" hidden>
+<div class="app flush" id="app" hidden>
   <header>
     <div class="brand"><h1 id="title"></h1><span class="kind" id="kind"></span></div>
     <div class="verdict" id="verdict"></div>
@@ -263,6 +286,12 @@ details.params[open] > summary { margin-bottom: 8px; }
         <div class="seg side-toggle" role="group" aria-label="侧栏">
           <button id="sidebtn" aria-pressed="false" aria-controls="inspect" title="收起右边的侧栏，三维视图占满">收起侧栏</button>
         </div>
+      </div>
+      <div class="pad" id="pad" role="group" aria-label="漫游" hidden>
+        <button class="u" data-k="f" aria-label="前进"><svg viewBox="0 0 14 14" aria-hidden="true" style="transform:rotate(0deg)"><path d="M7 2.5 12 9H2z" fill="currentColor"/></svg></button>
+        <button class="l" data-k="l" aria-label="左转"><svg viewBox="0 0 14 14" aria-hidden="true" style="transform:rotate(-90deg)"><path d="M7 2.5 12 9H2z" fill="currentColor"/></svg></button>
+        <button class="r" data-k="r" aria-label="右转"><svg viewBox="0 0 14 14" aria-hidden="true" style="transform:rotate(90deg)"><path d="M7 2.5 12 9H2z" fill="currentColor"/></svg></button>
+        <button class="d" data-k="b" aria-label="后退"><svg viewBox="0 0 14 14" aria-hidden="true" style="transform:rotate(180deg)"><path d="M7 2.5 12 9H2z" fill="currentColor"/></svg></button>
       </div>
       <div class="hud">
         <div class="pick" id="pick" hidden></div>
@@ -4222,7 +4251,7 @@ function adopt(msg) {
   const byPath = new Map(given.map((f) => [f.path, f]));
   state.files = build.files.length ? build.files.map((f) => ({ ...f, bytes: byPath.get(f.path)?.bytes ?? null }))
                                    : given.map((f) => ({ ...f, bytes: f.bytes ?? null }));
-  state.share = share;
+  state.share = share; $("#viewport").classList.toggle("share", !!share);
   state.asm = msg.artifact?.type === "cad_assembly" || Array.isArray(out.instances) || state.files.some((f) => ASM_ROLES.has(f.role));
   state.asmd = state.asm ? adoptAsm() : null;
   state.formats = Array.isArray(msg.formats) ? msg.formats : [];
@@ -4538,12 +4567,26 @@ addEventListener("keydown", (e) => {
   const k = WALK_KEYS[e.code];
   if (!k || !root || e.target.closest?.("input, textarea") || $("#bigdraw")) return;
   e.preventDefault();
+  walkKey(k);
+});
+function walkKey(k) {
   if (!state.walk) setNav("walk");                                 // 环视时按方向键直接进漫游
   walk.keys.add(k);
   if (!walk.raf) { walk.last = 0; walk.raf = requestAnimationFrame(stepWalk); }
-});
+}
 addEventListener("keyup", (e) => { const k = WALK_KEYS[e.code]; if (k) walk.keys.delete(k); });
 addEventListener("blur", () => walk.keys.clear());
+// 视口右下角的方向键：按住就走，与键盘方向键同一套（walkKey）
+for (const btn of document.querySelectorAll("#pad button")) {
+  const k = btn.dataset.k;
+  const up = () => { walk.keys.delete(k); btn.setAttribute("aria-pressed", "false"); };
+  btn.addEventListener("pointerdown", (e) => {
+    if (!root) return;
+    e.preventDefault(); btn.setPointerCapture?.(e.pointerId);
+    btn.setAttribute("aria-pressed", "true"); walkKey(k);
+  });
+  for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) btn.addEventListener(t, up);
+}
 function applyCut() {
   const on = state.cut !== "none";
   $("#cutpos").hidden = !on;
@@ -4703,7 +4746,7 @@ async function loadModel() {
   state.pieces = state.asm ? new Set(own.map((m) => m.userData.row)).size : null;
   if (state.asm || !state.part.build.measure) renderHead();        // 只靠文件画的摘要里，外形取自网页模型
   themeColors(); applyCut(); frame(state.view);
-  $("#loading").hidden = true;
+  $("#loading").hidden = true; $("#pad").hidden = false;
   requestRender();
 }
 function showHoleAxis(h) {

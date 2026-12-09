@@ -34,7 +34,7 @@ def test_render_on_demand():
     own = _own_code()
     assert "function loop()" not in own and "requestAnimationFrame(loop)" not in own
     # 只有 requestRender（合并同帧请求）、悬停拾取、改动标注闪一下（起、续各一处，闪完即停）、
-    # 漫游（2.9.0：只在方向键按着时逐帧走，起、续各一处，松手即停）用 requestAnimationFrame
+    # 漫游（2.9.0：只在方向键或视口方向键按着时逐帧走，起、续各一处，松手即停）用 requestAnimationFrame
     assert own.count("requestAnimationFrame(") == 6
     assert "if (!state.walk || !walk.keys.size) return;" in own
     assert 'controls.addEventListener("change", requestRender)' in own
