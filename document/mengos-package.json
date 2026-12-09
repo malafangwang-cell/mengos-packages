@@ -1,6 +1,6 @@
 {
   "package": "document",
-  "version": "2.4.3",
+  "version": "2.5.0",
   "publisher": "mengos",
   "scope": "public",
   "title": "长文档编排",
@@ -9,7 +9,7 @@
     "doc.check": "核对长文档交付要求",
     "doc.export": "导出长文档文件"
   },
-  "content_hash": "f1d9a57b5522c9825ebf6a86ff1af2add9ca81b313927ed36ac1f3e7e69dc510",
+  "content_hash": "31ebd7011e6a418a3c2fdd05d0983030c1c7b06fa784fda4bf853aebba5bfc12",
   "types": [
     {
       "name": "document",
@@ -81,6 +81,17 @@
     ],
     "note": "工具 version（lock hash）只覆盖这些文件（含随包字体 fonts/ 与许可文本）；renderer/、samples/、tests/、tools/、README 不在其内，改它们不使认证失效（TL-25）"
   },
+  "operations": [
+    {
+      "object": "document",
+      "op": "local_edit",
+      "tool": "doc.build",
+      "method": "text",
+      "selection": "section-blocks",
+      "requires": "document-pro",
+      "requires_hint": "这个工作区还没有安装‘文档追问Pro’，暂时不能局部修改文档。"
+    }
+  ],
   "certification_material": {
     "golden_cases": "golden_cases.json",
     "selection_cases": "selection_cases.json",
