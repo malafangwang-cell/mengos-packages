@@ -84,13 +84,12 @@ def card_265_edits():
 
 
 def card_w09_edits():
-    """工-09 卡上改字（table.check 说明加两处，CHECK_ADD_W09）：[(新, 旧)]，用来把卡还原成 2.7.2 的原句。"""
+    """工-09 与 2.7.5 卡上改字（table.check 的内置核对那一句）：[(新, 旧)]，用来把卡还原成 2.7.2 的原句。"""
     import sys
     from pathlib import Path
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
     import make_registration as MR
-    a, b = MR.CHECK_ADD_W09
-    return [("有没有整列为空、" + a + "有没有“待补”之类占位" + b + "。", "有没有整列为空、有没有“待补”之类占位。")]
+    return [(MR.CHECK_BUILTIN, MR.CHECK_BUILTIN_272)]
 
 
 def card_272_edits():

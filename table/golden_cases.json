@@ -18648,7 +18648,7 @@
  },
  {
   "id": "c_builtin_placeholder",
-  "note": "内置核对：“待补”占位与整列为空",
+  "note": "内置核对：“待补”占位与整列为空（2.7.5 起只提醒，不算没过）",
   "tool": "table.check",
   "payload": {
    "table": {
@@ -18673,13 +18673,14 @@
    }
   },
   "expect": {
-   "verdict": "fail",
+   "verdict": "pass",
    "checks[0].kind": "empty_column",
-   "checks[0].verdict": "fail",
+   "checks[0].verdict": "pass",
    "checks[0].where": [
     "备注"
    ],
    "checks[1].kind": "placeholder",
+   "checks[1].verdict": "pass",
    "checks[1].where": [
     "报价!B2",
     "报价!B3"

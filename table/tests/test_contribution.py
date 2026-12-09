@@ -361,13 +361,13 @@ def _strip_210(node):
     spec = importlib.util.spec_from_file_location("mr", ROOT / "tools" / "make_registration.py")
     mr = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mr)
-    added = mr.FORMULA_ADD + mr.STYLE_DESC + mr.TOT_ADD + mr.NUMBER_ADD + mr.STRUCT_DESC + mr.NUM22_DESC + mr.REF_ADD + [mr.CHECK_EXPECT_ADD] + list(mr.CHECK_ADD_W09) + ["改既有的行（改值、删行、插行、排序、对调）或删表、调表序时，不带 base，整张表重写。",
+    added = mr.FORMULA_ADD + mr.STYLE_DESC + mr.TOT_ADD + mr.NUMBER_ADD + mr.STRUCT_DESC + mr.NUM22_DESC + mr.REF_ADD + [mr.CHECK_EXPECT_ADD] + ["改既有的行（改值、删行、插行、排序、对调）或删表、调表序时，不带 base，整张表重写。",
                                                         "产出台与 Excel 重算一致；个别取整或比较的边界值可能不一致时会告警，点名到格。"]
 
     def text(t):
         # 2.6.5：卡上改字先还原成 2.6.4 原句（K2 在 CHECK_EXPECT_ADD 里，随它整句去掉，不在这里还原）
         import diag
-        for new, old in diag.card_272_edits() + diag.card_269_edits() + diag.card_267_edits():   # 2.6.9 引用句定稿、2.6.7 卡上可用函数合成一处，先还原成 2.6.6 原句
+        for new, old in diag.card_w09_edits() + diag.card_272_edits() + diag.card_269_edits() + diag.card_267_edits():   # 2.6.9 引用句定稿、2.6.7 卡上可用函数合成一处，先还原成 2.6.6 原句
             t = t.replace(new, old)
         for new, old in diag.card_265_edits():
             if new not in (mr.CARD_K2_EXPECT, mr.CARD_K5_EXPR):

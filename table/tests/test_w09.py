@@ -1,7 +1,9 @@
-"""工-09（判-13 第二节）：核对回话先说上游原因。
-  · 内置检查“有数据行”：一张表只有列名、没有行就报；期望清单里写了 rows 不限下限或 min=0 的表不报；有行时不出这一条。
+"""工-09（判-13 第二节）：核对回话先说上游原因。2.7.5 起照判-13 第十一节、十一之二改：
+  · 没有内置“有数据行”了。核对项 rows 写了 min≥1、这张表一行都没有、没过的，就是“没有行的源表”；
+    没写下限、或写 min=0 的表没有行不算没过（建表回执的 no_rows 警告照旧告知）。
   · failed 里没有行的源表排第一，下游的未过项排在后面并注明“由某表没有行引起”；checks 本身的次序不变。
-  · 读数表（K-3 五列）里 state 为 todo、出处与读数都空的行是如实的“没读出”，不报占位；别处的“待补”“TODO”照旧报。"""
+  · 整列为空、占位字只提醒：verdict 一律 pass，有的时候带 where。
+  · 读数表（K-3 五列）里 state 为 todo、出处与读数都空的行是如实的“没读出”，不提醒占位；别处的“待补”“TODO”照旧提醒。"""
 import table_tool
 
 READ_COLS = [{"key": "name", "title": "量名"}, {"key": "how", "title": "读法"}, {"key": "state", "title": "来历"},
@@ -41,16 +43,29 @@ def check(tb, expect=EXPECT):
 
 def test_empty_readings_reported_first_and_downstream_annotated():
     out = check(book([]))
-    assert out["failed"][0].startswith("读数表 没有行，只有列名")
-    assert "排布事实" in out["failed"][0] and "总清单" in out["failed"][0]
+    assert out["failed"][0] == "读数表 没有行，只有列名；排布事实、总清单 从它取数，先把这张表的行写出来"
     assert any("由“读数表”没有行引起" in x for x in out["failed"][1:])
-    no_rows = [c for c in out["checks"] if c["kind"] == "no_rows"]
-    assert [c["src"] for c in no_rows] == ["(内置) 读数表：有数据行"]       # 问题表 rows min=0：不报
+    assert not any(c["kind"] == "no_rows" for c in out["checks"])          # 2.7.5：内置“有数据行”撤了
+    own = next(c for c in out["checks"] if c["src"] == "rows sheet=读数表 min=1")
+    assert own["verdict"] == "fail" and own["used_by"] == ["排布事实", "总清单"] and "caused_by" not in own
+    assert all("_no_rows_sheet" not in c for c in out["checks"])
     nonempty = next(c for c in out["checks"] if c["src"].startswith("nonempty"))
     assert nonempty["verdict"] == "fail" and nonempty["caused_by"] == ["读数表"]
-    own = next(c for c in out["checks"] if c["src"] == "rows sheet=读数表 min=1")
-    assert "caused_by" not in own                                          # 读数表自己的核对项不是下游症状
     assert all("_order" not in c for c in out["checks"])
+    assert "问题表" not in "".join(out["failed"])                         # 问题表 rows min=0：没有行不算没过
+
+
+def test_empty_sheet_without_rows_min_is_not_a_failure():
+    """表该不该有行由核对项说；没写下限的空表不算没过，也不当作源表。"""
+    out = check(book([]), "nonempty 数量 sheet=总清单")
+    assert out["failed"] == ["核对项“nonempty 数量 sheet=总清单”未满足：总清单!B2"]
+    assert not any(c.get("caused_by") for c in out["checks"])
+
+
+def test_rows_min_above_actual_but_not_zero_is_ordinary():
+    rows = [{"$id": "k1", "name": "列数", "how": "列数.b", "state": "read", "where": "主视图 3 处", "value": 33}]
+    out = check(book(rows), "rows sheet=读数表 min=3")
+    assert out["failed"] == ["核对项“rows sheet=读数表 min=3”未满足：还差 2 行"]
 
 
 def test_checks_order_unchanged():
@@ -62,24 +77,23 @@ def test_checks_order_unchanged():
 def test_no_rows_not_reported_when_rows_present():
     rows = [{"$id": "k1", "name": "列数", "how": "列数.b", "state": "read", "where": "主视图 3 处", "value": 33}]
     out = check(book(rows))
-    assert not any(c["kind"] == "no_rows" for c in out["checks"])
     assert out["failed"] == []
 
 
-def test_no_rows_without_expect_reports_every_empty_sheet():
+def test_no_expect_empty_sheets_pass():
     out = check(book([]), None)
-    assert {c["src"] for c in out["checks"] if c["kind"] == "no_rows"} == {"(内置) 读数表：有数据行", "(内置) 问题表：有数据行"}
+    assert out["verdict"] == "pass" and out["failed"] == []
 
 
 def _placeholder(out, name):
-    return next(c for c in out["checks"] if c["src"] == f"(内置) {name}：没有“待补”“TODO”之类占位")
+    return next(c for c in out["checks"] if c["src"] == f"(内置) {name}：有没有“待补”“TODO”之类占位")
 
 
 def test_honest_unread_is_not_placeholder():
     rows = [{"$id": "k1", "name": "列数", "how": "列数.a", "state": "todo", "where": "", "value": None},
             {"$id": "k2", "name": "列数", "how": "列数.b", "state": "read", "where": "主视图 3 处", "value": 33}]
     out = check(book(rows))
-    assert _placeholder(out, "读数表")["verdict"] == "pass"
+    assert _placeholder(out, "读数表")["verdict"] == "pass" and "where" not in _placeholder(out, "读数表")
 
 
 def test_placeholder_still_reported_without_receipt_status():
@@ -89,12 +103,33 @@ def test_placeholder_still_reported_without_receipt_status():
     tb["sheets"][1]["rows"].append({"$id": "x", "项名": "TODO", "值": 1})
     out = check(tb)
     p = _placeholder(out, "读数表")
-    assert p["verdict"] == "fail" and p["actual"] == 2
-    assert _placeholder(out, "排布事实")["verdict"] == "fail"
+    assert p["verdict"] == "pass" and p["actual"] == 2 and p["reason"] == "有 2 格写着“待补”之类；只提醒，不算没过"
+    assert _placeholder(out, "排布事实")["where"] and _placeholder(out, "排布事实")["verdict"] == "pass"
+    assert not any("占位" in x for x in out["failed"])
 
 
 def test_todo_outside_readings_template_is_placeholder():
     tb = {"title": "T", "sheets": [{"id": "s", "name": "表", "columns": [{"key": "state", "title": "来历"}, {"key": "value", "title": "读数"}],
                                     "rows": [{"来历": "todo", "读数": None}, {"来历": "x", "读数": 1}]}]}
     out = check(tb, None)
-    assert _placeholder(out, "表")["verdict"] == "fail"
+    p = _placeholder(out, "表")
+    assert p["verdict"] == "pass" and p["where"] and out["verdict"] == "pass"
+
+
+def test_empty_column_only_reminds():
+    tb = {"title": "T", "sheets": [{"id": "s", "name": "表", "columns": [{"title": "名称"}, {"title": "备注"}],
+                                    "rows": [["a", None], ["b", None]]}]}
+    out = check(tb, None)
+    c = next(c for c in out["checks"] if c["kind"] == "empty_column")
+    assert c["src"] == "(内置) 表：有没有整列为空的列" and c["verdict"] == "pass" and c["where"] == ["备注"]
+    assert c["reason"] == "有 1 列一个值都没有；只提醒，不算没过"
+    assert out["verdict"] == "pass" and out["failed"] == []
+    out = check(tb, "optional 备注")                                         # optional 照旧：点名的列不提醒
+    assert "where" not in next(c for c in out["checks"] if c["kind"] == "empty_column")
+
+
+def test_formula_divide_by_zero_still_fails():
+    tb = {"title": "T", "columns": [{"title": "a", "key": "a", "type": "number"}, {"title": "b", "key": "b", "type": "number"},
+                                    {"title": "r", "key": "r", "type": "number", "formula": "a / b"}], "rows": [[1, 0, None]]}
+    out = check(tb, None)
+    assert next(c for c in out["checks"] if c["kind"] == "formula")["verdict"] == "fail" and out["verdict"] == "fail"
