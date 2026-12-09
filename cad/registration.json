@@ -1,7 +1,7 @@
 {
   "family": "cad",
   "family_version": "2.9.0",
-  "lock_hash": "9df0615857cb93ed",
+  "lock_hash": "c1df451383e86c02",
   "note": "字段严格按 kernel-spec 17 章 TL-6；族名在顶层 family，由引擎下发到各件。cost 的 latency 与 timeout 单位为毫秒，price 为每次调用的平台计价单位。入参写法写在 signature.input_schema 的 description 里；选择金样（TL-12 ⑥）是认证材料，在 selection_cases.json。类型由本包的 mengos-package.json 声明、经安装器入册（TL-25），引擎不含这些名字；verdict 为平台类型。文件产出按 TL-9a。本包按安装包交付，仓库现行结构如需额外字段，报工具侧补入，施工方不改包内文件。",
   "units": [
     {
@@ -602,7 +602,7 @@
           "不标注尺寸与公差（三视图只有图线、中心线与标题栏）"
         ]
       },
-      "version": "9df0615857cb93ed"
+      "version": "c1df451383e86c02"
     },
     {
       "tool_id": "cad.check",
@@ -790,7 +790,7 @@
           "value": "pass"
         }
       },
-      "version": "9df0615857cb93ed"
+      "version": "c1df451383e86c02"
     },
     {
       "tool_id": "cad.export",
@@ -992,7 +992,7 @@
           "不做格式间的反向转换（不读入文件）"
         ]
       },
-      "version": "9df0615857cb93ed"
+      "version": "c1df451383e86c02"
     },
     {
       "tool_id": "cad.compare",
@@ -1287,7 +1287,7 @@
           "不比较两个不同零件"
         ]
       },
-      "version": "9df0615857cb93ed"
+      "version": "c1df451383e86c02"
     },
     {
       "tool_id": "cad.assemble",
@@ -1390,8 +1390,8 @@
             "layout": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 20000,
-              "description": "摆位表：一行摆一处零件，从上到下依次摆，后面的行只能引用前面已经摆好的行。由上一步工具给出摆位表时，整块引用即可。# 之后不读。至多 300 行。\n行：名字: fix|put 零件名 约束…。名字由字母、数字、下划线或汉字组成，中间没有点，是这一处零件的句柄。\n· fix 零件名 [at=(x,y,z)] [rot=(rx,ry,rz)]：基准件，至少一行；零件自己的坐标就是装配坐标。\n· put 零件名 at=(x,y,z) [rot=(rx,ry,rz)]：直接给位置和转角（度，先绕 x、再绕 y、再绕 z），这一行只写这两项。\n· put 零件名 coaxial=轴 [axis=本件特征名] face=本件面 to=面 [gap=距离 | flush] [angle=度 | mesh=行名]：先同轴，再贴一对面定沿轴的位置。axis 缺省取本件第一个圆柱、孔、回转体或齿轮。angle 是绕轴的转角，缺省 0。mesh= 让本件的直齿轮与那一行的齿轮啮合并自动对齿，要求模数与压力角相同、两轴距离等于 m×(z1+z2)/2；本件有几个齿轮时加 gear=特征名。\n· put 零件名 face=本件面 to=面 [gap= | flush] face2= to2= [gap2= | flush2] face3= to3= [gap3= | flush3]：只用平面贴合，三对的朝向两两垂直时定死。\n· [名字:] pattern 行名 linear n= [dx=] [dy=] [dz=]，或 pattern 行名 circular n= axis=轴 [angle=360]：把已摆好的一处复制成 n 处（含原来那处），复制出来的叫 行名.2、行名.3…，后面的行可以像行名一样引用它们，例如 coaxial=bt1.2。\n轴写成 行名 或 行名.特征名；面写成 行名.特征名.方位、行名.方位 或 行名.特征名。方位是 top、bottom、front、back、left、right，指（该特征的）朝那一侧的最外平面，按零件自己的坐标。本件的面与轴只写特征名或方位。贴合是两面相对贴上；flush 是两面朝向相同、齐平；gap= 沿 to 面朝外的方向留出距离，可以为负。与先建的面在同一平面上的面，归先建的那个特征，这时写零件的方位，例如 b.left。\n行末可写 layer=图层名，这一行摆的零件在三视图 DXF 里都放进这个图层；不写时放在“0”层。行末还可写 group=组名，给这一行摆的零件分组，供 views 选用。",
+              "maxLength": 100000,
+              "description": "摆位表：一行摆一处零件，从上到下依次摆，后面的行只能引用前面已经摆好的行。由上一步工具给出摆位表时，整块引用即可。# 之后不读。至多 1000 行。\n行：名字: fix|put 零件名 约束…。名字由字母、数字、下划线或汉字组成，中间没有点，是这一处零件的句柄。\n· fix 零件名 [at=(x,y,z)] [rot=(rx,ry,rz)]：基准件，至少一行；零件自己的坐标就是装配坐标。\n· put 零件名 at=(x,y,z) [rot=(rx,ry,rz)]：直接给位置和转角（度，先绕 x、再绕 y、再绕 z），这一行只写这两项。\n· put 零件名 coaxial=轴 [axis=本件特征名] face=本件面 to=面 [gap=距离 | flush] [angle=度 | mesh=行名]：先同轴，再贴一对面定沿轴的位置。axis 缺省取本件第一个圆柱、孔、回转体或齿轮。angle 是绕轴的转角，缺省 0。mesh= 让本件的直齿轮与那一行的齿轮啮合并自动对齿，要求模数与压力角相同、两轴距离等于 m×(z1+z2)/2；本件有几个齿轮时加 gear=特征名。\n· put 零件名 face=本件面 to=面 [gap= | flush] face2= to2= [gap2= | flush2] face3= to3= [gap3= | flush3]：只用平面贴合，三对的朝向两两垂直时定死。\n· [名字:] pattern 行名 linear n= [dx=] [dy=] [dz=]，或 pattern 行名 circular n= axis=轴 [angle=360]：把已摆好的一处复制成 n 处（含原来那处），复制出来的叫 行名.2、行名.3…，后面的行可以像行名一样引用它们，例如 coaxial=bt1.2。\n轴写成 行名 或 行名.特征名；面写成 行名.特征名.方位、行名.方位 或 行名.特征名。方位是 top、bottom、front、back、left、right，指（该特征的）朝那一侧的最外平面，按零件自己的坐标。本件的面与轴只写特征名或方位。贴合是两面相对贴上；flush 是两面朝向相同、齐平；gap= 沿 to 面朝外的方向留出距离，可以为负。与先建的面在同一平面上的面，归先建的那个特征，这时写零件的方位，例如 b.left。\n行末可写 layer=图层名，这一行摆的零件在三视图 DXF 里都放进这个图层；不写时放在“0”层。行末还可写 group=组名，给这一行摆的零件分组，供 views 选用。",
               "x-mengos-data": true,
               "x-mengos-merge": {
                 "mode": "named-lines",
@@ -1990,8 +1990,8 @@
         "constraints": {
           "units": "mm",
           "max_parts": 40,
-          "max_instances": 200,
-          "max_layout_lines": 300,
+          "max_instances": 1000,
+          "max_layout_lines": 1000,
           "max_plan_chars": 20000,
           "deterministic_files": true,
           "formats": [
@@ -2048,7 +2048,7 @@
           "三视图不带序号气泡"
         ]
       },
-      "version": "9df0615857cb93ed"
+      "version": "c1df451383e86c02"
     }
   ],
   "local_patch": {

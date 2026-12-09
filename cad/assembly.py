@@ -42,10 +42,11 @@ import time
 
 DEFAULT_TIMEOUT_MS = 60_000
 MAX_PARTS = 40
-MAX_INSTANCES = 200
+MAX_INSTANCES = 1000
 MAX_PLAN_CHARS = 20_000
-MAX_LAYOUT_CHARS = 20_000
-MAX_TOTAL_CHARS = 200_000
+MAX_LAYOUT_CHARS = 100_000
+MAX_TOTAL_CHARS = 300_000
+MAX_LAYOUT_LINES = 1000
 MAX_FILE_BYTES = 64 * 1024 * 1024
 MAX_TRIANGLES = 2_000_000
 FORMATS = {"step": ("model/step", ".step", "model.exact"),
@@ -921,7 +922,7 @@ def _layout(parts, text):
         raise BadInput(f"摆位表有 {len(bad)} 处问题（写法错误）：" + "；".join(p["message"] for p in bad),
                        line=bad[0]["line"], problems=bad)
     try:
-        stmts = parse(text)
+        stmts = parse(text, MAX_LAYOUT_LINES)
     except DslError as e:
         raise BadInput("摆位表：" + e.message, e.line, e.hint) from None
     L = Layout(parts)
@@ -1333,7 +1334,9 @@ def to_glb(L, meshes, inter_shapes):
         mat = [m[0], m[4], m[8], 0.0, m[1], m[5], m[9], 0.0, m[2], m[6], m[10], 0.0, m[3], m[7], m[11], 1.0]
         nodes.append({"name": inst.row, "matrix": [_snap(r6(v)) for v in mat], "children": kids,
                       "extras": {"part": inst.part.id, "item": inst.item, "instance": inst.index, "row": inst.row,
-                                 "line": inst.line}})
+                                 "line": inst.line, **({"layer": inst.layer} if inst.layer else {}),
+                                 **({"group": inst.group} if inst.group else {}),
+                                 **({"scene": True} if inst.part.scene else {})}})
         children.append(len(nodes))
     if inter_shapes:
         from OCP.BRepMesh import BRepMesh_IncrementalMesh
@@ -1393,11 +1396,14 @@ class _DrawRes:
 
 
 def delivery_glb(src: bytes) -> bytes:
-    """交付档网页模型：只留几何、零件名与实例名。去掉全部 extras（特征名、计划行号、面键等），特征节点名改为 body。"""
+    """交付档网页模型：只留几何、零件名与实例名。去掉全部 extras（特征名、计划行号、面键等），特征节点名改为 body。
+    实例节点上的图层与场景件标记（layer、scene）留下：渲染器按它们上固定样式（判-10），这两项本来也在实例表与图纸里。"""
     magic, ver, _ = struct.unpack("<III", src[:12])
     jlen, jtype = struct.unpack("<II", src[12:20])
     j = json.loads(src[20:20 + jlen])
     rest = src[20 + jlen:]
+    keep = {i: {k: n["extras"][k] for k in ("layer", "scene") if k in n["extras"]}
+            for i, n in enumerate(j.get("nodes", [])) if isinstance(n.get("extras"), dict)}
 
     def strip(o):
         if isinstance(o, dict):
@@ -1408,6 +1414,9 @@ def delivery_glb(src: bytes) -> bytes:
             for v in o:
                 strip(v)
     strip(j)
+    for i, kv in keep.items():
+        if kv:
+            j["nodes"][i]["extras"] = kv
     for n in j.get("nodes", []):
         if "mesh" in n and n.get("name") not in (None, "edges", "interference"):
             n["name"] = "body"

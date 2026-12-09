@@ -138,7 +138,10 @@ def test_delivery_glb_has_no_extras(tmp_path):
     r = call(frame_payload(formats=["glb"]), tmp_path)
     data = (tmp_path / "frame.glb").read_bytes()
     n = struct.unpack("<I", data[12:16])[0]
-    assert b"extras" not in data[20:20 + n]
+    j = json.loads(data[20:20 + n])
+    # 2.9.1：交付档只留实例节点上的 layer、scene（渲染器按图层上固定样式），别的 extras 一律去掉
+    assert all(set(o.get("extras", {})) <= {"layer", "scene"} for k in ("nodes", "meshes", "materials") for o in j.get(k, []))
+    assert "extras" not in j and all("extras" not in o for o in j.get("scenes", []))
     work = (tmp_path / "frame.work.glb").read_bytes()
     assert b"extras" in work[20:20 + struct.unpack("<I", work[12:16])[0]]
     assert r["ok"]

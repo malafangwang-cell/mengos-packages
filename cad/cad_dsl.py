@@ -284,13 +284,13 @@ class _Parser:
         return False
 
 
-def parse(text: str) -> list[Stmt]:
+def parse(text: str, max_lines: int = MAX_LINES) -> list[Stmt]:
     if not isinstance(text, str) or not text.strip():
         raise DslError(0, "计划为空")
     text = _normalize(text)
     lines = text.splitlines()
-    if len(lines) > MAX_LINES:
-        raise DslError(0, f"计划超过 {MAX_LINES} 行")
+    if len(lines) > max_lines:
+        raise DslError(0, f"计划超过 {max_lines} 行")
     env: dict[str, float] = {}
     out: list[Stmt] = []
     names: set[str] = set()

@@ -442,7 +442,7 @@ ASM_ROOT = ("要把几个零件装成一台整机或部件时用：你给出每�
             "检查零件之间有没有互相穿透，给出零件明细表（件数、材料、质量）、整体外形与质量、每一行摆位是否定死，"
             "以及装配模型（STEP）、网页可看的模型（GLB）、明细表（CSV）和装配三视图（SVG）。")
 ASM_LAYOUT = (
-    "摆位表：一行摆一处零件，从上到下依次摆，后面的行只能引用前面已经摆好的行。由上一步工具给出摆位表时，整块引用即可。# 之后不读。至多 300 行。\n"
+    "摆位表：一行摆一处零件，从上到下依次摆，后面的行只能引用前面已经摆好的行。由上一步工具给出摆位表时，整块引用即可。# 之后不读。至多 1000 行。\n"
     "行：名字: fix|put 零件名 约束…。名字由字母、数字、下划线或汉字组成，中间没有点，是这一处零件的句柄。\n"
     "· fix 零件名 [at=(x,y,z)] [rot=(rx,ry,rz)]：基准件，至少一行；零件自己的坐标就是装配坐标。\n"
     "· put 零件名 at=(x,y,z) [rot=(rx,ry,rz)]：直接给位置和转角（度，先绕 x、再绕 y、再绕 z），这一行只写这两项。\n"
@@ -596,7 +596,7 @@ asm_unit = {
                                                "description": ASM_DESC["parts.id"]},
                                         "plan": dict(PLAN, description=PLAN_DOMAIN),
                                         "scene": {"type": "boolean", "description": ASM_DESC["parts.scene"]}}}},
-                "layout": {"type": "string", "minLength": 1, "maxLength": 20000, "description": ASM_LAYOUT, **DATA,
+                "layout": {"type": "string", "minLength": 1, "maxLength": 100000, "description": ASM_LAYOUT, **DATA,
                            "x-mengos-merge": {"mode": "named-lines", "name": LINE_NAME}},
                 "formats": {"type": "array", "uniqueItems": True, "maxItems": 5, "items": {"enum": ASM_FORMATS},
                             "description": ASM_DESC["formats"]},
@@ -619,7 +619,7 @@ asm_unit = {
     },
     "capability": {
         "ops": ["generate"], "in_types": ["cad_assembly_plan"], "out_types": ["cad_assembly"],
-        "constraints": {"units": "mm", "max_parts": 40, "max_instances": 200, "max_layout_lines": 300,
+        "constraints": {"units": "mm", "max_parts": 40, "max_instances": 1000, "max_layout_lines": 1000,
                         "max_plan_chars": 20000, "deterministic_files": True, "formats": ASM_FORMATS,
                         "constraint_kinds": ["fix", "pose", "coaxial", "face", "flush", "gap", "angle",
                                              "pattern_linear", "pattern_circular", "mesh_spur"],
