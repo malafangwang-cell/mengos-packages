@@ -437,6 +437,9 @@ CHECK_EXPECT_ADD = ("2.2.0 起：sheet=* 管整本工作簿（nonempty、range �
 POS = {"type": "object", "properties": {"sheet": {"type": "integer"}, "sheet_id": {"type": ["string", "null"]}, "row": {"type": "integer"},
        "rid": {"type": ["string", "null"]}, "col": {"type": ["string", "null"]}, "title": {"type": "string"}, "label": {"type": "string"}}}
 
+# 2.6.1（工-09，判-13 第二节第 1、3 条；进模型的字，待架构组审、负责人逐字批）：内置核对加“只有列名没有行的表”，读数表里如实的“没读出”不算占位
+CHECK_ADD_261 = ("有没有只有列名没有行的表、", "（读数表里如实标为没读出的行不算）")
+
 CHECK = {
     "tool_id": "table.check",
     "trust_claim": "T1",
@@ -449,7 +452,7 @@ CHECK = {
             "type": "object", "additionalProperties": False, "oneOf": [{"required": ["table"]}, {"required": ["object"]}],
             "description": (
                 "核对表格是否达到交付要求：要的列是否都在、顺序是否对，行数是否在范围内，主键有没有重复，必填的格子有没有空，"
-                "数值是否在合理范围，合计是否等于给定值，是否按某一列排好序；内置核对公式有没有除以零、有没有整列为空、有没有“待补”之类占位。"
+                "数值是否在合理范围，合计是否等于给定值，是否按某一列排好序；内置核对公式有没有除以零、有没有整列为空、" + CHECK_ADD_261[0] + "有没有“待补”之类占位" + CHECK_ADD_261[1] + "。"
                 "每条给出 pass / fail / unknown 与原因（附出问题的单元格位置），并给总判定。"),
             "properties": {
                 "table": TABLE,
@@ -477,7 +480,9 @@ CHECK = {
                     # 2.6.0：按格核对（cell、text）的条目另带（mengosv2 17 TL-21a report.checks 契约）——牵涉的格、恒真、读出量、作者提示、自检
                     "message": {"type": "string"}, "hint": {"type": "string"}, "restates": {"type": "boolean"}, "self": {"type": "boolean"},
                     "cells": {"type": "object", "properties": {"target": POS, "reads": {"type": "array", "items": POS}}},
-                    "inputs": {"type": "array", "items": POS}}}},
+                    "inputs": {"type": "array", "items": POS},
+                    # 2.6.1（工-09）：没有行的表被哪些表取数；下游未过项由哪张没有行的表引起
+                    "used_by": {"type": "array", "items": {"type": "string"}}, "caused_by": {"type": "array", "items": {"type": "string"}}}}},
                 "table_sha256": SHA,
                 "summary": {"type": "string", "description": "一句话：全部通过，或几条不通过"},
                 "assumptions": {"type": "array", "items": {"type": "string"}},
