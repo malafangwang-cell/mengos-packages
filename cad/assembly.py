@@ -915,6 +915,15 @@ def _strip_layer_group(text):
     return "\n".join(out), tags, bad
 
 
+# 摆位表遇到说明里的记号时给自己的提示（2.9.2，负责人 2026-12-09 签），不借零件计划的提示
+_LAYOUT_BRACKET_HINT = "摆位表里不写方括号；说明里“可加”的参数要写时直接写在行里，例如 p1: put 立柱 at=(0,0,0) rot=(0,0,90)"
+_LAYOUT_HINTS = {
+    "[": _LAYOUT_BRACKET_HINT,
+    "]": _LAYOUT_BRACKET_HINT,
+    "|": "竖线不写进摆位表；几种取一种时只写其中一种，例如 flush 或 gap=2",
+}
+
+
 def _layout(parts, text):
     from cad_dsl import DslError, parse
     text, tags, bad = _strip_layer_group(text)
@@ -924,7 +933,9 @@ def _layout(parts, text):
     try:
         stmts = parse(text, MAX_LAYOUT_LINES)
     except DslError as e:
-        raise BadInput("摆位表：" + e.message, e.line, e.hint) from None
+        m = re.search(r"个字符“(.)”无法识别$", e.message)
+        hint = _LAYOUT_HINTS.get(m.group(1), e.hint) if m else e.hint
+        raise BadInput("摆位表：" + e.message, e.line, hint) from None
     L = Layout(parts)
     for st in stmts:
         t = tags.get(st.line, {})
