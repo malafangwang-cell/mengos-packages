@@ -262,10 +262,7 @@ def table_check(payload, workdir=None):
         raise BadInput("期望清单：" + e.message, "expect", e.hint, line=e.line) from None
     v = overall(checks)
     from checker import failed_items
-    failed = failed_items(checks)
-    for c in checks:
-        c.pop("_order", None)
-    out = {"verdict": v, "covered": v != "unknown", "checks": checks, "table_sha256": t.sha, "summary": summary(checks), "failed": failed}
+    out = {"verdict": v, "covered": v != "unknown", "checks": checks, "table_sha256": t.sha, "summary": summary(checks), "failed": failed_items(checks)}
     if assumptions:
         out["assumptions"] = assumptions
     return out

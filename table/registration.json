@@ -1,7 +1,7 @@
 {
   "family": "table",
   "family_version": "2.2.0",
-  "lock_hash": "ac3c02b192890135",
+  "lock_hash": "196434efb6c80a9c",
   "note": "字段严格按 kernel-spec 17 章 TL-6；族名在顶层 family，由引擎下发到各件。cost 的 latency 与 timeout 单位为毫秒，price 为每次调用的平台计价单位。选择金样（TL-12 ⑥）是认证材料，在 selection_cases.json。类型由本包的 mengos-package.json 声明、经安装器入册（TL-25）；verdict 为平台类型。文件产出按 TL-9a：结果对象顶层的 files。本包按安装包交付，仓库现行结构如需额外字段，报工具侧补入，施工方不改包内文件。",
   "units": [
     {
@@ -2710,7 +2710,7 @@
           "不直接交 PDF"
         ]
       },
-      "version": "ac3c02b192890135"
+      "version": "196434efb6c80a9c"
     },
     {
       "tool_id": "table.check",
@@ -2792,7 +2792,7 @@
               ]
             }
           ],
-          "description": "核对表格是否达到交付要求：要的列是否都在、顺序是否对，行数是否在范围内，主键有没有重复，必填的格子有没有空，数值是否在合理范围，合计是否等于给定值，是否按某一列排好序；内置核对公式有没有除以零、有没有整列为空、有没有只有列名没有行的表、有没有“待补”之类占位（读数表里如实标为没读出的行不算）。每条给出 pass / fail / unknown 与原因（附出问题的单元格位置），并给总判定。",
+          "description": "核对表格是否达到交付要求：要的列是否都在、顺序是否对，行数是否在范围内，主键有没有重复，必填的格子有没有空，数值是否在合理范围，合计是否等于给定值，是否按某一列排好序；内置核对公式有没有除以零、有没有整列为空、有没有“待补”之类占位。每条给出 pass / fail / unknown 与原因（附出问题的单元格位置），并给总判定。",
           "properties": {
             "table": {
               "type": "object",
@@ -5215,18 +5215,6 @@
                         }
                       }
                     }
-                  },
-                  "used_by": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  },
-                  "caused_by": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
                   }
                 }
               }
@@ -5338,7 +5326,7 @@
           "checks": "/checks"
         }
       },
-      "version": "ac3c02b192890135"
+      "version": "196434efb6c80a9c"
     },
     {
       "tool_id": "table.export",
@@ -7769,7 +7757,7 @@
           "不读入已有的 Excel 文件"
         ]
       },
-      "version": "ac3c02b192890135"
+      "version": "196434efb6c80a9c"
     }
   ]
 }
