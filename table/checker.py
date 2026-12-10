@@ -23,6 +23,11 @@
   · 每条问题写明 表、行、规则、现值、应值（problems）。核对不改表。
   · optional 列… [sheet=表|*]：这些列按规定可以整列为空（如分解单的“颜色1”），内置的“没有整列为空”不再报它们。
     （2.7.5 起整列为空只提醒、不算没过；optional 照旧，点名的列不提醒。）
+
+2.7.6（工-13 引-8）：
+  · sheets 列 sheet=名单表：名单表这一列里写的每个表名，工作簿里都有这张表（按表名或 id，NFKC 去首尾空白后逐字相同）；
+      没过时 failed 写“缺表 A、B”。名单表没有数据行时这条不适用（na）。表名不写在核对项里，由名单表给。
+  · sheet=* 可加 except=表[,表]：整本类核对项不核这几张表。
 """
 from __future__ import annotations
 
@@ -36,8 +41,8 @@ from model import NUMERIC, LocateFail, Table, aggregate, cell_label, dec_str, lo
 from render import display
 
 MAX_LINES = 300
-KINDS = ("columns", "order", "rows", "unique", "nonempty", "range", "total", "sorted", "match", "sum_equal", "optional")
-PARAMS = ("min", "max", "sheet", "tol", "sum", "avg", "count", "key", "against", "from", "by", "where")
+KINDS = ("columns", "order", "rows", "unique", "nonempty", "range", "total", "sorted", "match", "sum_equal", "optional", "sheets")
+PARAMS = ("min", "max", "sheet", "tol", "sum", "avg", "count", "key", "against", "from", "by", "where", "except")
 MAX_PROBLEMS = 200
 PLACEHOLDER = re.compile(r"待补|待定|待填|TODO|TBD|XXX|？？|\?\?|…{2,}|\.{6,}", re.IGNORECASE)
 MAX_WHERE = 20
@@ -310,7 +315,7 @@ def run_checks(t: Table, expect):
 # 2.6.8（09 LP-16a、17 TL-21a 补句，立法者 2026-12-02「同意」）：整本类核对项（sheet=*）以每张表为对象逐张判适用——没有数据行的表，
 #   这条对它不适用，不计入该条的结论（见 _whole_book）；核对范围里的表（有这几列的表）全都没有数据行时，整条标 na。
 #   不因一张按要求只留表头的空表，使整条成为 unknown。
-_NA_CONTENT = ("nonempty", "unique", "range", "total", "sorted")
+_NA_CONTENT = ("nonempty", "unique", "range", "total", "sorted", "sheets")   # 2.7.6：sheets 的名单表没有数据行 ⟹ 不适用
 
 
 def _not_applicable(t, kind, names, params, flags):
@@ -330,7 +335,7 @@ def _not_applicable(t, kind, names, params, flags):
     if params.get("sheet") == "*":
         if all(not sh.rows for sh in t.sheets):
             return True
-        scope = _whole_book_scope(t, names)
+        scope = _whole_book_scope(t, names, params)
         return bool(scope) and all(not sh.rows for sh, _ in scope)
     sh, _ = _sheet_of(t, params, 0)
     return sh is not None and not sh.rows
@@ -340,6 +345,8 @@ def _one(t, line, src, kind, names, params, flags):
     base = {"line": line, "src": src, "kind": kind}
     if kind == "optional":
         return {**base, "verdict": "pass", "reason": "这些列按规定可以整列为空：" + "、".join(names)}
+    if "except" in params and params.get("sheet") != "*":
+        raise ExpectError("except= 只和 sheet=* 一起用", line)
     if params.get("sheet") == "*":
         return _whole_book(t, line, src, kind, names, params, flags, base)
     if kind in ("match", "sum_equal"):
@@ -348,6 +355,8 @@ def _one(t, line, src, kind, names, params, flags):
     if sh is None:
         return {**base, "verdict": "fail", "reason": err, MISSING_SHEET_KEY: params["sheet"]}
     lang = t.lang
+    if kind == "sheets":
+        return _listed_sheets(t, line, sh, names, base)
     if kind == "rows":
         if names:
             raise ExpectError("rows 只写 min= / max=", line)
@@ -429,6 +438,29 @@ def _one(t, line, src, kind, names, params, flags):
     raise AssertionError(kind)
 
 
+def _listed_sheets(t, line, sh, names, base):
+    """2.7.6（工-13 引-8）：sheets 列 sheet=名单表——名单表这一列里写的每个表名，工作簿里都有这张表。"""
+    if len(names) != 1:
+        raise ExpectError("sheets 写名单表里写表名的那一列：sheets 列 sheet=名单表", line)
+    c = sh.find(names[0])
+    if c is None:
+        return {**base, "verdict": "fail", "where": names, "reason": "表里没有这些列"}
+    j = sh.columns.index(c)
+    have = {_norm_text(x.name) for x in t.sheets} | {_norm_text(x.id) for x in t.sheets if x.id}
+    listed = []
+    for r in sh.rows:
+        if r[j] is None:
+            continue
+        n = _norm_text(display(c, r[j], t.lang))
+        if n and n not in listed:
+            listed.append(n)
+    missing = [n for n in listed if n not in have]
+    if not missing:
+        return {**base, "verdict": "pass", "actual": len(listed)}
+    return {**base, "verdict": "fail", "where": missing, "actual": len(missing), "reason": "缺这些表",
+            LISTED_MISSING_KEY: missing}
+
+
 def _unique(base, rows, idx_of, lang, skip_empty=False):
     """rows：[(表, 行号, 行)]；idx_of：[(表, 键列序号)]。报出每组重复的每一行、每个键格（2.2.0 G11）。"""
     idx = {id(sh): ix for sh, ix in idx_of}
@@ -454,9 +486,16 @@ def _unique(base, rows, idx_of, lang, skip_empty=False):
             "reason": f"{len(dups)} 组重复，共 {sum(len(g) for g in dups)} 行", "problems": probs[:MAX_PROBLEMS]}
 
 
-def _whole_book_scope(t, names):
-    """sheet=* 的核对范围：有这几列的表（[(表, 列)]）。"""
-    targets = [(sh, [sh.find(n) for n in names]) for sh in t.sheets]
+def _excepted(t, params):
+    """2.7.6（工-13 引-8）：except=表[,表] 点名的表（按表名或 id）。"""
+    want = {_norm_text(x) for x in (params or {}).get("except", "").split(",") if x.strip()}
+    return {id(sh) for sh in t.sheets if _norm_text(sh.name) in want or (sh.id and _norm_text(sh.id) in want)}
+
+
+def _whole_book_scope(t, names, params=None):
+    """sheet=* 的核对范围：有这几列的表（[(表, 列)]）；except= 点名的表不在范围里。"""
+    skip = _excepted(t, params)
+    targets = [(sh, [sh.find(n) for n in names]) for sh in t.sheets if id(sh) not in skip]
     return [(sh, cs) for sh, cs in targets if all(c is not None for c in cs)]
 
 
@@ -466,7 +505,7 @@ def _whole_book(t, line, src, kind, names, params, flags, base):
         raise ExpectError(f"sheet=* 只用于 nonempty、range、unique", line)
     if not names:
         raise ExpectError(f"{kind} 后面要写列名", line)
-    targets = _whole_book_scope(t, names)
+    targets = _whole_book_scope(t, names, params)
     if not targets:
         return {**base, "verdict": "fail", "where": names, "reason": "没有哪张表有这些列"}
     # 2.6.8（LP-16a 按表判）：没有数据行的表对这条不适用，不计入结论；全都没有数据行时照旧逐表核，由 _not_applicable 标 na
@@ -477,7 +516,7 @@ def _whole_book(t, line, src, kind, names, params, flags, base):
         return _unique(base, rows, [(sh, [sh.columns.index(c) for c in cs]) for sh, cs in targets], t.lang, skip_empty=True)
     results = []
     for sh, cs in targets:
-        p = dict(params)
+        p = {k: v for k, v in params.items() if k != "except"}
         p["sheet"] = sh.id or sh.name
         results.append(_one(t, line, src, kind, [c.key for c in cs], p, flags))
     verdict = "fail" if any(r["verdict"] == "fail" for r in results) else "unknown" if any(r["verdict"] == "unknown" for r in results) else "pass"
@@ -966,6 +1005,8 @@ FAIL_ROWS_OVER = "多了 {k} 行"
 FAIL_CELL_JOIN = "；"
 # 被核的表不存在时，本工具在条目上暂记表名（只给 failed_items 用；回执里的 checks 不带它，见 public_checks）
 MISSING_SHEET_KEY = "_missing_sheet"
+# 2.7.6（工-13 引-8）：sheets 核对项里名单上有、工作簿里没有的表（只给 failed_items 用；回执里不带）。句子沿用 F3“缺表 …”，表名用“、”连
+LISTED_MISSING_KEY = "_listed_missing"
 
 
 # 2.6.5（mengosv2 17 TL-4c、TL-21a 条目契约，立法者 2026-12-01）：output 的 checks 条目只含要求、位置、结论与适用性。
@@ -980,7 +1021,7 @@ def contract_checks(checks):
 
 def public_checks(checks):
     """回执里的 checks：去掉只给 failed_items 用的内部记号，条目与 2.6.3 逐字相同。"""
-    internal = (MISSING_SHEET_KEY, ORDER_KEY, NO_ROWS_SHEET_KEY)
+    internal = (MISSING_SHEET_KEY, ORDER_KEY, NO_ROWS_SHEET_KEY, LISTED_MISSING_KEY)
     return [{k: v for k, v in c.items() if k not in internal} if any(k in c for k in internal) else c for c in checks]
 
 
@@ -1004,6 +1045,8 @@ def _whole_fail_text(c):
     s = _fail_head(c)
     if c.get(MISSING_SHEET_KEY) is not None:
         s += FAIL_DETAIL.format(detail=FAIL_MISSING_SHEET.format(sheet=c[MISSING_SHEET_KEY]))
+    elif c.get(LISTED_MISSING_KEY):
+        s += FAIL_DETAIL.format(detail=FAIL_MISSING_SHEET.format(sheet=FAIL_WHERE_SEP.join(c[LISTED_MISSING_KEY])))
     elif c.get("kind") == "rows" and isinstance(c.get("actual"), int) and isinstance(c.get("expected"), dict):
         n, exp = c["actual"], c["expected"]
         if exp.get("min") is not None and n < exp["min"]:

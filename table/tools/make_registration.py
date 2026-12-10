@@ -525,10 +525,13 @@ BUILD = {
     },
 }
 
+# 2.7.6（工-13 引-8）：不写死表名的两种写法。新句待架构组审、负责人逐字签
+CHECK_EXPECT_W13 = ("sheets 列 sheet=名单表（名单表这一列里写的每个表名，工作簿里都要有这张表；缺的表逐个报出）；"
+                    "sheet=* 可加 except=表,表（这几张表不核）。")
 CHECK_EXPECT_ADD = ("2.2.0 起：sheet=* 管整本工作簿（nonempty、range 逐表核，unique 各表合起来查重）；"
                     "match 列 sheet=目标表 key=键列 against=表,表 [where=列:值]（按键比一列，如各分部的主件与总清单一致）；"
                     "sum_equal 列 sheet=目标表 by=键列,键列 from=表,表 [where=列:值]（按键之和相等，如标准件等于各分部五金之和）；"
-                    "optional 列 …（这些列按规定可以整列为空）。" + CARD_K2_EXPECT + "要一张问题表时，把回执写成一张普通的表交 table.build。")
+                    "optional 列 …（这些列按规定可以整列为空）。" + CHECK_EXPECT_W13 + CARD_K2_EXPECT + "要一张问题表时，把回执写成一张普通的表交 table.build。")
 
 # 核验结果里格的位置（2.6.0；条目 cells / inputs 用）
 POS = {"type": "object", "properties": {"sheet": {"type": "integer"}, "sheet_id": {"type": ["string", "null"]}, "row": {"type": "integer"},
@@ -597,7 +600,7 @@ CHECK = {
         "in_types": ["table"],
         "out_types": ["verdict"],
         "constraints": {"three_valued": True, "max_expect_lines": 300,
-                        "kinds": ["columns", "order", "rows", "unique", "nonempty", "range", "total", "sorted", "match", "sum_equal", "optional", "cell", "text"],
+                        "kinds": ["columns", "order", "rows", "unique", "nonempty", "range", "total", "sorted", "match", "sum_equal", "optional", "sheets", "cell", "text"],
                         "sheet_scope": ["表名或 id", "*"],
                         "latency_note": "约 0.1 s"},
         "examples": [

@@ -92,6 +92,15 @@ def card_w09_edits():
     return [(MR.CHECK_BUILTIN, MR.CHECK_BUILTIN_272)]
 
 
+def card_w13_edits():
+    """2.7.6（工-13 引-8）卡上改字：期望清单说明多一句 sheets / except=：[(新, 旧)]，用来把卡还原成 2.7.5。"""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+    import make_registration as MR
+    return [(MR.CHECK_EXPECT_W13, "")]
+
+
 def card_272_edits():
     """2.7.2 卡上改字（TB-3 单格引用写法、TB-4 样式 editable 两句）：[(新, 旧)]，用来把卡还原成 2.7.1 的原句、比对更早的钉值。"""
     import sys

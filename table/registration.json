@@ -1,7 +1,7 @@
 {
   "family": "table",
   "family_version": "2.2.0",
-  "lock_hash": "a6522439f84106ab",
+  "lock_hash": "eae85cf17b8db8a7",
   "note": "字段严格按 kernel-spec 17 章 TL-6；族名在顶层 family，由引擎下发到各件。cost 的 latency 与 timeout 单位为毫秒，price 为每次调用的平台计价单位。选择金样（TL-12 ⑥）是认证材料，在 selection_cases.json。类型由本包的 mengos-package.json 声明、经安装器入册（TL-25）；verdict 为平台类型。文件产出按 TL-9a：结果对象顶层的 files。本包按安装包交付，仓库现行结构如需额外字段，报工具侧补入，施工方不改包内文件。",
   "units": [
     {
@@ -2701,7 +2701,7 @@
           "不直接交 PDF"
         ]
       },
-      "version": "a6522439f84106ab"
+      "version": "eae85cf17b8db8a7"
     },
     {
       "tool_id": "table.check",
@@ -5010,7 +5010,7 @@
             "expect": {
               "type": "string",
               "maxLength": 20000,
-              "description": "expect：期望清单，一行一条（可省略，省略时只做内置核对）。列名用列标题或 key，含空格时加引号；每条都可以加 sheet=表名（行首行尾都行），也可单独一行写 sheet=表名、管到下一个这样的行；都不写时核对第一张表。columns 列A 列B …（这些列都在）；order 列A 列B …（按此顺序）；rows min=N max=N（行数）；unique 列A [列B …]（合起来不重复）；nonempty 列A … 或 nonempty *（没有空格子）；range 列 min=X max=Y（数值范围，百分比列写百分数）；total 列 sum=V（或 avg= / min= / max= / count=，可加 tol=误差）；sorted 列 asc|desc（已排序）。2.2.0 起：sheet=* 管整本工作簿（nonempty、range 逐表核，unique 各表合起来查重）；match 列 sheet=目标表 key=键列 against=表,表 [where=列:值]（按键比一列，如各分部的主件与总清单一致）；sum_equal 列 sheet=目标表 by=键列,键列 from=表,表 [where=列:值]（按键之和相等，如标准件等于各分部五金之和）；optional 列 …（这些列按规定可以整列为空）。未满足的核对项只报哪一条、哪几处、还差多少（报法见本工具说明）。要一张问题表时，把回执写成一张普通的表交 table.build。"
+              "description": "expect：期望清单，一行一条（可省略，省略时只做内置核对）。列名用列标题或 key，含空格时加引号；每条都可以加 sheet=表名（行首行尾都行），也可单独一行写 sheet=表名、管到下一个这样的行；都不写时核对第一张表。columns 列A 列B …（这些列都在）；order 列A 列B …（按此顺序）；rows min=N max=N（行数）；unique 列A [列B …]（合起来不重复）；nonempty 列A … 或 nonempty *（没有空格子）；range 列 min=X max=Y（数值范围，百分比列写百分数）；total 列 sum=V（或 avg= / min= / max= / count=，可加 tol=误差）；sorted 列 asc|desc（已排序）。2.2.0 起：sheet=* 管整本工作簿（nonempty、range 逐表核，unique 各表合起来查重）；match 列 sheet=目标表 key=键列 against=表,表 [where=列:值]（按键比一列，如各分部的主件与总清单一致）；sum_equal 列 sheet=目标表 by=键列,键列 from=表,表 [where=列:值]（按键之和相等，如标准件等于各分部五金之和）；optional 列 …（这些列按规定可以整列为空）。sheets 列 sheet=名单表（名单表这一列里写的每个表名，工作簿里都要有这张表；缺的表逐个报出）；sheet=* 可加 except=表,表（这几张表不核）。未满足的核对项只报哪一条、哪几处、还差多少（报法见本工具说明）。要一张问题表时，把回执写成一张普通的表交 table.build。"
             }
           }
         },
@@ -5302,6 +5302,7 @@
             "match",
             "sum_equal",
             "optional",
+            "sheets",
             "cell",
             "text"
           ],
@@ -5362,7 +5363,7 @@
           "na": "/na"
         }
       },
-      "version": "a6522439f84106ab"
+      "version": "eae85cf17b8db8a7"
     },
     {
       "tool_id": "table.export",
@@ -7786,7 +7787,7 @@
           "不读入已有的 Excel 文件"
         ]
       },
-      "version": "a6522439f84106ab"
+      "version": "eae85cf17b8db8a7"
     }
   ]
 }
