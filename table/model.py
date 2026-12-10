@@ -1441,6 +1441,36 @@ def _exprs(t):
             sh.expr_nodes.pop((loc[2], loc[3]), None)
 
 
+def _blank_root(t, why):
+    """2.7.9（工-13 补四第 4 处）：格公式因引用的格空着而算不出（why = ("empty", 地址, 直接引用的格, 根格)），
+    且一路追到的根格是按条文留空的格（$count 里 {"$blank": 条文号}）⟹ (根格, 条文号)；否则 None。
+    条文号只在 $blank 写法合格时才记进 count_blank（非空、合 BLANK_RE），拿到的必是完整条文号；拿不到就不算，照旧出 UNFILLED_CELL_EMPTY 整句。"""
+    root = why[3] if len(why) > 3 else None
+    if not root or root[0] != "cell":
+        return None
+    sh = t.book[root[1]]
+    src = sh.src[root[2]] if sh.src is not None and root[2] < len(sh.src) else root[2]
+    clause = (getattr(sh, "count_blank", None) or {}).get((src, root[3]))
+    if not isinstance(clause, str) or not clause.strip():
+        return None
+    return root, clause.strip()
+
+
+def blanks_derived(t):
+    """2.7.9：跟着留空的格，每格一句（进回执 blanks，接在按规范留空的各条之后；次序同 expr_fail）。"""
+    out = []
+    for loc, why in (getattr(t, "expr_fail", None) or {}).items():
+        if why[0] != "empty" or why[2] is None:
+            continue
+        hit = _blank_root(t, why)
+        if hit is None:
+            continue
+        root, clause = hit
+        out.append(BLANK_DERIVED.format(cell=cell_label(t, t.book[loc[1]], loc[2], loc[3]),
+                                        ref=cell_label(t, t.book[root[1]], root[2], root[3]), clause=clause))
+    return out
+
+
 def expr_fail_notes(t):
     """算不出的格公式，每格一句。2.6.4（残差契约口径 U6）：只说哪一格没有算出值，不说依赖链与原因；原因见 expr_fail_reasons（进 warnings）。
     2.6.6（未填项按子要求报）：“格公式算得出”拆成子要求，按求值器记下的结构（t.expr_fail 的种类与字段）逐条报未满足的那一处——
@@ -1453,6 +1483,9 @@ def expr_fail_notes(t):
         if k == "syntax" and len(why) > 3 and why[3]:
             out.append(UNFILLED_CELL_FN.format(cell=cell, fns="、".join(why[3])))
         elif k == "empty" and why[2] is not None:
+            if _blank_root(t, why) is not None:
+                out.append(None)         # 2.7.9：根子是按条文留空的格 ⟹ 不进未填（跟着留空，见 blanks_derived）；warnings 原因句照旧
+                continue
             ref = why[2]
             out.append(UNFILLED_CELL_EMPTY.format(cell=cell, ref=cell_label(t, t.book[ref[1]], ref[2], ref[3])))
         elif k == "divzero":
@@ -2650,6 +2683,8 @@ def _operands_text(sh, row, seen, t):
 UNFILLED_MAX = 100
 # 2.5.2：按规范留空的格，回执 blanks 每格一条（逐字为草稿，交调度以实验定）
 BLANK_ITEM = "表 {label} {where}列 {key}（{title}）按 {clause} 留空"
+# 2.7.9（工-13 补四第 4 处，架构组 2026-12-10 定句，进模型的话，待负责人签）：格公式一路追到的空格是按条文留空的 ⟹ 这一格跟着留空，不进未填
+BLANK_DERIVED = "{cell} 用到的 {ref} 按 {clause} 留空，这一格跟着留空"
 
 
 def blanks(t):
@@ -2667,7 +2702,7 @@ def blanks(t):
             for j, c in enumerate(sh.columns):
                 if (src, j) in cb:
                     out.append(BLANK_ITEM.format(label=label, where=where, key=c.key, title=c.title, clause=cb[(src, j)]))
-    return out
+    return out + blanks_derived(t)
 
 
 # ---------------------------------------------------------------- r19（功能清单 B3）：导出时标黄的格
