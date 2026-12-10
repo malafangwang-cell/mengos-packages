@@ -736,7 +736,7 @@ def _unmet(c):
     """这条核对项算不算“未满足”——与 failed_items 同一口径：结论为不过，整类的不带 na。"""
     if c["verdict"] != "fail":
         return False
-    return c.get("kind") in ("cell", "text") or not c.get("na")
+    return not c.get("na")      # 2.7.8（引-20）：cell、text 也可能带 na（缺数核不了），不算未满足
 
 
 def _unmet_count(c):
@@ -855,7 +855,7 @@ def _expr_closure(t, sh, ri, j, acc, seen=None):
         _expr_closure(t, sh, ri, jj, acc, seen)
 
 
-def _eval_expr(t, expr, reads=None, nodes=None):
+def _eval_expr(t, expr, reads=None, nodes=None, empty=None):
     """算式里的格换成值，再按四则与函数求值。返回 (Decimal, None) 或 (None, 说明)。
     r19（功能清单 A1）：与格公式同一个解析器与求值器（formula.py），格按 model.locate 找；函数表同格公式（含 sqrt）。
     reads 给一个集合时收进算式读到的格 {(表序号, 行序号, 列序号)}。"""
@@ -901,6 +901,8 @@ def _eval_expr(t, expr, reads=None, nodes=None):
         return None, "算式里除数为零"
     except F.RefError as err:
         if err.kind == "empty":
+            if empty is not None:
+                empty.append(err.loc)      # 2.7.8（引-20）：缺数，调用方按“这次不适用”处理
             o = t.book[err.loc[1]]
             return None, f"{cell_label(t, o, err.loc[2], err.loc[3])} 还是空的"
         return None, f"“{err.addr}”这一格不是数（现为“{err.detail}”）"
@@ -1011,12 +1013,15 @@ def _cell_check0(t, line, src):
             tol = Decimal(m.group(1))
             right = right[:m.start()].strip()
         nodes = []
-        want, why2 = _eval_expr(t, right, reads, nodes)
+        empty = []
+        want, why2 = _eval_expr(t, right, reads, nodes, empty)
         # r20（补一 D3、D4）：两种特别的核对项，判法照旧，只在回执里记一笔、改未过时的话——
         #   restates：被核的格是格公式，且核对项的算式就是这个格公式（对它恒真，只防把算出来的格改成直接写的数）；
         #   self：核对项的算式读到被核的那一格自己（如 floor(这一格)），是在查这一格像不像话，不是给它一个新值。
         node0 = at[0].expr_nodes.get((at[1], at[2])) if at is not None else None
-        if node0 is not None and nodes and _canon(node0) == _canon(nodes[0]):
+        # 2.7.8（引-20）：被核的格写了格公式但上游空而算不出时，它的语法树在 failed_nodes；判“写的是不是这个式子”两处都看
+        fnode = node0 if node0 is not None else (getattr(at[0], "failed_nodes", {}).get((at[1], at[2])) if at is not None else None)
+        if fnode is not None and nodes and _canon(fnode) == _canon(nodes[0]):
             base["restates"] = True
         if at is not None and nodes and any((l[1], l[2], l[3]) == (at[0]._index, at[1], at[2]) for l in F.cell_refs(nodes[0])):
             base["self"] = True
@@ -1024,6 +1029,16 @@ def _cell_check0(t, line, src):
             base["self"] = True          # r21：被核的格找不到时按写法判（算式里写着同一个 表/行/列）
         if node0 is not None:
             base["inputs"] = [_pos(t, t.book[k[0]], k[1], k[2]) for k in _inputs(t, at)]
+        # 2.7.8（引-20，判-16：核写法不核结果）甲：被核的格就是这个算式（同式），写对了，不看值
+        if base.get("restates"):
+            return {**base, "verdict": "pass", "cells": cells()}
+        # 乙（架构组审第 1 稿 12-10）：被核的格什么都没写（没有格公式也没有值），又不是自检类 ⟹ 语句没写，照旧判不过（话不变）
+        blank = why is not None and at is not None
+        if blank and fnode is None and not base.get("self"):
+            return {**base, "verdict": "fail", "message": f"{why}；按规范它应等于 {right}，把这一格改成它", "cells": cells()}
+        # 其余缺数：算式里有格是空的、被核的格是格公式但上游空而算不出、自检类被核的格为空 ⟹ 这次不适用（na，不进残差、不算已过）
+        if empty or blank:
+            return {**base, "verdict": "pass", "na": True, "cells": cells()}
         if why2 is not None:
             return {**base, "verdict": "fail", "message": f"{me} 核不了：{why2}", "cells": cells()}
         # r21：自检类核对项未过时一律不说“把这一格改成它”（它给的不是这一格的新值）
@@ -1048,10 +1063,11 @@ def _cell_check0(t, line, src):
     if len(tpl) >= 2 and tpl[0] == tpl[-1] == '"':
         tpl = tpl[1:-1]
     problems = []
+    empties = []
 
     def fill(m):
         if m.group(1).startswith("="):          # {=算式}：代入算式的值（r17q）
-            v, w = _eval_expr(t, m.group(1)[1:], reads)
+            v, w = _eval_expr(t, m.group(1)[1:], reads, None, empties)
             if w is not None:
                 problems.append(w)
                 return ""
@@ -1059,6 +1075,8 @@ def _cell_check0(t, line, src):
         v, w, at2 = _locate(t, m.group(1))
         if at2 is not None:
             reads.add((at2[0]._index, at2[1], at2[2]))
+        if w is not None and at2 is not None:
+            empties.append((at2[0]._index, at2[1], at2[2]))
         if w is not None:
             problems.append(w)
             return ""
@@ -1069,6 +1087,13 @@ def _cell_check0(t, line, src):
     want = re.sub(r"\{([^{}]+)\}", fill, tpl)
     if (at is not None and (at[0]._index, at[1], at[2]) in reads) or (at is None and _mentions(tpl, left)):
         base["self"] = True              # r21：模板里读到被核的那一格自己，也是自检类
+    # 2.7.8（引-20）：被核的格什么都没写又不是自检类 ⟹ 语句没写，判不过；其余缺数（模板引用的格空、格公式算不出、自检类）⟹ 这次不适用（na）
+    tblank = why is not None and at is not None
+    if tblank and at[0].expr_nodes.get((at[1], at[2])) is None and getattr(at[0], "failed_nodes", {}).get((at[1], at[2])) is None \
+            and not base.get("self"):
+        return {**base, "verdict": "fail", "message": f"{why}；按规范这一格里应有“{tpl}”，把这一格改成含它的写法", "cells": cells()}
+    if empties or tblank:
+        return {**base, "verdict": "pass", "na": True, "cells": cells()}
     if problems:
         return {**base, "verdict": "fail", "message": f"{me} 核不了：{problems[0]}", "cells": cells()}
     tfix = "" if base.get("self") else "，把这一格改成含它的写法"
@@ -1316,7 +1341,7 @@ def failed_items(checks):
              if c.get("kind") not in ("cell", "text") and c["verdict"] == "fail" and not c.get("na")]
     groups, order = {}, []
     for c in checks:
-        if c.get("kind") not in ("cell", "text") or c["verdict"] != "fail":
+        if c.get("kind") not in ("cell", "text") or c["verdict"] != "fail" or c.get("na"):
             continue
         left = c["src"][5:].split("=", 1)[0].strip()
         key = "/".join(left.split("/")[:2])

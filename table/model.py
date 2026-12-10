@@ -310,7 +310,7 @@ class Sheet:
     __slots__ = ("id", "name", "caption", "note", "columns", "rows", "totals", "freeze_cols", "formula_errors",
                  "header_style", "rules", "row_styles", "displays", "raw", "_styles",
                  "row_ids", "exprs", "outline_from", "levels", "group", "subtotals", "merge_rows", "derive",
-                 "layout", "merged", "derive_src", "_spec", "_where", "_index", "expr_nodes", "src", "count_miss", "count_blank", "count_unaud", "formula_dropped", "cell_notes")
+                 "layout", "merged", "derive_src", "_spec", "_where", "_index", "expr_nodes", "failed_nodes", "src", "count_miss", "count_blank", "count_unaud", "formula_dropped", "cell_notes")
 
     def col(self, key):
         return next(c for c in self.columns if c.key == key)
@@ -660,6 +660,7 @@ def _sheet(s, where, i, t, used, from_model, build=False) -> Sheet:
     sh._styles = None
     sh._spec, sh._where = s, where
     sh.row_ids, sh.exprs, sh.expr_nodes, sh.src = [], {}, {}, None
+    sh.failed_nodes = {}           # 2.7.8（引-20）：算不出的格公式的语法树 {(行序号, 列序号): node}。只给核对项判“写的是不是这个式子”（_canon 比同式）；不参与求值，格值照旧为空、照旧报未填
     sh.count_blank = {}            # 2.5.2：count 列按规范留空的格 {(入参行序号, 列序号): 条文号}
     sh.count_unaud = set()         # r18l：数量格里没有出处的数 {(入参行序号, 列序号)}，值照进表，标“未严格审计”
     sh.count_miss = set()          # 2.5.1：count 列里不是经 $count 写入的格 {(入参行序号, 列序号)}，值不进表、进未填项（r19 起不再记：直接写的格照收）
@@ -1439,6 +1440,8 @@ def _exprs(t):
         sh.exprs[(loc[2], loc[3])] = (src, None if loc in fail else node)
         if loc in fail:
             sh.expr_nodes.pop((loc[2], loc[3]), None)
+            if node is not None:
+                sh.failed_nodes[(loc[2], loc[3])] = node
 
 
 def _blank_root(t, why):
