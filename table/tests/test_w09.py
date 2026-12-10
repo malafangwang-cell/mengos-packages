@@ -96,6 +96,14 @@ def test_honest_unread_is_not_placeholder():
     assert _placeholder(out, "读数表")["verdict"] == "pass" and "where" not in _placeholder(out, "读数表")
 
 
+def test_honest_unread_with_reason_in_where_is_not_placeholder():
+    """2.8.0（工-13）：drawq 1.9.0 起没读出的行 where 写一句原因，照样不算占位。"""
+    rows = [{"$id": "k1", "name": "列数", "how": "列数.a", "state": "todo", "where": "图纸上没有含“水平交叉层”字样的单元", "value": None},
+            {"$id": "k2", "name": "列数", "how": "列数.b", "state": "read", "where": "主视图 3 处", "value": 33}]
+    out = check(book(rows))
+    assert _placeholder(out, "读数表")["verdict"] == "pass" and "where" not in _placeholder(out, "读数表")
+
+
 def test_placeholder_still_reported_without_receipt_status():
     rows = [{"$id": "k1", "name": "列数", "how": "列数.a", "state": "todo", "where": "", "value": 12},      # 有读数却写 todo：不是回执的“没读出”
             {"$id": "k2", "name": "列数", "how": "待补", "state": "read", "where": "主视图 3 处", "value": 33}]

@@ -121,7 +121,7 @@ def _honest_unread(sh, r, j, v):
     if sorted(c.key for c in sh.columns) != sorted(READINGS_KEYS) or sh.columns[j].key != "state" or v != UNREAD_STATE:
         return False
     k = {c.key: i for i, c in enumerate(sh.columns)}
-    return r[k["value"]] is None and r[k["where"]] in (None, "")
+    return r[k["value"]] is None      # 2.8.0（工-13）：drawq 1.9.0 起 todo 行的 where 写一句没读出的原因，照样算如实标的
 
 
 def builtin(t: Table, optional=None):
