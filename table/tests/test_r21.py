@@ -106,7 +106,7 @@ def test_self_check_never_says_change_this_cell():
             assert c.get("self") is True, (rows, src, c)
             fails += c["verdict"] == "fail"
             assert "把这一格改成它" not in c.get("message", ""), (rows, src, c["message"])
-    assert fails == 15          # 16 种里只有“格公式 2.5 = min(2.5, 5)”通过
+    assert fails == 9           # 2.7.8（引-20）：被核的格为空的自检类这次不适用（na），不再判不过；16 种里另有“格公式 2.5 = min(2.5, 5)”通过
     # 不是自检类的照旧
     c = line1(check(_facts([{"$id": "a", "项名": "x", "值": 2}]), "cell 排布事实/x/值 = 3"))
     assert "self" not in c and c["message"].endswith("按规范它应等于 3，把这一格改成它")
