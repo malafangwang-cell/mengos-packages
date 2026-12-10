@@ -28,6 +28,12 @@
   · sheets 列 sheet=名单表：名单表这一列里写的每个表名，工作簿里都有这张表（按表名或 id，NFKC 去首尾空白后逐字相同）；
       没过时 failed 写“缺表 A、B”。名单表没有数据行时这条不适用（na）。表名不写在核对项里，由名单表给。
   · sheet=* 可加 except=表[,表]：整本类核对项不核这几张表。
+
+2.8.0（工-13，负责人 12-10 10:39：留空的格写明原因）：
+  · result 列A [列B …] reason=理由列 [because=样子一,样子二] [sheet=表|*] [except=表,表]：
+      每一格要么有值，要么这一行的理由列里有一句“<列名>空：<理由>”（几列可合写“列A、列B空：……”）；
+      写了 because= 时理由要合其中一种样子（“…”代表任意字）。只核有没有、合不合样子，不核说得对不对。
+      没过时每格一句，见 RESULT_MISSING。
 """
 from __future__ import annotations
 
@@ -37,12 +43,12 @@ from decimal import Decimal, InvalidOperation
 from xlsxwriter.utility import xl_rowcol_to_cell
 
 import formula as F
-from model import NUMERIC, LocateFail, Table, aggregate, cell_label, dec_str, locate, quantize, squash
+from model import NUMERIC, LocateFail, Table, aggregate, cell_label, dec_str, locate, quantize, row_name, squash
 from render import display
 
 MAX_LINES = 300
-KINDS = ("columns", "order", "rows", "unique", "nonempty", "range", "total", "sorted", "match", "sum_equal", "optional", "sheets")
-PARAMS = ("min", "max", "sheet", "tol", "sum", "avg", "count", "key", "against", "from", "by", "where", "except")
+KINDS = ("columns", "order", "rows", "unique", "nonempty", "range", "total", "sorted", "match", "sum_equal", "optional", "sheets", "result")
+PARAMS = ("min", "max", "sheet", "tol", "sum", "avg", "count", "key", "against", "from", "by", "where", "except", "reason", "because")
 MAX_PROBLEMS = 200
 PLACEHOLDER = re.compile(r"待补|待定|待填|TODO|TBD|XXX|？？|\?\?|…{2,}|\.{6,}", re.IGNORECASE)
 MAX_WHERE = 20
@@ -315,7 +321,7 @@ def run_checks(t: Table, expect):
 # 2.6.8（09 LP-16a、17 TL-21a 补句，立法者 2026-12-02「同意」）：整本类核对项（sheet=*）以每张表为对象逐张判适用——没有数据行的表，
 #   这条对它不适用，不计入该条的结论（见 _whole_book）；核对范围里的表（有这几列的表）全都没有数据行时，整条标 na。
 #   不因一张按要求只留表头的空表，使整条成为 unknown。
-_NA_CONTENT = ("nonempty", "unique", "range", "total", "sorted", "sheets")   # 2.7.6：sheets 的名单表没有数据行 ⟹ 不适用
+_NA_CONTENT = ("nonempty", "unique", "range", "total", "sorted", "sheets", "result")   # 2.7.6：sheets 的名单表没有数据行 ⟹ 不适用
 
 
 def _not_applicable(t, kind, names, params, flags):
@@ -347,6 +353,8 @@ def _one(t, line, src, kind, names, params, flags):
         return {**base, "verdict": "pass", "reason": "这些列按规定可以整列为空：" + "、".join(names)}
     if "except" in params and params.get("sheet") != "*":
         raise ExpectError("except= 只和 sheet=* 一起用", line)
+    if kind == "result":
+        return _result(t, line, names, params, base)
     if params.get("sheet") == "*":
         return _whole_book(t, line, src, kind, names, params, flags, base)
     if kind in ("match", "sum_equal"):
@@ -436,6 +444,93 @@ def _one(t, line, src, kind, names, params, flags):
         return {**base, "verdict": "fail" if bad else "pass",
                 **({"where": bad[:MAX_WHERE], "reason": "这些格子破坏了顺序"} if bad else {})}
     raise AssertionError(kind)
+
+
+# 2.8.0（工-13，负责人 12-10 10:39、10:40）：每一格要么有值，要么这一行的理由列里有一句“<列名>空：<理由>”。
+#   理由的样子由核对项的 because= 给（几种用“,”隔开，“…”代表任意字），工具不内置哪种理由算数；只核有没有、合不合给的样子，不核说得对不对。
+#   一句里可以几列合写：“图纸号、规格、材质空：……”。句与句用“；”“;”“。”或换行隔开。
+# 没过时给模型的话（每格一句）。新句待架构组审、负责人逐字签
+RESULT_MISSING = "{row} 的 {col} 还没有结果：没有值，{reason}里也没有写{because}的理由"
+RESULT_ANY = "这一格为什么空"
+RESULT_ROWS_KEY = "_result_rows"   # 没过的格的句子（只给 failed_items 用；回执里不带）
+RESULT_USAGE = "写成：result 列A 列B … reason=理由列 [because=理由一,理由二]"
+_SENT_SPLIT = re.compile(r"[；;。\n]+")
+
+
+def _blank(v):
+    return v is None or (isinstance(v, str) and v.strip() == "")
+
+
+def _because_res(spec):
+    if spec is None:
+        return None
+    pats = [x.strip() for x in spec.split(",") if x.strip()]
+    return [(p, re.compile("".join(".*" if ch == "…" else re.escape(ch) for ch in p.replace("……", "…")) )) for p in pats]
+
+
+def _reasoned(text, title, because):
+    """理由列 text 里有没有一句说 title 这一列空、理由合 because。"""
+    if _blank(text):
+        return False
+    want = _norm_text(title)
+    for sent in _SENT_SPLIT.split(str(text)):
+        sent = _norm_text(sent)
+        if "空:" not in sent and "空：" not in sent:
+            continue
+        head, _, why = sent.replace("空:", "空：").partition("空：")
+        if want not in [_norm_text(x) for x in re.split(r"[、,，]", head)]:
+            continue
+        why = why.strip()
+        if not why:
+            continue
+        if because is None or any(r.fullmatch(why) for _, r in because):
+            return True
+    return False
+
+
+def _result(t, line, names, params, base):
+    """2.8.0：列A、列B…每一格要么有值，要么 reason= 列里有一句“<列名>空：<理由>”。"""
+    if not names or "reason" not in params:
+        raise ExpectError("result 的写法不对", line, RESULT_USAGE)
+    rname = params["reason"]
+    if any(squash(n) == squash(rname) for n in names):
+        raise ExpectError("理由列不能也写在要核的列里", line, RESULT_USAGE)
+    because = _because_res(params.get("because"))
+    if params.get("because") is not None and not because:
+        raise ExpectError("because= 后面要写理由的样子", line, RESULT_USAGE)
+    allnames = [rname] + names
+    if params.get("sheet") == "*":
+        targets = _whole_book_scope(t, allnames, params)
+        if not targets:
+            return {**base, "verdict": "fail", "where": allnames, "reason": "没有哪张表有这些列"}
+        if any(sh.rows for sh, _ in targets):
+            targets = [(sh, cs) for sh, cs in targets if sh.rows]
+    else:
+        sh, err = _sheet_of(t, params, line)
+        if sh is None:
+            return {**base, "verdict": "fail", "reason": err, MISSING_SHEET_KEY: params["sheet"]}
+        cs, missing = _cols(sh, allnames)
+        if missing:
+            return {**base, "verdict": "fail", "where": missing, "reason": "表里没有这些列"}
+        targets = [(sh, cs)]
+    shown = "或".join(f"“{p}”" for p, _ in because) if because else ""
+    where, probs, texts = [], [], []
+    for sh, cs in targets:
+        rc, cols = cs[0], cs[1:]
+        rj = sh.columns.index(rc)
+        for ri, r in enumerate(sh.rows):
+            for c in cols:
+                j = sh.columns.index(c)
+                if not _blank(r[j]) or _reasoned(r[rj], c.title, because):
+                    continue
+                where.append(_cell(sh, ri, j))
+                probs.append(_prob(sh, ri, base["src"], None, "有值或有理由", c))
+                texts.append(RESULT_MISSING.format(row=f"{sh.name}/{row_name(t, sh, ri)}", col=c.title, reason=rc.title,
+                                                   because=shown or RESULT_ANY))
+    if not texts:
+        return {**base, "verdict": "pass"}
+    return {**base, "verdict": "fail", "where": where[:MAX_WHERE], "actual": len(texts),
+            "reason": f"{len(texts)} 格既没有值也没有理由", "problems": probs[:MAX_PROBLEMS], RESULT_ROWS_KEY: texts}
 
 
 def _listed_sheets(t, line, sh, names, base):
@@ -1021,7 +1116,7 @@ def contract_checks(checks):
 
 def public_checks(checks):
     """回执里的 checks：去掉只给 failed_items 用的内部记号，条目与 2.6.3 逐字相同。"""
-    internal = (MISSING_SHEET_KEY, ORDER_KEY, NO_ROWS_SHEET_KEY, LISTED_MISSING_KEY)
+    internal = (MISSING_SHEET_KEY, ORDER_KEY, NO_ROWS_SHEET_KEY, LISTED_MISSING_KEY, RESULT_ROWS_KEY)
     return [{k: v for k, v in c.items() if k not in internal} if any(k in c for k in internal) else c for c in checks]
 
 
@@ -1045,6 +1140,12 @@ def _whole_fail_text(c):
     s = _fail_head(c)
     if c.get(MISSING_SHEET_KEY) is not None:
         s += FAIL_DETAIL.format(detail=FAIL_MISSING_SHEET.format(sheet=c[MISSING_SHEET_KEY]))
+    elif c.get(RESULT_ROWS_KEY):
+        rows = c[RESULT_ROWS_KEY]
+        d = FAIL_CELL_JOIN.join(rows[:FAIL_WHERE_MAX])
+        if len(rows) > FAIL_WHERE_MAX:
+            d += FAIL_WHERE_MORE.format(n=len(rows))
+        s += FAIL_DETAIL.format(detail=d)
     elif c.get(LISTED_MISSING_KEY):
         s += FAIL_DETAIL.format(detail=FAIL_MISSING_SHEET.format(sheet=FAIL_WHERE_SEP.join(c[LISTED_MISSING_KEY])))
     elif c.get("kind") == "rows" and isinstance(c.get("actual"), int) and isinstance(c.get("expected"), dict):

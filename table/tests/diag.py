@@ -101,6 +101,15 @@ def card_w13_edits():
     return [(MR.CHECK_EXPECT_W13, "")]
 
 
+def card_280_edits():
+    """2.8.0（工-13）卡上改字：期望清单说明多一句 result：[(新, 旧)]，用来把卡还原成 2.7.9。"""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+    import make_registration as MR
+    return [(MR.CHECK_EXPECT_280, "")]
+
+
 def card_w15_edits():
     """2.7.7（工-13 引-15）卡上改字：表 id 的那一句：[(新, 旧)]，用来把卡还原成 2.7.6。"""
     import sys
