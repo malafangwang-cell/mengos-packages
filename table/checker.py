@@ -31,7 +31,7 @@
 
 2.8.0（工-13，负责人 12-10 10:39：留空的格写明原因）：
   · result 列A [列B …] reason=理由列 [because=样子一,样子二] [sheet=表|*] [except=表,表]：
-      每一格要么有值，要么这一行的理由列里有一句“<列名>空：<理由>”（几列可合写“列A、列B空：……”）；
+      每一格要么有值，要么这一行的理由列里有一句“<名>空：<理由>”。只核一列时名不限（2.8.2）；核几列时名要是列名或这一行的名（几列可合写“列A、列B空：……”）；
       写了 because= 时理由要合其中一种样子（“…”代表任意字）。只核有没有、合不合样子，不核说得对不对。
       没过时每格一句，见 RESULT_MISSING。
 """
@@ -470,17 +470,20 @@ def _because_res(spec):
             for p in pats]
 
 
-def _reasoned(text, title, because):
-    """理由列 text 里有没有一句说 title 这一列空、理由合 because。"""
+def _reasoned(text, heads, because):
+    """理由列 text 里有没有一句“<名>空：<理由>”、理由合 because。heads 为 None ⟹ 名不限；否则名要在 heads 里（几列合写时其中之一）。
+    2.8.2（工-13，架构组 12-10 15:10）：只核一列时名不限——域包里“格名”可以是列名、行的项名，或照上游那一格写的上游的名。"""
     if _blank(text):
         return False
-    want = _norm_text(title)
+    want = None if heads is None else {_norm_text(h) for h in heads if h}
     for sent in _SENT_SPLIT.split(str(text)):
         sent = _norm_text(sent)
         if "空:" not in sent and "空：" not in sent:
             continue
         head, _, why = sent.replace("空:", "空：").partition("空：")
-        if want not in [_norm_text(x) for x in re.split(r"[、,，]", head)]:
+        if not head.strip():
+            continue
+        if want is not None and not want & {_norm_text(x) for x in re.split(r"[、,，]", head)}:
             continue
         why = why.strip()
         if not why:
@@ -523,7 +526,8 @@ def _result(t, line, names, params, base):
         for ri, r in enumerate(sh.rows):
             for c in cols:
                 j = sh.columns.index(c)
-                if not _blank(r[j]) or _reasoned(r[rj], c.title, because):
+                heads = None if len(cols) == 1 else (c.title, row_name(t, sh, ri))
+                if not _blank(r[j]) or _reasoned(r[rj], heads, because):
                     continue
                 where.append(_cell(sh, ri, j))
                 probs.append(_prob(sh, ri, base["src"], None, "有值或有理由", c))

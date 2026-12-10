@@ -534,7 +534,7 @@ BUILD = {
 CHECK_EXPECT_W13 = ("sheets 列 sheet=名单表（名单表这一列里写的每个表名，工作簿里都要有这张表；缺的表逐个报出）；"
                     "sheet=* 可加 except=表,表（这几张表不核）。")
 # 2.8.0（工-13，负责人 12-10 10:39、10:40）：result。新句待架构组审、负责人逐字签
-CHECK_EXPECT_280 = ("result 列 … reason=理由列 [because=样子,样子]（每一格要么有值，要么这一行理由列里有一句“列名空：理由”，几列可合写“列A、列B空：……”；"
+CHECK_EXPECT_280 = ("result 列 … reason=理由列 [because=样子,样子]（每一格要么有值，要么这一行理由列里有一句“名空：理由”；只核一列时名不限，核几列时名写列名或这一行的名，几列可合写“列A、列B空：……”；"
                     "写了 because= 时理由要合其中一种样子，“…”代表任意字；只核有没有、合不合样子）；")
 CHECK_EXPECT_ADD = ("2.2.0 起：sheet=* 管整本工作簿（nonempty、range 逐表核，unique 各表合起来查重）；"
                     "match 列 sheet=目标表 key=键列 against=表,表 [where=列:值]（按键比一列，如各分部的主件与总清单一致）；"
