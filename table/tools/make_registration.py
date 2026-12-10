@@ -15,6 +15,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from model import COLOR_NAMES, COUNT_KEY, DATE_FORMATS, DISPLAY_KEY, EXPR_KEY, ID_KEY, MAX_LEVEL, MAX_RULES, NUMBERINGS, ROW_KINDS  # noqa: E402  闭集与代码同一处定义
 ID = {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,31}$"}
+# 2.7.7（工-13 引-15）：表的 id（sheets[].id、sheet_order、derive.from）中文也收；与 model.SHEET_ID_RE 同一规则
+# 卡上的说法（给模型看，待架构组审、负责人逐字签）；2.7.6 原句 SHEET_ID_DESC_276
+SHEET_ID_DESC_276 = "id 必填（字母、数字、下划线，供后续修改时定位这张表）。"
+SHEET_ID_DESC = "id 必填（可以用中文，照表名写也行；不能有空格和 / . , * = 引号；供后续修改时定位这张表）。"
+SHEET_ID = {"type": "string", "pattern": "^[^\\s/.,*=\"“”]{1,64}$"}
 CELL_PLAIN = {"type": ["string", "number", "boolean", "null"]}
 # 2.2.0 G17：输入列的格可以是保留的式 {"$expr": 式}（08 PD-1e v0.2.98、17 TL-30b；在 rows 这一层写 "x-mengos-expr": true）
 EXPR = {"type": "object", "required": [EXPR_KEY], "additionalProperties": False,
@@ -62,7 +67,7 @@ STRUCT_PROPS = {     # 2.2.0 G7–G9：都是设计参数，不是数据字段�
         "join": {"type": "array", "maxItems": 50, "items": COLREF}}},
 }
 DERIVE = {"type": "object", "required": ["from", "by"], "additionalProperties": False, "properties": {
-    "from": {"type": "array", "minItems": 1, "maxItems": 20, "items": ID}, "where": {"type": "string", "minLength": 1, "maxLength": 500},
+    "from": {"type": "array", "minItems": 1, "maxItems": 20, "items": SHEET_ID}, "where": {"type": "string", "minLength": 1, "maxLength": 500},
     "by": COLREFS, "agg": {"type": "object", "maxProperties": 200, "additionalProperties": {"const": "sum"}}}}
 ROW_STYLES = {"type": "array", "maxItems": len(ROW_KINDS), "items": {
     "type": "object", "required": ["kind"], "additionalProperties": False,
@@ -169,7 +174,7 @@ TABLE_DESC = (
 )
 TABLE_DESC_BUILD = (
     "table：一张或几张数据表。title 标题。单张表直接写 columns 与 rows；几张表写 sheets，"
-    "每张 {id, name 表名（最多 31 个字符）, columns, rows, totals, caption, note}，id 必填（字母、数字、下划线，供后续修改时定位这张表）。"
+    "每张 {id, name 表名（最多 31 个字符）, columns, rows, totals, caption, note}，" + SHEET_ID_DESC + ""
     "columns 按顺序列出各列：title 列标题（必填，只写名称，单位写进 unit）、key（可选，字母、数字、下划线，公式里用它引用这一列）、"
     "type（text 文字 / integer 整数 / number 数 / money 金额 / percent 百分比 / date 日期 / bool 是否；不写时按内容推断，建议都写上；"
     "被公式或合计引用的列必须写 type，只做 count 的列也要写 type（text 即可））、"
@@ -374,7 +379,7 @@ def table_def(build=False):
     rows = ROWS_BUILD if build else ROWS
     sheet_props = {**SHEET_PROPS, "rows": rows}
     sheet = {"type": "object", "required": ["id"] if build else ["columns"], "additionalProperties": False,
-             "properties": {"id": ID, "name": {"type": "string", "maxLength": 200}, **sheet_props, "derive": DERIVE,
+             "properties": {"id": SHEET_ID, "name": {"type": "string", "maxLength": 200}, **sheet_props, "derive": DERIVE,
                             "sources": {"type": "array", "maxItems": 100, "items": {"type": "string", "maxLength": 1000},
                                         "description": "写在这里也行，并入整张表的 sources"},
                             "assumptions": {"type": "array", "maxItems": 100, "items": {"type": "string", "maxLength": 1000},
@@ -400,7 +405,7 @@ def table_def(build=False):
             "date": {"type": "string", "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$"},
             "version": {"type": "string", "maxLength": 200}}},
         "sheets": sheets,
-        "sheet_order": {"type": "array", "maxItems": 20, "items": ID, "description": "表的次序（表 id 的数组）；没列进去的表排在后面"},
+        "sheet_order": {"type": "array", "maxItems": 20, "items": SHEET_ID, "description": "表的次序（表 id 的数组）；没列进去的表排在后面"},
         **sheet_props,
         "sources": {"type": "array", "maxItems": 100, "items": {"type": "string", "maxLength": 1000}},
         "assumptions": {"type": "array", "maxItems": 100, "items": {"type": "string", "maxLength": 1000}},

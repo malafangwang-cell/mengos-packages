@@ -356,7 +356,8 @@ ADDED_FN_210 = ["formula", "none"]
 def _strip_210(node):
     """去掉 2.1.0 新增的可选字段、枚举值、行里的 $style 保留键，与新增的说明句。2.5.0 起先换回 oneOf 两支、去 $count（strip250）。"""
     from strip250 import strip_250
-    node = strip_250(node)
+    from diag import strip_277
+    node = strip_250(strip_277(node))   # 2.7.7（工-13 引-15）：表 id 规则先换回
     import importlib.util
     spec = importlib.util.spec_from_file_location("mr", ROOT / "tools" / "make_registration.py")
     mr = importlib.util.module_from_spec(spec)

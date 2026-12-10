@@ -53,6 +53,11 @@ DATE_FORMATS = {"YYYY-MM-DD": ("yyyy-mm-dd", "{y:04d}-{m:02d}-{d:02d}"), "YYYY/M
 MAX_RULES = 50
 MAX_FLOAT_WARN = 20           # G4：每列最多点名这么多格，其余合成一句
 KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,31}$")
+# 2.7.7（工-13 引-15，架构组 12-10 定甲）：表的 id 中文也收；只不收会和引用写法打架的字符。
+#   build 里 id 仍必填：引擎带 base 改表时按表 id 对位合并（入参签名 x-mengos-merge by-id），省掉要先改引擎的合并，另报
+#   （空白、/ 是“表/行/列”的分隔，. 是“表id.列”的分隔，, 分隔表名单，* 是整本，= 与引号是核对项的写法）
+SHEET_ID_RE = re.compile(r"^[^\s/.,*=\"“”]{1,64}$")
+SHEET_ID_RULE = "表的 id 最多 64 个字，中文也行（可以照表名写），不能有空格和 / . , * = 引号"
 SHEET_BAD = re.compile(r"[\[\]:*?/\\]")
 MAX_SHEETS = 20
 MAX_COLS = 200
@@ -662,8 +667,8 @@ def _sheet(s, where, i, t, used, from_model, build=False) -> Sheet:
     sh.outline_from = sh.levels = sh.group = sh.merge_rows = sh.derive = None
     sh.subtotals, sh.layout, sh.merged, sh.derive_src = [], [], [], {}
     sid = s.get("id")
-    if sid is not None and (not isinstance(sid, str) or not KEY_RE.match(sid)):
-        raise BadInput("id 由字母、数字、下划线组成，字母或下划线开头，最多 32 个字符", f"{where}.id")
+    if sid is not None and (not isinstance(sid, str) or not SHEET_ID_RE.match(sid)):
+        raise BadInput(SHEET_ID_RULE, f"{where}.id")
     sh.id = sid
     sh.name = _sheet_name(s.get("name"), i, used, t, where)
     sh.caption = _str(s.get("caption"), f"{where}.caption", 500)

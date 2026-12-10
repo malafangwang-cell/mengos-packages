@@ -33,9 +33,12 @@ EXCEL_FUNC = {"round": "ROUND", "abs": "ABS", "sqrt": "SQRT", "min": "MIN", "max
 DISCONTINUOUS = ("roundup", "rounddown", "ceiling", "floor")
 CMP = (">=", "<=", "<>", "!=", "==", ">", "<", "=")
 CMP_NORM = {"!=": "<>", "==": "="}
-TOKEN = re.compile(r"\s*(?:(?P<num>\d+(?:\.\d+)?%?)|(?P<str>\"[^\"]*\"|“[^”]*”)|(?P<ref>@\w+(?:/\w+)?\.\w+)"
+TOKEN = re.compile(r"\s*(?:(?P<num>\d+(?:\.\d+)?%?)|(?P<str>\"[^\"]*\"|“[^”]*”)|(?P<ref>@[\w、]+(?:/\w+)?\.\w+)"
                    r"|(?P<qid>[^\W\d]\w*\.\w+)|(?P<id>[^\W\d][\w]*)"
                    r"|(?P<cmp>>=|<=|<>|!=|==|>|<|=)|(?P<op>[-+*/(),]))", re.UNICODE)
+# 2.7.7（工-13 引-15）：表的 id 中文也收，可以数字开头、带顿号（如“01立柱”“04吊梁、天轨”）。跨表汇总的“表id.列”认这样的 id；
+#   只在原写法认不了时（id 数字开头或带顿号）才走这条，其余照旧（1.5 这类数不受影响：左边要有非数字的字）
+WIDE_QID = re.compile(r"(?=[\w、]*[^\W\d])[\w、]+\.[^\W\d]\w*", re.UNICODE)
 DATE_LIT = re.compile(r"^(\d{4})-(\d{1,2})-(\d{1,2})$")
 # 2.6.7（mengosv2 实验-残差口径对照 §17.7，立法者 2026-12-02「同意。」）：可用函数清单由上面的函数表生成，不再手写；
 #   次序同函数表（FUNCS、AGG、XFUNCS）。报错原文“不认识的函数 …（可用：…）”、未填项句末“；可用函数：…”、表格卡上的清单都取这里。
@@ -91,6 +94,11 @@ def tokenize(src: str):
         if pm and not all(_NUMSEG.match(seg) for seg in pm.group(0).split("/")):
             out.append(("path", pm.group(0)))
             i = pm.end()
+            continue
+        wq = WIDE_QID.match(s, i)
+        if wq and (s[i].isdigit() or "、" in wq.group(0).split(".", 1)[0]):
+            out.append(("qid", wq.group(0)))
+            i = wq.end()
             continue
         m = TOKEN.match(s, i)
         if not m or m.end() == i:

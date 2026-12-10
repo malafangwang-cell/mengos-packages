@@ -121,7 +121,7 @@ def _undo_265(s):
     import diag
     j = lambda t: json.dumps(t, ensure_ascii=False)[1:-1]
     s = s.replace('"optional", "sheets", "cell"', '"optional", "cell"')   # 2.7.6（工-13 引-8）：能力声明的 kinds 多一个 sheets
-    for new, old in diag.card_w13_edits() + diag.card_w09_edits() + diag.card_272_edits() + diag.card_269_edits() + diag.card_267_edits() + diag.card_265_edits():   # 2.6.9 引用句定稿、2.6.7 卡上可用函数合成一处，先还原
+    for new, old in diag.card_w15_edits() + diag.card_w13_edits() + diag.card_w09_edits() + diag.card_272_edits() + diag.card_269_edits() + diag.card_267_edits() + diag.card_265_edits():   # 2.6.9 引用句定稿、2.6.7 卡上可用函数合成一处，先还原
         s = s.replace(j(new), j(old))
     return s
 
@@ -137,6 +137,7 @@ def test_tool_card_text_unchanged_only_output_schema_gains_na():
             u = copy.deepcopy(u)
             assert u["verify"]["report"].pop("na") == "/na"
         d = {"sig": sig, "desc": u.get("description"), "card": {k: v for k, v in u.items() if k not in ("signature", "version")}}
+        d = __import__("diag").strip_277(d)        # 2.7.7（工-13 引-15）：表 id 的 pattern 与那一句先换回 2.7.6
         s = json.dumps(d, ensure_ascii=False, sort_keys=True)
         s = _undo_265(s)                           # 2.6.5（§3.1 K1–K5、§3.2 S 句进入参说明）：去掉这几处改字后与 2.6.1 逐字节相同
         if u["tool_id"] == "table.build":          # 2.6.3 修法 E：build 卡只多分工一句，去掉它与 2.6.1 逐字节相同

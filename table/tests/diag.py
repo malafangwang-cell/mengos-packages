@@ -101,6 +101,32 @@ def card_w13_edits():
     return [(MR.CHECK_EXPECT_W13, "")]
 
 
+def card_w15_edits():
+    """2.7.7（工-13 引-15）卡上改字：表 id 的那一句：[(新, 旧)]，用来把卡还原成 2.7.6。"""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+    import make_registration as MR
+    return [(MR.SHEET_ID_DESC, MR.SHEET_ID_DESC_276)]
+
+
+def strip_277(node):
+    """2.7.7（工-13 引-15）：入参签名里表 id 的 pattern 换回 2.7.6 的英文 id 规则，表 id 那一句换回原句。"""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+    import make_registration as MR
+    if node == MR.SHEET_ID:
+        return dict(MR.ID)
+    if isinstance(node, dict):
+        return {k: strip_277(v) for k, v in node.items()}
+    if isinstance(node, list):
+        return [strip_277(x) for x in node]
+    if isinstance(node, str) and MR.SHEET_ID_DESC in node:
+        return node.replace(MR.SHEET_ID_DESC, MR.SHEET_ID_DESC_276)
+    return node
+
+
 def card_272_edits():
     """2.7.2 卡上改字（TB-3 单格引用写法、TB-4 样式 editable 两句）：[(新, 旧)]，用来把卡还原成 2.7.1 的原句、比对更早的钉值。"""
     import sys
