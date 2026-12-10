@@ -80,3 +80,13 @@ def test_missing_reason_column_fails():
     src = "result 图纸号 reason=理由 sheet=总清单"
     c = one(check(book([{"产品名称": "立柱"}]), src), src)
     assert c["verdict"] == "fail" and c["where"] == ["理由"]
+
+
+def test_three_kinds_of_reason_including_contradiction():
+    bec = "because=图纸上没有…,规格库…没有…,…有矛盾，不能给数"
+    src = f"result 数量 reason=备注 {bec} sheet=总清单"
+    ok = check(book([{"产品名称": "立柱", "备注": "数量空：数量.a是4，数量.b是6，有矛盾，不能给数"}]), src)
+    assert one(ok, src)["verdict"] == "pass"
+    bad = check(book([{"产品名称": "立柱", "备注": "数量空：读不出来"}]), src)
+    assert bad["failed"] == [f"核对项“{src}”未满足：总清单/立柱 的 数量 还没有结果：没有值，备注里也没有写"
+                             "“图纸上没有…”或“规格库…没有…”或“…有矛盾，不能给数”的理由"]

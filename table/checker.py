@@ -465,7 +465,9 @@ def _because_res(spec):
     if spec is None:
         return None
     pats = [x.strip() for x in spec.split(",") if x.strip()]
-    return [(p, re.compile("".join(".*" if ch == "…" else re.escape(ch) for ch in p.replace("……", "…")) )) for p in pats]
+    # 理由句按 NFKC 比（全角逗号等与半角同），样子的各段同样 NFKC 后再比；“…”在 NFKC 前先拆开
+    return [(p, re.compile(".*".join(re.escape(_norm_text(x)) if x.strip() else "" for x in p.replace("……", "…").split("…"))))
+            for p in pats]
 
 
 def _reasoned(text, title, because):
