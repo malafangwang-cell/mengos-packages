@@ -46,9 +46,9 @@ def test_missing_or_wrong_kind_of_reason_fails_one_sentence_per_cell():
     because = "“图纸上没有…”或“规格库…没有…”"
     assert out["failed"] == [
         f"核对项“{SRC}”未满足："
-        f"总清单/立柱 的 规格 还没有结果：没有值，备注里也没有写{because}的理由；"
-        f"总清单/螺栓 的 图纸号 还没有结果：没有值，备注里也没有写{because}的理由；"
-        f"总清单/横梁 的 数量 还没有结果：没有值，备注里也没有写{because}的理由"]
+        f"总清单/立柱 的 规格 还没有结果：没有值，备注里也没有一句“规格空：<理由>”，理由要写成{because}的样子；"
+        f"总清单/螺栓 的 图纸号 还没有结果：没有值，备注里也没有一句“图纸号空：<理由>”，理由要写成{because}的样子；"
+        f"总清单/横梁 的 数量 还没有结果：没有值，备注里也没有一句“数量空：<理由>”，理由要写成{because}的样子"]
     assert all("_result_rows" not in x for x in out["all"])
 
 
@@ -57,7 +57,7 @@ def test_without_because_any_reason_counts():
     ok = check(book([{"产品名称": "立柱", "备注": "规格空：随便什么"}]), src)
     assert one(ok, src)["verdict"] == "pass"
     bad = check(book([{"产品名称": "立柱", "备注": "规格空："}]), src)
-    assert bad["failed"] == [f"核对项“{src}”未满足：总清单/立柱 的 规格 还没有结果：没有值，备注里也没有写这一格为什么空的理由"]
+    assert bad["failed"] == [f"核对项“{src}”未满足：总清单/立柱 的 规格 还没有结果：没有值，备注里也没有一句“规格空：<理由>”"]
 
 
 def test_whole_book_and_no_rows_na():
@@ -88,5 +88,5 @@ def test_three_kinds_of_reason_including_contradiction():
     ok = check(book([{"产品名称": "立柱", "备注": "数量空：数量.a是4，数量.b是6，有矛盾，不能给数"}]), src)
     assert one(ok, src)["verdict"] == "pass"
     bad = check(book([{"产品名称": "立柱", "备注": "数量空：读不出来"}]), src)
-    assert bad["failed"] == [f"核对项“{src}”未满足：总清单/立柱 的 数量 还没有结果：没有值，备注里也没有写"
-                             "“图纸上没有…”或“规格库…没有…”或“…有矛盾，不能给数”的理由"]
+    assert bad["failed"] == [f"核对项“{src}”未满足：总清单/立柱 的 数量 还没有结果：没有值，备注里也没有一句“数量空：<理由>”，"
+                             "理由要写成“图纸上没有…”或“规格库…没有…”或“…有矛盾，不能给数”的样子"]

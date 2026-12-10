@@ -261,7 +261,7 @@ def infer_type(values):
 # ---------------------------------------------------------------- 结构
 class Column:
     __slots__ = ("key", "title", "type", "unit", "decimals", "formula", "node", "align", "width", "inferred",
-                 "style", "date_format", "thousands", "numbering", "identifier", "required", "count", "alias")
+                 "style", "date_format", "thousands", "numbering", "identifier", "required", "count", "alias", "by_expr")
 
     def to_json(self):
         o = {"key": self.key, "title": self.title, "type": self.type}
@@ -762,6 +762,7 @@ def _column_types(s, sh, where, raw_rows):
         if c.type is None and any(_is_expr(r[j]) for r in raw_rows):
             c.type = "number"                 # r19：有格公式而没写 type 的列按数（原先整件拒）
             c.inferred = True
+            c.by_expr = "auto" if c.align is None else "keep"   # 2.8.4：只因有格公式才按数的列；格公式都只是引用文字列的一格时改按文字（_copy_columns）
         if c.type is None and s.get("derive") is not None and c.formula is None:
             c.type = None                     # 留到生成行以后再定（_derive_rows）
             continue
@@ -1278,6 +1279,55 @@ class _Cycle(Exception):
         self.loc = loc
 
 
+_COPY_NONE = object()
+
+
+def _copy_columns(t, nodes):
+    """2.8.4：没写 type、只因有格公式才按数的列（by_expr），它的格公式全都只写一个引用、引的都是文字列的格，
+    别的格是空的或文字 ⟹ 这一列改按文字（照抄列）。实际写法里分部表的列都不写 type，整列引用总清单同一行（乙组底子 run）。
+    引的列自己也是照抄列时跟着定（反复到不再变）；有一格写不通、引的是数值列、或不止一个引用 ⟹ 不动，照旧按数。"""
+    cand = [(sh, j, c) for sh in t.sheets for j, c in enumerate(sh.columns) if getattr(c, "by_expr", False) and c.type == "number"]
+    changed = True
+    while changed:
+        changed = False
+        for sh, j, c in cand:
+            if c.type != "number":
+                continue
+            ok = True
+            for ri, r in enumerate(sh.rows):
+                if (ri, j) in sh.exprs:
+                    n = nodes.get(("cell", sh._index, ri, j), (None,))[0]
+                    if n is None or n[0] != "pref" or t.book[n[1][1]].columns[n[1][3]].kind != "text":
+                        ok = False
+                        break
+                elif not (r[j] is None or (isinstance(r[j], str) and _looks(r[j]) in (None, "text"))):
+                    ok = False
+                    break
+            if ok:
+                c.type = "text"
+                if c.by_expr == "auto":
+                    c.align = "left"
+                changed = True
+
+
+def _copy_ref(t, node, get):
+    """2.8.4（PK 赛工具问题一，负责人 12-10 19:36）：文字列的格公式只写一个“表名/行名/列名”时，原样带出被引那一格。
+    被引的格是文字 ⟹ 照抄（原先报“不是数”）；是数 ⟹ 返回 _COPY_NONE，照旧走求值（写法、位数与原来相同）；
+    是空的：被引的也是文字列 ⟹ 这一格跟着空、不算没算出（没有可抄的字）；被引的是数值列 ⟹ 照旧报所引的格是空的。"""
+    tloc, addr = node[1], node[2]
+    try:
+        raw = get(tloc)
+    except _CellFail as cf:
+        raise F.RefError("empty", addr, None, cf.loc) from None
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        if t.book[tloc[1]].columns[tloc[3]].kind == "text":
+            return None
+        raise F.RefError("empty", addr, None, tloc)
+    if isinstance(raw, str):
+        return raw
+    return _COPY_NONE
+
+
 def _exprs(t):
     """整本表的格公式一起算：引用别的格时先算那一格。
     r19（功能清单 A1、A4）：式里可用“表名/行名/列名”指别的格（与核对项同一认法、同一求值器）；
@@ -1321,6 +1371,7 @@ def _exprs(t):
             continue
         nodes[loc] = (node, e)
         sh.expr_nodes[(ri, j)] = node         # 2.3.0：视图发布每格依赖（随动闭包）
+    _copy_columns(t, nodes)
     state, val, stack = {}, {}, []
 
     class Ext:
@@ -1384,8 +1435,12 @@ def _exprs(t):
                     got = Ext.cell(self, l)
                     seen.append((l, got))
                     return got
+            col = sh.columns[loc[3]]
+            copied = _COPY_NONE
             try:
-                v = F.evaluate(node, row, None, loc[2], _Rec())
+                if node[0] == "pref" and col.kind == "text":
+                    copied = _copy_ref(t, node, get)         # 2.8.4：文字列里只写一个引用 ⟹ 原样带出那一格（文字也行）
+                v = None if copied is not _COPY_NONE else F.evaluate(node, row, None, loc[2], _Rec())
             except F.DivZero:
                 v = None
                 fail.setdefault(loc, ("divzero",))
@@ -1396,7 +1451,11 @@ def _exprs(t):
             except F.FormulaError as err:
                 v = None
                 fail.setdefault(loc, ("syntax", e.src, str(err), err.fns))
-            col = sh.columns[loc[3]]
+            if copied is not _COPY_NONE:
+                if loc in fail:
+                    raise _CellFail(loc)
+                val[loc] = copied
+                return copied
             if v is not None:
                 v = quantize(v, None)
                 if col.type == "integer" and v != v.to_integral_value():

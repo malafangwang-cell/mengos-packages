@@ -52,6 +52,7 @@ PARAMS = ("min", "max", "sheet", "tol", "sum", "avg", "count", "key", "against",
 MAX_PROBLEMS = 200
 PLACEHOLDER = re.compile(r"待补|待定|待填|TODO|TBD|XXX|？？|\?\?|…{2,}|\.{6,}", re.IGNORECASE)
 MAX_WHERE = 20
+MAX_RESULT_CELLS = 400      # 2.8.4：result 没过时报给引擎的格数上限（没过的格与它的理由格）
 # 工-09 进模型的话（负责人 2026-12-09 17:28 逐字批）
 # 2.7.5：整列为空、占位字只提醒，不算没过（判-13 十一之二）。src 与 reason 的用字待负责人签
 EMPTY_COL_SRC = "(内置) {name}：有没有整列为空的列"
@@ -450,8 +451,10 @@ def _one(t, line, src, kind, names, params, flags):
 #   理由的样子由核对项的 because= 给（几种用“,”隔开，“…”代表任意字），工具不内置哪种理由算数；只核有没有、合不合给的样子，不核说得对不对。
 #   一句里可以几列合写：“图纸号、规格、材质空：……”。句与句用“；”“;”“。”或换行隔开。
 # 没过时给模型的话（每格一句）。新句待架构组审、负责人逐字签
-RESULT_MISSING = "{row} 的 {col} 还没有结果：没有值，{reason}里也没有写{because}的理由"
-RESULT_ANY = "这一格为什么空"
+# 2.8.4（PK 赛工具问题，丙组取证 run-mxhro5bq-1）：原句只列理由的样子、不说要以“<列名>空：”开头，模型写了“任务没有给…”就以为够了，
+#   原样重交 8 轮以上。新句说出整句的格式。新句待架构组审、负责人逐字签
+RESULT_MISSING = "{row} 的 {col} 还没有结果：没有值，{reason}里也没有一句“{col}空：<理由>”{because}"
+RESULT_BECAUSE = "，理由要写成{shown}的样子"
 RESULT_ROWS_KEY = "_result_rows"   # 没过的格的句子（只给 failed_items 用；回执里不带）
 RESULT_USAGE = "写成：result 列A 列B … reason=理由列 [because=理由一,理由二]"
 _SENT_SPLIT = re.compile(r"[；;。\n]+")
@@ -519,7 +522,7 @@ def _result(t, line, names, params, base):
             return {**base, "verdict": "fail", "where": missing, "reason": "表里没有这些列"}
         targets = [(sh, cs)]
     shown = "或".join(f"“{p}”" for p, _ in because) if because else ""
-    where, probs, texts = [], [], []
+    where, probs, texts, at = [], [], [], []
     for sh, cs in targets:
         rc, cols = cs[0], cs[1:]
         rj = sh.columns.index(rc)
@@ -530,13 +533,19 @@ def _result(t, line, names, params, base):
                 if not _blank(r[j]) or _reasoned(r[rj], heads, because):
                     continue
                 where.append(_cell(sh, ri, j))
+                for k in ((sh._index, ri, j), (sh._index, ri, rj)):
+                    if k not in at:
+                        at.append(k)
                 probs.append(_prob(sh, ri, base["src"], None, "有值或有理由", c))
                 texts.append(RESULT_MISSING.format(row=f"{sh.name}/{row_name(t, sh, ri)}", col=c.title, reason=rc.title,
-                                                   because=shown or RESULT_ANY))
+                                                   because=RESULT_BECAUSE.format(shown=shown) if shown else ""))
     if not texts:
         return {**base, "verdict": "pass"}
     return {**base, "verdict": "fail", "where": where[:MAX_WHERE], "actual": len(texts),
-            "reason": f"{len(texts)} 格既没有值也没有理由", "problems": probs[:MAX_PROBLEMS], RESULT_ROWS_KEY: texts}
+            "reason": f"{len(texts)} 格既没有值也没有理由", "problems": probs[:MAX_PROBLEMS], RESULT_ROWS_KEY: texts,
+            # 2.8.4（PK 赛工具问题二）：没过的格与它那一行的理由格的位置，给引擎判“牵涉到的写入”用（同 cell、text 核对的 cells；不进模型的话）。
+            #   原先 result 不带 cells，引擎找不到是哪一处写入碍了它，只能整版不收
+            "cells": {"reads": [_pos(t, t.book[k[0]], k[1], k[2]) for k in at[:MAX_RESULT_CELLS]]}}
 
 
 def _listed_sheets(t, line, sh, names, base):

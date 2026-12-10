@@ -39,8 +39,8 @@ def test_real_writings_from_run_146():
     assert cs[FACT]["verdict"] == "fail" and cs[FACT]["where"] == ["排布事实!B7", "排布事实!B8"]
     assert cs[LIST]["verdict"] == "fail" and cs[LIST]["where"] == ["总清单!B3", "总清单!B6"]
     shown = "“图纸上没有…”或“规格库…没有…”或“任务没有给…”或“此为非标件，不在规格库，任务也没给图纸号”或“没有读数标准：本规范没有给…”或“…是…，…是…，有矛盾，不能给数”"
-    assert out["failed"][0] == (f"核对项“{FACT}”未满足：排布事实/天轨吊梁1线长 的 值 还没有结果：没有值，缺数原因里也没有写{shown}的理由；"
-                                f"排布事实/标黄数字：未严格审计 的 值 还没有结果：没有值，缺数原因里也没有写{shown}的理由")
+    assert out["failed"][0] == (f"核对项“{FACT}”未满足：排布事实/天轨吊梁1线长 的 值 还没有结果：没有值，缺数原因里也没有一句“值空：<理由>”，理由要写成{shown}的样子；"
+                                f"排布事实/标黄数字：未严格审计 的 值 还没有结果：没有值，缺数原因里也没有一句“值空：<理由>”，理由要写成{shown}的样子")
 
 
 def test_several_columns_still_need_column_or_row_name():
