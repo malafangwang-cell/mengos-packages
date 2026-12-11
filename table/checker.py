@@ -48,7 +48,7 @@ from render import display
 
 MAX_LINES = 300
 KINDS = ("columns", "order", "rows", "unique", "nonempty", "range", "total", "sorted", "match", "sum_equal", "optional", "sheets", "result")
-PARAMS = ("min", "max", "sheet", "tol", "sum", "avg", "count", "key", "against", "from", "by", "where", "except", "reason", "because")
+PARAMS = ("min", "max", "sheet", "tol", "sum", "avg", "count", "key", "against", "from", "by", "where", "except", "reason", "because", "each")
 MAX_PROBLEMS = 200
 PLACEHOLDER = re.compile(r"待补|待定|待填|TODO|TBD|XXX|？？|\?\?|…{2,}|\.{6,}", re.IGNORECASE)
 MAX_WHERE = 20
@@ -304,13 +304,19 @@ def run_checks(t: Table, expect):
                 continue
             if current is not None and "sheet" not in p[2]:
                 p[2]["sheet"] = current
+            if "each" in p[2] and (p[0] != "result" or p[2]["each"] not in ("row", "col")):
+                raise ExpectError("each= 只和 result 一起用，写成 each=row 或 each=col", no, RESULT_USAGE)
             c = _one(t, no, src, *p)
             if _not_applicable(t, *p):
                 c["na"] = True
-            if hint is not None:
-                c["hint"] = hint
-            sheets_of[id(c)] = _param_sheets(t, p[2])
-            checks.append(c)
+            # 2.8.5（实验版）：result … each=row ⟹ 一行一条（各有各的过与不过），引擎照旧按条数进展；
+            #   each=col ⟹ 每张表一列一条（一列里仍按几列一起核的口径：原因句要写格名）；表不在、列不在、没有数据行时照旧只出一条
+            rows = c.pop(RESULT_EACH_KEY, None)
+            for c in (rows if rows and not c.get("na") else [c]):
+                if hint is not None:
+                    c["hint"] = hint
+                sheets_of[id(c)] = c.pop(RESULT_EACH_SHEET_KEY, None) or _param_sheets(t, p[2])
+                checks.append(c)
     return arrange(t, checks, sheets_of), assumptions
 
 
@@ -457,6 +463,9 @@ RESULT_MISSING = "{row} 的 {col} 还没有结果：没有值，{reason}里也�
 RESULT_BECAUSE = "，理由要写成{shown}的样子"
 RESULT_ROWS_KEY = "_result_rows"   # 没过的格的句子（只给 failed_items 用；回执里不带）
 RESULT_USAGE = "写成：result 列A 列B … reason=理由列 [because=理由一,理由二]"
+RESULT_EACH_KEY = "_result_each"            # each=row：按行展开的各条（run_checks 取走）
+RESULT_EACH_SHEET_KEY = "_result_each_sheet"
+RESULT_EACH_SRC = "{src} {what}={name}"     # 展开后每条的要求：原要求 + 这一行（或这一列）
 _SENT_SPLIT = re.compile(r"[；;。\n]+")
 
 
@@ -523,10 +532,17 @@ def _result(t, line, names, params, base):
         targets = [(sh, cs)]
     shown = "或".join(f"“{p}”" for p, _ in because) if because else ""
     where, probs, texts, at = [], [], [], []
+    each = params.get("each")
+    groups = {}       # each=row / each=col：组 -> 这一组没过的格（次序同整条）
     for sh, cs in targets:
         rc, cols = cs[0], cs[1:]
         rj = sh.columns.index(rc)
+        if each == "col":
+            for c in cols:
+                groups.setdefault((sh._index, "c", sh.columns.index(c)), (sh, f"{sh.name}/{c.title}", []))
         for ri, r in enumerate(sh.rows):
+            if each == "row":
+                groups.setdefault((sh._index, "r", ri), (sh, f"{sh.name}/{row_name(t, sh, ri)}", []))
             for c in cols:
                 j = sh.columns.index(c)
                 heads = None if len(cols) == 1 else (c.title, row_name(t, sh, ri))
@@ -539,9 +555,30 @@ def _result(t, line, names, params, base):
                 probs.append(_prob(sh, ri, base["src"], None, "有值或有理由", c))
                 texts.append(RESULT_MISSING.format(row=f"{sh.name}/{row_name(t, sh, ri)}", col=c.title, reason=rc.title,
                                                    because=RESULT_BECAUSE.format(shown=shown) if shown else ""))
+                g = groups.get((sh._index, "r", ri) if each == "row" else (sh._index, "c", j))
+                if g is not None:
+                    g[2].append((where[-1], probs[-1], texts[-1], [(sh._index, ri, j), (sh._index, ri, rj)]))
+    out_each = None
+    if groups:
+        out_each = []
+        for sh, label, items in groups.values():
+            b1 = {**base, "src": RESULT_EACH_SRC.format(src=base["src"], what="行" if each == "row" else "列", name=label), RESULT_EACH_SHEET_KEY: [sh]}
+            if not items:
+                out_each.append({**b1, "verdict": "pass"})
+                continue
+            ks = []
+            for it in items:
+                for k in it[3]:
+                    if k not in ks:
+                        ks.append(k)
+            out_each.append({**b1, "verdict": "fail", "where": [it[0] for it in items][:MAX_WHERE], "actual": len(items),
+                             "reason": f"{len(items)} 格既没有值也没有理由", "problems": [it[1] for it in items][:MAX_PROBLEMS],
+                             RESULT_ROWS_KEY: [it[2] for it in items],
+                             "cells": {"reads": [_pos(t, t.book[k[0]], k[1], k[2]) for k in ks[:MAX_RESULT_CELLS]]}})
+    extra = {RESULT_EACH_KEY: out_each} if out_each else {}
     if not texts:
-        return {**base, "verdict": "pass"}
-    return {**base, "verdict": "fail", "where": where[:MAX_WHERE], "actual": len(texts),
+        return {**base, **extra, "verdict": "pass"}
+    return {**base, **extra, "verdict": "fail", "where": where[:MAX_WHERE], "actual": len(texts),
             "reason": f"{len(texts)} 格既没有值也没有理由", "problems": probs[:MAX_PROBLEMS], RESULT_ROWS_KEY: texts,
             # 2.8.4（PK 赛工具问题二）：没过的格与它那一行的理由格的位置，给引擎判“牵涉到的写入”用（同 cell、text 核对的 cells；不进模型的话）。
             #   原先 result 不带 cells，引擎找不到是哪一处写入碍了它，只能整版不收
