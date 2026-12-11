@@ -222,6 +222,8 @@ def _face_frame(part, face, at, a: _Args):
         u, v = (mn[iu] + mx[iu]) / 2, (mn[iv] + mx[iv]) / 2
     elif isinstance(at, tuple) and len(at) == 2:
         u, v = at
+    elif isinstance(at, tuple) and len(at) == 3:
+        u, v = at[iu], at[iv]
     else:
         a.err("at 应当是 center 或 (u, v)；top/bottom 写 (x, y)，front/back 写 (x, z)，left/right 写 (y, z)")
     p = [0.0, 0.0, 0.0]
@@ -420,6 +422,7 @@ def make_prism(st, a):
     if "z" in st.kw and pl == "xy":          # 兼容写法 z=
         off = a.num("z", positive=False)
     twist = a.num("twist", default=0.0, positive=False)
+    at = _at3(a)
     a.done()
     if abs(twist) > 3600:
         a.err("twist 不超过 3600 度")
@@ -437,7 +440,11 @@ def make_prism(st, a):
         solid = extrude(face, amount=h, dir=d)
         if solid.volume < 0:
             solid = extrude(face, amount=-h, dir=d)
-    return solid, {"points": [p[:2] for p in pts], "h": h, "plane": pl, "off": off, "smooth": smooth, "twist": twist}
+    meta = {"points": [p[:2] for p in pts], "h": h, "plane": pl, "off": off, "smooth": smooth, "twist": twist}
+    if at != (0.0, 0.0, 0.0):
+        solid = solid.moved(Location(at))
+        meta["at"] = at
+    return solid, meta
 
 
 def make_polygon(st, a):
@@ -453,9 +460,17 @@ def make_polygon(st, a):
         a.err("d=（外接圆直径，过各顶点）与 s=（对边距）给且只给一个")
     R = d / 2 if d is not None else s_ / 2 / math.cos(math.pi / n)
     h = a.num("h")
+    if "axis" in st.kw and "plane" not in st.kw:
+        st.kw["plane"] = {"z": "xy", "y": "xz", "x": "yz"}.get(st.kw["axis"], st.kw["axis"])
+        a.used.add("axis")
     pl = a.word("plane", ["xy", "xz", "yz"], "xy")
     off = a.num("off", default=0.0, positive=False)
-    ctr = a.tup("at", 2, (0.0, 0.0))
+    at3 = (0.0, 0.0, 0.0)
+    v = st.kw.get("at")
+    if isinstance(v, tuple) and len(v) == 3:
+        at3, ctr = _at3(a), (0.0, 0.0)
+    else:
+        ctr = a.tup("at", 2, (0.0, 0.0))
     ang = a.num("angle", default=0.0, positive=False)
     r = a.num("r", required=False)
     a.done()
@@ -472,6 +487,9 @@ def make_polygon(st, a):
     solid = extrude(face, amount=h, dir=dvec)
     if solid.volume < 0:
         solid = extrude(face, amount=-h, dir=dvec)
+    if at3 != (0.0, 0.0, 0.0):
+        solid = solid.moved(Location(at3))
+        return solid, {"n": n, "d": 2 * R, "h": h, "plane": pl, "off": off, "at": at3, "angle": ang, "r": r}
     return solid, {"n": n, "d": 2 * R, "h": h, "plane": pl, "off": off, "at": ctr, "angle": ang, "r": r}
 
 
@@ -666,7 +684,8 @@ def _dir_frame(part, a):
     U = tuple(c / lu for c in U)
     V = (inward[1] * U[2] - inward[2] * U[1], inward[2] * U[0] - inward[0] * U[2], inward[0] * U[1] - inward[1] * U[0])
     if not hits:
-        a.err("沿 dir 穿过 at 的这条轴碰不到零件", "检查 at 与 dir：at 是孔轴上的一点，dir 是钻入方向")
+        rng = "，".join(f"{c} {lo:g}…{hi:g}" for c, lo, hi in zip("xyz", (bb.min.X, bb.min.Y, bb.min.Z), (bb.max.X, bb.max.Y, bb.max.Z)))
+        a.err(f"沿 dir 穿过 at 的这条轴碰不到零件（此时零件的范围：{rng}）", "检查 at 与 dir：at 是孔轴上的一点，dir 是钻入方向；孔轴要穿过零件的范围")
     (w0, n0), (w1, n1) = hits[0], hits[-1]
     entry = tuple(start[i] + w0 * inward[i] for i in range(3))
     return entry, inward, U, V, w1 - w0, True, (_slope(n0, inward), _slope(n1, inward))
@@ -699,6 +718,22 @@ def _ray_hits_faces(part, origin, inward):
 
 def make_hole(part, st, a):
     d = a.num("d")
+    _AX = {"x": (1.0, 0.0, 0.0), "y": (0.0, 1.0, 0.0), "z": (0.0, 0.0, 1.0)}
+    if st.kw.get("dir") in _AX:
+        st.kw["dir"] = _AX[st.kw["dir"]]
+    if "axis" in st.kw and "from" in st.kw:
+        ax = a.word("axis", ["x", "y", "z"])
+        f = st.kw["from"]
+        if f in _FACE and "xyz"[next(i for i in range(3) if _FACE[f][0][i] != 0)] != ax:
+            a.err(f"axis={ax} 与 from={f} 方向不一致", "from= 已经定了孔的方向，axis= 可以不写")
+    if "axis" in st.kw and "dir" not in st.kw and "from" not in st.kw:
+        ax = a.word("axis", ["x", "y", "z"])
+        at = st.kw.get("at")
+        if not (isinstance(at, tuple) and len(at) == 3):
+            a.err("写了 axis= 时，at 写孔轴上的一点 (x,y,z)", "例如 hole d=62 axis=y at=(0,0,0) through")
+        if "through" not in st.pos:
+            a.err("axis= 只用于通孔；盲孔要写钻入方向 dir=(dx,dy,dz)", "例如 hole d=10 at=(0,0,0) dir=(0,1,0) depth=20")
+        st.kw["dir"] = _AX[ax]
     if "dir" in st.kw:
         origin, inward, U, V, extent, found, (s0, s1) = _dir_frame(part, a)
         depth, through = _depth(a, extent, found)
@@ -797,6 +832,7 @@ def make_slot(part, st, a):
 
 
 NEGATIVE = {"hole": make_hole, "pocket": make_pocket, "slot": make_slot}
+ALIASES = {"cyl": "cylinder", "union": "add", "subtract": "cut", "sub": "cut", "difference": "cut"}
 
 
 # ---------------------------------------------------------------- 边的选择
@@ -1014,6 +1050,10 @@ def build(stmts: list[Stmt]) -> BuildResult:
         return p
 
     for st in stmts:
+        if st.op in ALIASES:
+            st.op = ALIASES[st.op]
+        if st.op in ("add", "cut") and st.pos and st.pos[0] in ALIASES:
+            st.pos[0] = ALIASES[st.pos[0]]
         a = _Args(st)
         try:
             if st.op == "units":
@@ -1045,8 +1085,29 @@ def build(stmts: list[Stmt]) -> BuildResult:
                 part = check_part(st, part)
                 record(st, sign, before, part, tool=solid, params=dict(params, kind=kind))
                 continue
-            if st.op in ("add", "cut"):
-                a.err(f"{st.op} 后面写一个基本体：{'、'.join(POSITIVE)}")
+            names = {f.id for f in features}
+            if (st.op in ("add", "cut") and st.pos and not st.kw and all(isinstance(x, str) for x in st.pos)
+                    and any(x in names for x in st.pos)):
+                pass
+            elif st.op == "cut" and st.pos and st.pos[0] in NEGATIVE:
+                st = Stmt(line=st.line, op=st.pos[0], name=st.name, pos=st.pos[1:], kw=dict(st.kw), src=st.src)
+                a = _Args(st)
+            if st.op in ("add", "cut") and st.pos and all(isinstance(x, str) for x in st.pos) and not st.kw:
+                byname = {f.id: f for f in features}
+                miss = [x for x in st.pos if x not in byname or byname[x].tool is None]
+                if miss:
+                    a.err(f"{st.op} 后面写一个基本体：{'、'.join(POSITIVE)}；或写前面已建实体的名字。“{'、'.join(miss)}”不是前面已建的实体",
+                          "例如 inner: cylinder d=30 h=16 之后写 cut inner")
+                before = part
+                if part is None:
+                    a.err(f"{st.op} 之前要先有零件")
+                for x in st.pos:
+                    part = part + byname[x].tool if st.op == "add" else part - byname[x].tool
+                part = check_part(st, part)
+                record(st, 1 if st.op == "add" else -1, before, part, tool=None, params={"refs": list(st.pos)})
+                continue
+            elif st.op in ("add", "cut"):
+                a.err(f"{st.op} 后面写一个基本体：{'、'.join(POSITIVE)}；或写前面已建实体的名字")
             if st.op in NEGATIVE:
                 tool, params, inward, face = NEGATIVE[st.op](part, st, a)
                 before = part
