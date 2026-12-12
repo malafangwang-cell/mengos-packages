@@ -2766,8 +2766,10 @@ BLANK_DERIVED = "{cell} 用到的 {ref} 按 {clause} 留空，这一格跟着留
 # 2.8.7（工-13 工具-待-08，架构组 12-12 05:32）：文字格里写的是加了引号的格公式（一串字，以 { 开头、键是 $expr），工具照文字收、不会算——
 #   合流实验 0.12.34 运行1 的 14 行、0.12.36 运行3 的 12 行规格格都是这样，导出的格里就是这串字。只提示，不拦：表照常建成、不进未填项；
 #   回执 hints 里按“表、列”各一句，说出是哪几格。只看写法，不认任何表名、列名。提示是进模型的话，待架构组审、负责人逐字签。
-EXPR_TEXT_RE = re.compile(r"^\s*\{\s*[\"'“”]?\$expr[\"'“”]?\s*:")
-HINT_EXPR_TEXT = "{cells} 里是一串字“{sample}”，按文字收了，不会算；要算的话，格里写对象 {{\"$expr\": 式}}，外面不加引号"
+# 2.8.8（架构组 12-12 05:35）：格里本来按对象处理的另外几种写法一并认上（引擎的 $ref、$calc，$count 里的 $blank），提示里写原文的那个键
+QUOTED_KEYS = {"$expr": "式", "$ref": "引用", "$calc": "算式", "$blank": "条文号"}
+EXPR_TEXT_RE = re.compile(r"^\s*\{\s*[\"'“”]?(" + "|".join(re.escape(k) for k in QUOTED_KEYS) + r")[\"'“”]?\s*:")
+HINT_EXPR_TEXT = "{cells} 里是一串字“{sample}”，按文字收了，不会算；要算的话，格里写对象 {{\"{key}\": {what}}}，外面不加引号"
 HINT_MORE = " 等 {n} 格"
 HINT_MAX_CELLS = 5
 HINT_SAMPLE = 60
@@ -2778,17 +2780,22 @@ def hints(t):
     out = []
     for sh in t.sheets:
         for j, c in enumerate(sh.columns):
-            hit = [(ri, r[j]) for ri, r in enumerate(sh.rows)
-                   if r is not None and j < len(r) and isinstance(r[j], str) and EXPR_TEXT_RE.match(r[j])]
-            if not hit:
-                continue
-            cells = "、".join(cell_label(t, sh, ri, j) for ri, _ in hit[:HINT_MAX_CELLS])
-            if len(hit) > HINT_MAX_CELLS:
-                cells += HINT_MORE.format(n=len(hit))
-            sample = hit[0][1].strip()
-            if len(sample) > HINT_SAMPLE:
-                sample = sample[:HINT_SAMPLE] + "…"
-            out.append(HINT_EXPR_TEXT.format(cells=cells, sample=sample))
+            by_key = {}
+            for ri, r in enumerate(sh.rows):
+                m = EXPR_TEXT_RE.match(r[j]) if r is not None and j < len(r) and isinstance(r[j], str) else None
+                if m:
+                    by_key.setdefault(m.group(1), []).append((ri, r[j]))
+            for key in QUOTED_KEYS:
+                hit = by_key.get(key)
+                if not hit:
+                    continue
+                cells = "、".join(cell_label(t, sh, ri, j) for ri, _ in hit[:HINT_MAX_CELLS])
+                if len(hit) > HINT_MAX_CELLS:
+                    cells += HINT_MORE.format(n=len(hit))
+                sample = hit[0][1].strip()
+                if len(sample) > HINT_SAMPLE:
+                    sample = sample[:HINT_SAMPLE] + "…"
+                out.append(HINT_EXPR_TEXT.format(cells=cells, sample=sample, key=key, what=QUOTED_KEYS[key]))
     return out
 
 

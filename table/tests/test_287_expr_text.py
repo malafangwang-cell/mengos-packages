@@ -25,3 +25,13 @@ def test_quoted_expr_is_hinted_not_blocked():
 def test_no_hints_key_when_nothing_found():
     out = build([{"产品名称": "a", "规格": "Z100*95*2.5"}, {"产品名称": "b", "规格": "说明 {\"$expr\" 在中间"}])
     assert "hints" not in out
+
+
+def test_288_other_object_keys():
+    """2.8.8：$ref、$calc、$blank 加了引号也提示，句里写原文的那个键；同一列几种键各一句，次序 $expr、$ref、$calc、$blank。"""
+    out = build([{"产品名称": "a", "规格": '{"$calc": "2*3"}'}, {"产品名称": "b", "规格": ' { "$ref": "abc#/x" }'},
+                 {"产品名称": "c", "规格": '{"$blank": "T2.3"}'}])
+    assert out["hints"] == [
+        "总清单/b/规格 里是一串字“{ \"$ref\": \"abc#/x\" }”，按文字收了，不会算；要算的话，格里写对象 {\"$ref\": 引用}，外面不加引号",
+        "总清单/a/规格 里是一串字“{\"$calc\": \"2*3\"}”，按文字收了，不会算；要算的话，格里写对象 {\"$calc\": 算式}，外面不加引号",
+        "总清单/c/规格 里是一串字“{\"$blank\": \"T2.3\"}”，按文字收了，不会算；要算的话，格里写对象 {\"$blank\": 条文号}，外面不加引号"]
