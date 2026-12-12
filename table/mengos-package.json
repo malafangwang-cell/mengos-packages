@@ -1,6 +1,6 @@
 {
   "package": "table",
-  "version": "2.6.0",
+  "version": "2.7.4",
   "title": "表格",
   "tool_titles": {
     "table.build": "生成表格",
@@ -9,7 +9,7 @@
   },
   "publisher": "mengos",
   "scope": "public",
-  "content_hash": "1593dc119d2bcfb57e13da834736028fab549981755348bea5ab033d39bf2cc3",
+  "content_hash": "bfa85d200aeb9c59a0bdc8cee94396f25213d973c6fa2fead523b6cd5fac59af",
   "types": [
     {
       "name": "table",
@@ -57,6 +57,28 @@
     ],
     "note": "工具 version（lock hash）只覆盖这些文件；renderer/、samples/、tests/、tools/、readings/、README 不在其内，改它们不使认证失效（TL-25）"
   },
+  "operations": [
+    {
+      "object": "table",
+      "op": "local_edit",
+      "tool": "table.build",
+      "method": "tooled",
+      "selection": "by-id-rows",
+      "requires": "table-pro",
+      "requires_hint": "这个工作区还没有安装‘表格追问Pro’，暂时不能局部修改表格。"
+    },
+    {
+      "object": "table",
+      "op": "direct_edit",
+      "tool": "table.build",
+      "selection": "by-id-rows"
+    },
+    {
+      "object": "table",
+      "op": "refetch",
+      "tool": "table.build"
+    }
+  ],
   "certification_material": {
     "golden_cases": "golden_cases.json",
     "selection_cases": "selection_cases.json",

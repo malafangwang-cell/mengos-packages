@@ -12,6 +12,7 @@ import pytest
 import formula as F
 import model
 import render
+import diag  # 2.6.5：诊断与解释到产出文件里取（tests/diag.py）
 import table_tool
 from contribution_ref import merge, skeleton, touched_keys
 
@@ -30,7 +31,7 @@ def run(tool, payload, tmp_path, name="w"):
 
 
 def files(r, w):
-    return {f["format"]: (w / f["path"]).read_bytes() for f in r["output"]["files"]}
+    return {f["format"]: (w / f["path"]).read_bytes() for f in diag.table_files(r["output"])}
 
 
 def view(r, w):
@@ -134,7 +135,7 @@ def test_float_check_flags_boundary_cells_only(tmp_path):
                                     {"title": "乘", "type": "number", "formula": "基数 * 系数"}],
          "rows": [[5335500, 1.1], [48, 1.03], [100, 1.5]]}
     r, w = run("table.build", {"table": t}, tmp_path)
-    ws = [x for x in r["output"]["warnings"] if x["code"] == "excel_float"]
+    ws = [x for x in diag.warnings(r["output"], w) if x["code"] == "excel_float"]
     assert len(ws) == 1 and "边界!C2" in ws[0]["message"] and "5869051" in ws[0]["message"]   # 连续的乘法不告警
 
 
@@ -143,7 +144,7 @@ def test_rule_condition_float_check(tmp_path):
          "rows": [[0.1, 0.3], [5, 1]], "rules": [{"when": "甲 * 3 > 乙", "style": {"color": "红"}}]}
     r, w = run("table.build", {"table": t}, tmp_path)
     assert r["ok"]
-    assert [x["code"] for x in r["output"]["warnings"]] == ["excel_float"]   # 0.1×3 在双精度里是 0.30000000000000004 > 0.3
+    assert [x["code"] for x in diag.warnings(r["output"], w)] == ["excel_float"]   # 0.1×3 在双精度里是 0.30000000000000004 > 0.3
     assert view(r, w)["sheets"][0]["cell_styles"] == [[1, 0, 0], [1, 1, 0]]   # 产出台按十进制：第 1 行不命中
 
 

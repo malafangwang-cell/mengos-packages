@@ -1,4 +1,4 @@
-"""cad 2.9.2（负责人 2026-12-09 签）：cad.assemble 的 layout、formats 说明不用方括号与竖线表示“可选”“几种取一种”，
+"""cad 2.9.3（负责人 2026-12-09 签；原拟 2.9.2）：cad.assemble 的 layout、formats 说明不用方括号与竖线表示“可选”“几种取一种”，
 改写成“可加 …”“二者写一个”；摆位表遇到 [ ] | 时给摆位表自己的提示，不借零件计划的提示。"""
 from __future__ import annotations
 
@@ -58,4 +58,4 @@ def test_assemble_descriptions_have_no_bracket_notation():
     assert "下文各行里，“可加”后面列的参数可以不写。" in props["layout"]["description"]
     src = props["source"]["description"]
     assert src.count("通常由上一步工具给出，整块引用即可。") == 1
-    assert reg["family_version"] == "2.9.2"
+    assert reg["family_version"] == "2.9.3"

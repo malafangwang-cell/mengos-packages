@@ -1,6 +1,6 @@
 {
   "package": "cad",
-  "version": "2.9.2",
+  "version": "2.9.3",
   "publisher": "mengos",
   "scope": "public",
   "title": "三维零件与装配建模",
@@ -12,7 +12,7 @@
     "cad.compare": "比较零件改前改后的特征表",
     "cad.assemble": "装配多个零件"
   },
-  "content_hash": "3bba37e12b67eff68cb038b4a1b3e68b14da1e9cb6c3430c8c8bf48902813c6f",
+  "content_hash": "c5fcda107c99b8002c3c4946d254d4cc67f62efe8766d05e2f1235a1a2b20757",
   "types": [
     {
       "name": "cad_model",
