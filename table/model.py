@@ -310,7 +310,7 @@ class Sheet:
     __slots__ = ("id", "name", "caption", "note", "columns", "rows", "totals", "freeze_cols", "formula_errors",
                  "header_style", "rules", "row_styles", "displays", "raw", "_styles",
                  "row_ids", "exprs", "outline_from", "levels", "group", "subtotals", "merge_rows", "derive",
-                 "layout", "merged", "derive_src", "_spec", "_where", "_index", "expr_nodes", "failed_nodes", "src", "count_miss", "count_blank", "count_unaud", "formula_dropped", "cell_notes")
+                 "layout", "merged", "derive_src", "_spec", "_where", "_index", "expr_nodes", "failed_nodes", "src", "count_miss", "count_blank", "count_unaud", "formula_dropped", "cell_notes", "need_num")
 
     def col(self, key):
         return next(c for c in self.columns if c.key == key)
@@ -763,6 +763,17 @@ def _column_types(s, sh, where, raw_rows):
             c.type = "number"                 # r19：有格公式而没写 type 的列按数（原先整件拒）
             c.inferred = True
             c.by_expr = "auto" if c.align is None else "keep"   # 2.8.4：只因有格公式才按数的列；格公式都只是引用文字列的一格时改按文字（_copy_columns）
+        need = (getattr(sh, "need_num", None) or {}).get(j)
+        if need is not None:
+            c.by_expr = False                 # 2.8.6：被公式或合计当数用的列不改按文字（_copy_columns）
+        if c.type is None and need is not None and not (s.get("derive") is not None and c.formula is None):
+            texts = [(ri, r[j]) for ri, r in enumerate(raw_rows) if r[j] is not None and not _is_expr(r[j]) and _looks(r[j]) not in (None, "integer", "number")]
+            if texts:
+                shown = "、".join(f"第 {ri + 1} 行“{v}”" for ri, v in texts[:3]) + (f" 等 {len(texts)} 格" if len(texts) > 3 else "")
+                errs_txt = NEED_NUM_TEXT.format(title=c.title, why=need, cells=shown)
+                raise BadInput(errs_txt, f"{where}.columns[{j}].type", NEED_NUM_HINT.format(spec=json.dumps({"title": c.title, "type": "number"}, ensure_ascii=False)))
+            c.type = "number"                 # 2.8.6：被公式或合计引用、没写 type、列里没有文字 ⟹ 按数
+            c.inferred = True
         if c.type is None and s.get("derive") is not None and c.formula is None:
             c.type = None                     # 留到生成行以后再定（_derive_rows）
             continue
@@ -825,8 +836,13 @@ def _sheet_finish(sh, t, build):
                            "message": f"“{sh.name}”还没有行，只交出表头" + ("，合计留空" if sh.totals else "")})
 
 
+# 2.8.6（工具-待-07）：被公式或合计当数用、没写 type、列里又有文字时的拒因与提示（进模型的话，待架构组审、负责人逐字签）
+NEED_NUM_TEXT = "“{title}”被{why}引用，要按数算，可这一列有文字：{cells}"
+NEED_NUM_HINT = "把这几格改成数，这一列写成 {spec}；不是数的话就不要拿它做合计或公式"
+
+
 def _declared_types(s, sh, where, errs=None):
-    """2.0.0：被公式或合计引用的列必须显式写 type。
+    """2.0.0：被公式或合计引用的列必须显式写 type。2.8.6 起不再要求：没写 type 的按内容认成数，认不成才拒（见函数末尾）。
 
     不写 type 的列按行内容推断；行数变了（零行、分批追加）推断结果会跟着变，被引用的列因此可能时而能算、时而报错。
     要求显式写 type，被引用列的类型就不随行数据变化。不被引用的列仍按内容推断。
@@ -856,14 +872,10 @@ def _declared_types(s, sh, where, errs=None):
         fn = it.get("fn", "sum") if isinstance(it, dict) else "sum"
         if cc is not None and fn != "none":          # none 只是留空，不读这一列的值
             need.setdefault(sh.columns.index(cc), f"合计（{fn}）")
-    for j in sorted(need):
-        c = sh.columns[j]
-        if c.type is None:
-            e = BadInput(f"“{c.title}”被{need[j]}引用，须显式写 type", f"{where}.columns[{j}].type",
-                         "被公式或合计引用的列要写 type：数值列写 integer、number、money 或 percent；只做 count 合计的列也可以写 text 等其他类型")
-            if errs is None:
-                raise e
-            errs.append(e)          # 2.3.5：各列独立，收齐后与行宽、逐格的错误一起报
+    # 2.8.6（工具-待-07，架构组 12-12 04:40：被合计引用本身就说明这一列是数，原则 9 不带硬要求）：没写 type 不再整件拒——
+    #   记下来，等行读完在 _column_types 里认：列里没有文字 ⟹ 按数（number）；有文字 ⟹ 拒，话里说出是哪几格、这一列该写成什么。
+    #   只做 count 合计的列不必是数，照常按内容推断。
+    sh.need_num = {j: why for j, why in need.items() if sh.columns[j].type is None and not why.startswith("合计（count）")}
 
 
 def _drop_bad_key(c, where, t, from_model=False):

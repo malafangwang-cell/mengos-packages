@@ -48,7 +48,7 @@ def test_final_sentence_once_on_each_card_old_sentence_gone():
 def test_only_this_sentence_changed_since_268():
     for tid, h in PINNED_268.items():
         d = _desc(tid)
-        for new, old in __import__("diag").card_w15_edits() + __import__("diag").card_272_edits():   # 2.7.7 表 id 那一句先还原
+        for new, old in __import__("diag").card_286_edits() + __import__("diag").card_w15_edits() + __import__("diag").card_272_edits():   # 2.7.7 表 id 那一句先还原
           # 2.7.2 卡上改字先还原
             d = d.replace(new, old)
         d = d.replace(FINAL, OLD)

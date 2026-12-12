@@ -422,7 +422,7 @@ def test_whole_mode_schema_equals_1_0_1_schema_plus_sheet_id():
 
 def test_build_description_states_the_2_0_0_rules():
     d = BUILD["properties"]["table"]["description"]
-    for phrase in ("id 必填", "被公式或合计引用的列必须写 type", "只做 count 的列也要写 type（text 即可）", "格数等于列数",
+    for phrase in ("id 必填", "被公式或合计当数用、没写 type 的列按数认", "格数等于列数",
                    "公式列、编号列的值由工具生成，这两列的格写 null", "分批追加行时请用对象行", "改了列要把已有的数组行按新列重写"):
         assert phrase in d, phrase
 
@@ -512,30 +512,29 @@ def test_whole_mode_fixture_was_recorded_on_1_0_1():
 
 
 # ───────────────────────── TB-7 被引用列须写 type；无行的表 ok 加警告 ─────────────────────────
-@pytest.mark.parametrize("cols,totals,where,names", [
-    ([{"key": "a", "title": "单价"}, {"key": "n", "title": "数量", "type": "integer"}, {"title": "金额", "type": "money", "formula": "a * n"}],
-     None, "table.columns[0].type", ["单价", "公式列“金额”"]),
-    ([{"key": "a", "title": "单价", "type": "money"}, {"title": "数量"}], ["数量"], "table.columns[1].type", ["数量", "合计（sum）"]),
-    ([{"title": "牌号"}, {"title": "价格", "type": "money"}], [{"column": "牌号", "fn": "count"}], "table.columns[0].type", ["牌号", "合计（count）"]),
-    ([{"key": "a", "title": "甲", "type": "number"}, {"key": "r", "title": "倍", "formula": "a * 2"}, {"title": "再倍", "type": "number", "formula": "r * 2"}],
-     None, "table.columns[1].type", ["倍", "公式列“再倍”"]),
+# 2.8.6（工具-待-07，架构组 12-12 04:40）：被引用列没写 type 不再整件拒——列里没有文字就按数，有文字才拒（话里说出哪几格、该写成什么）；
+#   只做 count 合计的列照常按内容推断。原 TB-7 四种写法（零行、一行数）现在都收。
+@pytest.mark.parametrize("cols,totals", [
+    ([{"key": "a", "title": "单价"}, {"key": "n", "title": "数量", "type": "integer"}, {"title": "金额", "type": "money", "formula": "a * n"}], None),
+    ([{"key": "a", "title": "单价", "type": "money"}, {"title": "数量"}], ["数量"]),
+    ([{"title": "牌号"}, {"title": "价格", "type": "money"}], [{"column": "牌号", "fn": "count"}]),
+    ([{"key": "a", "title": "甲", "type": "number"}, {"key": "r", "title": "倍", "formula": "a * 2"}, {"title": "再倍", "type": "number", "formula": "r * 2"}], None),
 ])
-def test_referenced_column_without_type_is_bad_input_naming_it(cols, totals, where, names, tmp_path):
+def test_referenced_column_without_type_is_taken_as_number(cols, totals, tmp_path):
     for i, rows in enumerate(([], [[1, 2, 3][:len([c for c in cols if "formula" not in c])]])):
         t = {"title": "T", "columns": cols, "rows": rows}
         if totals:
             t["totals"] = totals
         r = run("table.build", {"table": t}, tmp_path, f"r{i}")
-        assert not r["ok"] and r["error"]["code"] == "BAD_INPUT" and r["error"]["where"] == where, r
-        for n in names:
-            assert n in r["error"]["message"], (n, r["error"]["message"])
+        assert r["ok"], r
 
 
-def test_referenced_column_rule_also_in_sheets(tmp_path):
+def test_referenced_column_with_text_is_bad_input_naming_it(tmp_path):
     t = {"title": "T", "sheets": [{"id": "s1", "columns": [{"title": "a", "type": "number"}], "totals": ["a"], "rows": [[1]]},
-                                  {"id": "s2", "columns": [{"title": "b"}], "totals": ["b"], "rows": [[2]]}]}
+                                  {"id": "s2", "columns": [{"title": "b"}], "totals": ["b"], "rows": [[2], ["两件"]]}]}
     r = run("table.build", {"table": t}, tmp_path)
-    assert not r["ok"] and r["error"]["where"] == "table.sheets[1].columns[0].type", r
+    assert not r["ok"] and r["error"]["code"] == "BAD_INPUT" and r["error"]["where"] == "table.sheets[1].columns[0].type", r
+    assert r["error"]["message"] == "“b”被合计（sum）引用，要按数算，可这一列有文字：第 2 行“两件”", r
 
 
 @pytest.mark.parametrize("label,table,where", [

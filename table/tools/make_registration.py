@@ -177,7 +177,7 @@ TABLE_DESC_BUILD = (
     "每张 {id, name 表名（最多 31 个字符）, columns, rows, totals, caption, note}，" + SHEET_ID_DESC + ""
     "columns 按顺序列出各列：title 列标题（必填，只写名称，单位写进 unit）、key（可选，字母、数字、下划线，公式里用它引用这一列）、"
     "type（text 文字 / integer 整数 / number 数 / money 金额 / percent 百分比 / date 日期 / bool 是否；不写时按内容推断，建议都写上；"
-    "被公式或合计引用的列必须写 type，只做 count 的列也要写 type（text 即可））、"
+    "被公式或合计当数用、没写 type 的列按数认，这一列里有文字时报错）、"   # 2.8.6（工具-待-07）原句：被公式或合计引用的列必须写 type，只做 count 的列也要写 type（text 即可））、
     "unit 单位（如 MPa、元/吨）、decimals 显示几位小数、formula 公式（同一行里数值列的 + - * / 与括号，可用 round、abs、min、max，"
     "用列的 key 或标题引用，例如 \"单价 * 数量\"；公式列的值由工具算）。列也可以只写标题字符串。"
     "列可写 required: true 表示必填：必填列有格没有值时照样成表，回执的 unfilled 逐格列出，这些格都填上才算完成。"   # 2.4.0：必填列，草稿

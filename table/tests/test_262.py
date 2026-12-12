@@ -122,7 +122,7 @@ def _undo_265(s):
     j = lambda t: json.dumps(t, ensure_ascii=False)[1:-1]
     s = s.replace('"sheets", "result", "cell"', '"sheets", "cell"')   # 2.8.0（工-13）：能力声明的 kinds 多一个 result
     s = s.replace('"optional", "sheets", "cell"', '"optional", "cell"')   # 2.7.6（工-13 引-8）：能力声明的 kinds 多一个 sheets
-    for new, old in diag.card_280_edits() + diag.card_w15_edits() + diag.card_w13_edits() + diag.card_w09_edits() + diag.card_272_edits() + diag.card_269_edits() + diag.card_267_edits() + diag.card_265_edits():   # 2.6.9 引用句定稿、2.6.7 卡上可用函数合成一处，先还原
+    for new, old in diag.card_286_edits() + diag.card_280_edits() + diag.card_w15_edits() + diag.card_w13_edits() + diag.card_w09_edits() + diag.card_272_edits() + diag.card_269_edits() + diag.card_267_edits() + diag.card_265_edits():   # 2.6.9 引用句定稿、2.6.7 卡上可用函数合成一处，先还原
         s = s.replace(j(new), j(old))
     return s
 

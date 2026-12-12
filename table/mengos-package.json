@@ -1,6 +1,6 @@
 {
   "package": "table",
-  "version": "2.8.4",
+  "version": "2.8.6",
   "title": "表格",
   "tool_titles": {
     "table.build": "生成表格",
@@ -9,7 +9,7 @@
   },
   "publisher": "mengos",
   "scope": "public",
-  "content_hash": "3c562e912103f35798a8f29aceb4d242a9f3b8c9af7b40343c9d438f326c3adc",
+  "content_hash": "b230e87b2db5d6edc411b1c55f3e8afac5c388d148d528bb7ef69ae488be19b6",
   "types": [
     {
       "name": "table",
