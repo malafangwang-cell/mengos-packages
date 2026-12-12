@@ -87,7 +87,7 @@ def test_neg_no_reason_no_fix_in_failed():
 def test_neg_pass_na_unknown_not_reported():
     empty = {"title": "x", "sheets": [{"id": "zong", "name": "总表", "columns": [{"title": "物品"}, {"title": "数量", "type": "integer"}], "rows": []}]}
     out = check(empty, ["range 数量 min=1 sheet=总表", "columns 物品 数量 sheet=总表"])
-    assert out["failed"] == ["总表 没有行，只有列名"]             # 工-09：pass、na 照旧不报；只多内置“有数据行”一条
+    assert out["failed"] == []                    # pass、na 照旧不报；2.7.5 起没有内置“有数据行”
 
 
 def test_neg_checks_entries_unchanged_for_audit_trail():
