@@ -2769,7 +2769,7 @@ BLANK_DERIVED = "{cell} 用到的 {ref} 按 {clause} 留空，这一格跟着留
 # 2.8.8（架构组 12-12 05:35）：格里本来按对象处理的另外几种写法一并认上（引擎的 $ref、$calc，$count 里的 $blank），提示里写原文的那个键
 QUOTED_KEYS = {"$expr": "式", "$ref": "引用", "$calc": "算式", "$blank": "条文号"}
 EXPR_TEXT_RE = re.compile(r"^\s*\{\s*[\"'“”]?(" + "|".join(re.escape(k) for k in QUOTED_KEYS) + r")[\"'“”]?\s*:")
-HINT_EXPR_TEXT = "{cells} 里是一串字“{sample}”，按文字收了，不会算；要算的话，格里写对象 {{\"{key}\": {what}}}，外面不加引号"
+HINT_EXPR_TEXT = "{cells} 里是一串字“{sample}”，按文字收了，不会按 {key} 处理；要它起作用，格里写对象 {{\"{key}\": {what}}}，外面不加引号"   # 2.8.9（架构组 12-12 05:36）定稿措辞
 HINT_MORE = " 等 {n} 格"
 HINT_MAX_CELLS = 5
 HINT_SAMPLE = 60
