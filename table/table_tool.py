@@ -226,7 +226,10 @@ def table_build(payload, workdir=None):
     # r18r（立法者 2026-11-23）：未严格审计的格不进回执——这个记号只在导出的工作簿里写说明，与循环无关
     if t.assumptions:
         out["assumptions"] = list(t.assumptions)
-    from model import blanks
+    from model import blanks, hints
+    hs = hints(t)
+    if hs:
+        out["hints"] = hs                 # 2.8.7：只提示、不拦的话（文字格里写成一串字的格公式）；只在有时写出，其余回执逐字节不变
     bl = blanks(t)
     if bl:
         out["blanks"] = bl                # 2.5.2：按规范留空的格（只在有时写出，其余回执逐字节不变）

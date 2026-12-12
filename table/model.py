@@ -2763,6 +2763,35 @@ BLANK_ITEM = "表 {label} {where}列 {key}（{title}）按 {clause} 留空"
 BLANK_DERIVED = "{cell} 用到的 {ref} 按 {clause} 留空，这一格跟着留空"
 
 
+# 2.8.7（工-13 工具-待-08，架构组 12-12 05:32）：文字格里写的是加了引号的格公式（一串字，以 { 开头、键是 $expr），工具照文字收、不会算——
+#   合流实验 0.12.34 运行1 的 14 行、0.12.36 运行3 的 12 行规格格都是这样，导出的格里就是这串字。只提示，不拦：表照常建成、不进未填项；
+#   回执 hints 里按“表、列”各一句，说出是哪几格。只看写法，不认任何表名、列名。提示是进模型的话，待架构组审、负责人逐字签。
+EXPR_TEXT_RE = re.compile(r"^\s*\{\s*[\"'“”]?\$expr[\"'“”]?\s*:")
+HINT_EXPR_TEXT = "{cells} 里是一串字“{sample}”，按文字收了，不会算；要算的话，格里写对象 {{\"$expr\": 式}}，外面不加引号"
+HINT_MORE = " 等 {n} 格"
+HINT_MAX_CELLS = 5
+HINT_SAMPLE = 60
+
+
+def hints(t):
+    """2.8.7：回执 hints（只在有时写出）——文字格里写成一串字的格公式，按表、列各一句。"""
+    out = []
+    for sh in t.sheets:
+        for j, c in enumerate(sh.columns):
+            hit = [(ri, r[j]) for ri, r in enumerate(sh.rows)
+                   if r is not None and j < len(r) and isinstance(r[j], str) and EXPR_TEXT_RE.match(r[j])]
+            if not hit:
+                continue
+            cells = "、".join(cell_label(t, sh, ri, j) for ri, _ in hit[:HINT_MAX_CELLS])
+            if len(hit) > HINT_MAX_CELLS:
+                cells += HINT_MORE.format(n=len(hit))
+            sample = hit[0][1].strip()
+            if len(sample) > HINT_SAMPLE:
+                sample = sample[:HINT_SAMPLE] + "…"
+            out.append(HINT_EXPR_TEXT.format(cells=cells, sample=sample))
+    return out
+
+
 def blanks(t):
     """按规范留空的格（$count 里写 {"$blank": 条文号}），每格一条；次序同未填项。"""
     out = []

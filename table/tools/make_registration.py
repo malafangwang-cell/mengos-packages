@@ -487,6 +487,8 @@ BUILD = {
                 # 2.4.0（17 TL-30e）：未填项清单——必填格没有值、表没有数据行，各一条；引擎只看空不空、原样给模型
                 # 2.5.2：按规范留空的格（$blank），每格一条，带所依据的条文号；只在有时写出
                 "blanks": {"type": "array", "items": {"type": "string"}},
+                # 2.8.7（工-13 工具-待-08）：只提示、不拦的话，只在有时写出（文字格里写成一串字的格公式）
+                "hints": {"type": "array", "items": {"type": "string"}},
                 # 2.6.4（残差契约口径 §T.3，用户 2026-12-01 逐字确认）：每处只说是哪一处；原因进 warnings
                 "unfilled": {"type": "array", "items": {"type": "string"}, "x-mengos-unfilled": True,
                              "description": CARD_S4_UNFILLED},
