@@ -5408,8 +5408,13 @@ function renderComponent(msg) {
   box.hidden = false;
   const vars = compGeom.variableNames(comp.decl);
   const sec = compGeom.section(comp.decl);
-  const show3d = vars.length > 0 && !!sec;
-  const fixedView = (Array.isArray(msg.files) ? msg.files : []).find((f) => (f.role === "drawing" || /\.svg$/i.test(f.path || "")) && f.bytes);
+  // 2.9.3：宿主给了网页模型（零件计划由 cad 包建模器建出的 GLB）就画它；没有就按截面在页内拉伸。固定件也画三维
+  const files = Array.isArray(msg.files) ? msg.files : [];
+  const model = files.find((f) => (f.role === "model.view" || /\.glb$/i.test(f.path || "")) && f.bytes);
+  comp.model = model ? model.bytes : null;
+  comp.modelObj = null;
+  const show3d = !!sec || !!comp.model;
+  const fixedView = files.find((f) => (f.role === "drawing" || /\.svg$/i.test(f.path || "")) && f.bytes);
   const idn = comp.decl.identity || {};
   box.innerHTML = `
     <header><div class="brand"><h1>${esc(W("entry"))}</h1><span class="kind">${esc(idn.name || idn.card_id || "")}</span></div>
@@ -5417,7 +5422,7 @@ function renderComponent(msg) {
     <div class="cmain${show3d ? "" : " flat"}">
       ${show3d ? `<section class="cview" id="cview"><div class="clabels" id="clabels"></div></section>` : ""}
       <aside class="cside">
-        ${show3d ? "" : (W("fixed_part") ? `<p class="note">${esc(W("fixed_part"))}</p>` : "")}
+        ${!vars.length && W("fixed_part") ? `<p class="note">${esc(W("fixed_part"))}</p>` : ""}
         ${!show3d && fixedView ? `<div class="paper">${new TextDecoder().decode(fixedView.bytes).replace(/^<\?xml[^>]*>/, "")}</div>` : ""}
         <div id="cparams"></div>
         ${vars.length && W("reset") ? `<div class="file-actions"><button class="btn" id="creset">${esc(W("reset"))}</button></div>` : ""}
@@ -5428,7 +5433,7 @@ function renderComponent(msg) {
     <div class="ctip" id="ctip" hidden></div>`;
   compPanel();
   $("#creset")?.addEventListener("click", () => { comp.values = { ...comp.init }; compPanel(); compDraw(); compPost(); });
-  if (show3d) compStart3d().then((ok) => { if (ok) compDraw(); });
+  if (show3d) compStart3d().then(async (ok) => { if (!ok) return; if (!sec && comp.model) comp.modelObj = await compLoadModel(comp.model); compDraw(); });
 }
 
 function compPanel() {
@@ -5506,16 +5511,35 @@ async function compStart3d() {
   comp.framed = false;
   return true;
 }
+async function compLoadModel(bytes) {
+  try {
+    const { GLTFLoader: Loader } = window.__cadLib();
+    const buf = bytes instanceof ArrayBuffer ? bytes.slice(0) : new Uint8Array(bytes).slice().buffer;
+    const gltf = await new Loader().parseAsync(buf, "");
+    // cad 包的网页模型根节点把毫米缩成米、z 向上转成 y 向上；元件模式用件自己的坐标系（毫米、z 向上），把这一层去掉
+    for (const o of gltf.scene.children) { o.position.set(0, 0, 0); o.quaternion.identity(); o.scale.set(1, 1, 1); }
+    return gltf.scene;
+  } catch (e) { return null; }
+}
 function compDraw() {
   if (!comp.group) return;
   const g = comp.group;
   for (const c of [...g.children]) { g.remove(c); c.traverse?.((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); }
   let s;
   try { s = compGeom.solid(comp.decl, comp.values); } catch (e) { s = null; }
+  if (!s && comp.modelObj) s = compModelSolid(comp.modelObj);
   comp.solidNow = s;
   comp.labels = [];
   if (!s) { compRender(); return; }
   const accent = new THREE.Color(css("--zhu") || "#B8261A"), ink = new THREE.Color(css("--ink") || "#333");
+  if (s.model) {
+    const obj = s.model.clone(true);
+    obj.traverse((o) => {                         // 与截面件同一种灰面、墨色边线（模型自带边线）
+      if (o.isMesh) o.material = new THREE.MeshStandardMaterial({ color: 0xb9bcc0, metalness: 0.2, roughness: 0.55 });
+      else if (o.isLineSegments || o.isLine) o.material = new THREE.LineBasicMaterial({ color: ink });
+    });
+    g.add(obj);
+  }
   const bodies = s.prisms.filter((p) => !p.cut), cuts = s.prisms.filter((p) => p.cut);
   for (const b of bodies) {
     const shape = new THREE.Shape(b.pts.map(([x, y]) => new THREE.Vector2(x, y)));
@@ -5579,6 +5603,14 @@ function compDraw() {
   }
   compRender();
 }
+/** 网页模型的外框：坐标系与契约相同（件自己的坐标系，毫米），接口照常标在上面 */
+function compModelSolid(scene) {
+  scene.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(scene);
+  if (b.isEmpty()) return null;
+  const min = [b.min.x, b.min.y, b.min.z], max = [b.max.x, b.max.y, b.max.z];
+  return { model: scene, prisms: [], bbox: { min, max, size: [max[0] - min[0], max[1] - min[1], max[2] - min[2]] }, volume: null };
+}
 function compRender() {
   if (!comp.ren) return;
   comp.ren.render(comp.scene, comp.cam);
@@ -5592,7 +5624,7 @@ function compRender() {
   }).join("");
   bindOrigin(el);
 }
-window.__mg.compNow = () => ({ values: { ...comp.values }, solid: comp.solidNow ? { bbox: comp.solidNow.bbox, volume: comp.solidNow.volume } : null,
+window.__mg.compNow = () => ({ values: { ...comp.values }, solid: comp.solidNow ? { bbox: comp.solidNow.bbox, volume: comp.solidNow.volume, model: !!comp.solidNow.model } : null,
                               rows: (() => { try { return compGeom.interfaces(comp.decl, comp.values).filter((f) => f.points).map((f) => ({ name: f.name, n: f.n })); } catch { return []; } })() });
 
 window.__mg.onRender = onRender;
