@@ -658,7 +658,7 @@ for task, ops, typ, exp, *stage in SELECTION["cad.assemble"]:
 
 reg = {
     "family": "cad",
-    "family_version": "2.9.3",
+    "family_version": "2.9.4",
     "lock_hash": "",
     "note": "字段严格按 kernel-spec 17 章 TL-6；族名在顶层 family，由引擎下发到各件。cost 的 latency 与 timeout 单位为毫秒，price 为每次调用的平台计价单位。"
             "入参写法写在 signature.input_schema 的 description 里；选择金样（TL-12 ⑥）是认证材料，在 selection_cases.json。"

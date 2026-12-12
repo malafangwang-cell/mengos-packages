@@ -915,7 +915,7 @@ def _strip_layer_group(text):
     return "\n".join(out), tags, bad
 
 
-# 摆位表遇到说明里的记号时给自己的提示（2.9.3，负责人 2026-12-09 签），不借零件计划的提示
+# 摆位表遇到说明里的记号时给自己的提示（2.9.4，负责人 2026-12-09 签），不借零件计划的提示
 _LAYOUT_BRACKET_HINT = "摆位表里不写方括号；说明里“可加”的参数要写时直接写在行里，例如 p1: put 立柱 at=(0,0,0) rot=(0,0,90)"
 _LAYOUT_HINTS = {
     "[": _LAYOUT_BRACKET_HINT,
