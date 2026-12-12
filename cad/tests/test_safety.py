@@ -23,7 +23,7 @@ def test_no_eval_exec_in_sources():
     "b: box 10 10 10\nb.__class__",
     "b: box 1e400 1 1",
     "b: box -5 10 10",
-    "b: box 10 10 10\nhole d=5 at=(1,2,3) from=top through",
+    "b: box 10 10 10\nhole d=5 at=(1,2,3,4) from=top through",
     "b: box 10 10 10\npattern b linear n=100000 dx=1",
     "b: box 10 10 10\nfillet r=1 edges=nosuch",
     "b: box 10 10 10\nb: box 5 5 5",

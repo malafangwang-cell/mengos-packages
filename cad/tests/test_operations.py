@@ -13,7 +13,7 @@ EXPECTED = [
     {"object": "cad_part", "op": "local_edit", "tool": "cad.build", "method": "tooled", "selection": "named-parts",
      "requires": "cad-pro", "requires_hint": "这个工作区还没有安装‘CAD追问Pro’，暂时不能局部修改三维零件。"},
 ]
-LOCK_WITHOUT_OPERATIONS = "90b0ee320b961913"   # 2.9.1 去掉操作表时的值（2.9.0 为 48b53ddabf247053）
+LOCK_WITHOUT_OPERATIONS = "26c03da71e3975a4"   # 2.9.2 去掉操作表时的值（2.9.1 为 90b0ee320b961913，2.9.0 为 48b53ddabf247053）
 
 
 def _lock_module():

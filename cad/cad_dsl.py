@@ -231,7 +231,8 @@ class _Parser:
             if v in self.env:
                 return self.env[v]
             raise DslError(self.ln, f"第 {self.ln} 行：“{v}”不是数，也不是已定义的变量", "变量先用 let 定义，例如：let w = 80")
-        raise DslError(self.ln, f"第 {self.ln} 行：这里应当是一个数，实际是“{v or '行尾'}”")
+        hint = "变量用 let 定义，例如：let w = 80；一行可以写几个：let w = 80, h = 20" if v == "=" else ""
+        raise DslError(self.ln, f"第 {self.ln} 行：这里应当是一个数，实际是“{v or '行尾'}”", hint)
 
     def call(self, fn):
         lo, hi, f = FUNCS[fn]
@@ -295,51 +296,75 @@ def parse(text: str, max_lines: int = MAX_LINES) -> list[Stmt]:
     out: list[Stmt] = []
     names: set[str] = set()
     for ln, raw in enumerate(lines, 1):
-        s = _engineering(raw.split("#", 1)[0]).strip()
-        if not s:
-            continue
-        if len(s) > MAX_LINE_LEN:
+        code = _engineering(raw.split("#", 1)[0].split("//", 1)[0]).strip()
+        if len(code) > MAX_LINE_LEN:
             raise DslError(ln, f"第 {ln} 行超过 {MAX_LINE_LEN} 个字符")
-        toks = _tokenize(s, ln)
-        name = None
-        if len(toks) >= 2 and toks[0][0] == "word" and toks[1][1] == ":":
-            name = toks[0][1]
-            if name in names:
-                raise DslError(ln, f"第 {ln} 行：名字“{name}”已经用过")
-            names.add(name)
-            toks = toks[2:]
-        if not toks or toks[0][0] != "word":
-            raise DslError(ln, f"第 {ln} 行：缺少操作名")
-        op = toks[0][1].lower()
-        if op in ("material", "units"):
-            rest = s.split(":", 1)[1] if name else s
-            rest = rest.strip()[len(toks[0][1]):].strip()
-            if not rest:
-                raise DslError(ln, f"第 {ln} 行：{op} 后面缺少取值")
-            out.append(Stmt(line=ln, op=op, name=name, pos=[rest], src=raw.strip()))
-            continue
-        p = _Parser(toks[1:], ln, env)
-        if op == "let":
-            k, var = p.take()
-            if k != "word":
-                raise DslError(ln, f"第 {ln} 行：let 后面应当是变量名")
-            p.expect("=")
-            val = p.expr()
-            if p.peek()[0] is not None:
-                raise DslError(ln, f"第 {ln} 行：表达式后面多了“{p.peek()[1]}”")
-            env[var] = val
-            continue
-        st = Stmt(line=ln, op=op, name=name, src=raw.strip())
-        while p.peek()[0] is not None:
-            if p.peek()[0] == "word" and p.peek(1)[1] == "=":
-                key = p.take()[1].lower()
-                p.take()
-                if key in st.kw:
-                    raise DslError(ln, f"第 {ln} 行：参数“{key}”重复")
-                st.kw[key] = p.value()
-            else:
-                st.pos.append(p.value())
-        out.append(st)
+        for s in code.split(";"):
+            _parse_one(s.strip(), ln, raw, env, names, out)
     if not out:
         raise DslError(0, "计划里没有任何操作")
     return out
+
+
+def _parse_let(p: _Parser, ln: int, env: dict):
+    while True:
+        k, var = p.take()
+        if k != "word":
+            raise DslError(ln, f"第 {ln} 行：let 后面应当是变量名")
+        p.expect("=")
+        env[var] = p.expr()
+        if p.peek()[1] == ",":
+            p.take()
+            continue
+        if p.peek()[1] == "let" and p.peek(1)[0] == "word":
+            p.take()
+            continue
+        if p.peek()[0] == "word" and p.peek(1)[1] == "=":
+            continue
+        if p.peek()[0] is not None:
+            raise DslError(ln, f"第 {ln} 行：表达式后面多了“{p.peek()[1]}”")
+        return
+
+
+def _parse_one(s: str, ln: int, raw: str, env: dict, names: set, out: list):
+    if not s:
+        return
+    toks = _tokenize(s, ln)
+    name = None
+    if (len(toks) >= 4 and toks[0][1].lower() in ("add", "cut") and toks[1][0] == "word" and toks[2][1] == ":"
+            and toks[3][0] == "word"):
+        toks = [toks[1], toks[2], toks[0]] + toks[3:]
+    if len(toks) >= 2 and toks[0][0] == "word" and toks[1][1] == ":":
+        name = toks[0][1]
+        if name in names:
+            raise DslError(ln, f"第 {ln} 行：名字“{name}”已经用过")
+        names.add(name)
+        toks = toks[2:]
+    if not toks or toks[0][0] != "word":
+        raise DslError(ln, f"第 {ln} 行：缺少操作名")
+    op = toks[0][1].lower()
+    if op in ("material", "units"):
+        rest = s.split(":", 1)[1] if name else s
+        rest = rest.strip()[len(toks[0][1]):].strip()
+        if not rest:
+            raise DslError(ln, f"第 {ln} 行：{op} 后面缺少取值")
+        out.append(Stmt(line=ln, op=op, name=name, pos=[rest], src=raw.strip()))
+        return
+    if op == "let":
+        _parse_let(_Parser(toks[1:], ln, env), ln, env)
+        return
+    if name is None and len(toks) >= 2 and toks[1][1] == "=":
+        _parse_let(_Parser(toks, ln, env), ln, env)
+        return
+    p = _Parser(toks[1:], ln, env)
+    st = Stmt(line=ln, op=op, name=name, src=raw.strip())
+    while p.peek()[0] is not None:
+        if p.peek()[0] == "word" and p.peek(1)[1] == "=":
+            key = p.take()[1].lower()
+            p.take()
+            if key in st.kw:
+                raise DslError(ln, f"第 {ln} 行：参数“{key}”重复")
+            st.kw[key] = p.value()
+        else:
+            st.pos.append(p.value())
+    out.append(st)
