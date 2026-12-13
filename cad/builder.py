@@ -725,7 +725,9 @@ def make_hole(part, st, a):
         ax = a.word("axis", ["x", "y", "z"])
         f = st.kw["from"]
         if f in _FACE and "xyz"[next(i for i in range(3) if _FACE[f][0][i] != 0)] != ax:
-            a.err(f"axis={ax} 与 from={f} 方向不一致", "from= 已经定了孔的方向，axis= 可以不写")
+            fa, fb = {"x": ("left", "right"), "y": ("front", "back"), "z": ("top", "bottom")}[ax]
+            a.err(f"axis={ax} 与 from={f} 方向不一致",
+                  f"沿 {ax} 的孔要么写 axis={ax}、at 写孔轴上的一点 (x,y,z)、不写 from；要么写从哪个面打进去 from={fa} 或 from={fb}、不写 axis")
     if "axis" in st.kw and "dir" not in st.kw and "from" not in st.kw:
         ax = a.word("axis", ["x", "y", "z"])
         at = st.kw.get("at")
