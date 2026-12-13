@@ -684,8 +684,14 @@ def _dir_frame(part, a):
     U = tuple(c / lu for c in U)
     V = (inward[1] * U[2] - inward[2] * U[1], inward[2] * U[0] - inward[0] * U[2], inward[0] * U[1] - inward[1] * U[0])
     if not hits:
-        rng = "，".join(f"{c} {lo:g}…{hi:g}" for c, lo, hi in zip("xyz", (bb.min.X, bb.min.Y, bb.min.Z), (bb.max.X, bb.max.Y, bb.max.Z)))
-        a.err(f"沿 dir 穿过 at 的这条轴碰不到零件（此时零件的范围：{rng}）", "检查 at 与 dir：at 是孔轴上的一点，dir 是钻入方向；孔轴要穿过零件的范围")
+        rng = "，".join(f"{c} {round(lo, 3) + 0:g}…{round(hi, 3) + 0:g}" for c, lo, hi in zip("xyz", (bb.min.X, bb.min.Y, bb.min.Z), (bb.max.X, bb.max.Y, bb.max.Z)))
+        lo, hi = (bb.min.X, bb.min.Y, bb.min.Z), (bb.max.X, bb.max.Y, bb.max.Z)
+        out = [f"{c}={at[i]:g} 在零件 {c} 范围 {round(lo[i], 3) + 0:g}…{round(hi[i], 3) + 0:g} 之外" for i, c in enumerate("xyz")
+               if abs(inward[i]) < 1e-9 and not (lo[i] - 1e-6 <= at[i] <= hi[i] + 1e-6)]
+        why = ""
+        if sum(abs(c) < 1e-9 for c in inward) == 2 and out:
+            why = "孔轴偏出了零件：" + "，".join(out) + "；沿钻入方向的坐标不影响；"
+        a.err(f"沿 dir 穿过 at 的这条轴碰不到零件（{why}此时零件的范围：{rng}）", "检查 at 与 dir：at 是孔轴上的一点，dir 是钻入方向；孔轴要穿过零件的材料")
     (w0, n0), (w1, n1) = hits[0], hits[-1]
     entry = tuple(start[i] + w0 * inward[i] for i in range(3))
     return entry, inward, U, V, w1 - w0, True, (_slope(n0, inward), _slope(n1, inward))

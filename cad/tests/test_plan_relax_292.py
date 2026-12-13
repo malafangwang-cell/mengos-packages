@@ -155,3 +155,11 @@ def test_name_after_cut():
 
 def test_double_slash_comment():
     assert box_of("// 箱体\nb: box 1 2 3 // 外形") == [0, 0, 0, 1, 2, 3]
+
+
+def test_axis_misses_part_names_the_coordinate():
+    # 2.9.6：孔轴碰不到零件时说出是哪个坐标越界（沿钻入方向的坐标不算）
+    e = err("base: box 100 50 20\nh: hole d=5 axis=z through at=(200,10,0)")
+    assert "x=200 在零件 x 范围 0…100 之外" in e.message and "y=" not in e.message.split("此时")[0]
+    e = err("base: box 100 50 20\nh: hole d=5 dir=(0,0,-1) through at=(50,80,300)")
+    assert "y=80 在零件 y 范围 0…50 之外" in e.message and "z=300" not in e.message
