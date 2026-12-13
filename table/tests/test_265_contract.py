@@ -37,8 +37,24 @@ NO_ROWS_SUFFIX = "：有数据行"
 NO_ROWS_FAILED = "没有行，只有列名"
 
 
+_SRC_275 = (("：有没有整列为空的列", "：没有整列为空"), ("：有没有“待补”“TODO”之类占位", "：没有“待补”“TODO”之类占位"))
+
+
 def w09_checks(checks):
-    return [c for c in checks if not c["src"].endswith(NO_ROWS_SUFFIX)]
+    """还原成 2.6.4 钉值的样子：去掉工-09 的“有数据行”（2.7.5 起已不出）；2.7.5 改成只提醒的两条内置项还原旧 src，带 where 的还原成 fail。"""
+    out = []
+    for c in checks:
+        if c["src"].endswith(NO_ROWS_SUFFIX):
+            continue
+        if c["line"] == 0 and c["kind"] in ("empty_column", "placeholder"):
+            c = dict(c)
+            for new, old in _SRC_275:
+                if c["src"].endswith(new):
+                    c["src"] = c["src"][:-len(new)] + old
+            if c.get("where"):
+                c["verdict"] = "fail"
+        out.append(c)
+    return out
 
 
 def w09_failed(failed):
@@ -171,7 +187,17 @@ def test_3_pos_check_report_file_has_full_entries(cid, tmp_path):
     out = run(cid, tmp_path)
     assert [(f["path"], f["role"], f["format"]) for f in out["files"]] == [("check-report.json", "table.check.report", "json")]
     rep = diag.report(out, tmp_path)
-    assert w09_checks(rep["checks"]) == REC[cid]["output"]["checks"]
+    got = w09_checks(rep["checks"])
+    if cid == "c_builtin_placeholder":      # 2.7.5：两条内置项只提醒，诊断里的 reason 换了句子、多了 actual；其余照旧
+        fixed = []
+        for c, o in zip(got, REC[cid]["output"]["checks"]):
+            if c["line"] == 0 and c.get("where"):
+                assert {k: c[k] for k in ("src", "kind", "verdict", "where")} == {k: o[k] for k in ("src", "kind", "verdict", "where")}
+                assert c["reason"].endswith("只提醒，不算没过")
+                c = o
+            fixed.append(c)
+        got = fixed
+    assert got == REC[cid]["output"]["checks"]
 
 
 def test_3_pos_report_carries_reason_expected_actual(tmp_path):
@@ -207,7 +233,7 @@ def test_5_pos_verify_report_declares_na():
 
 @pytest.mark.parametrize("cid,want", [
     ("x_zong_all_kinds", S1_UNMET.format(n=9, m=11)),
-    ("x_empty_content_checks", S1_UNMET.format(n=2, m=2) + S1_SEP + S1_NA.format(j=5)),   # 工-09：多内置“有数据行”一条
+    ("x_empty_content_checks", S1_UNMET.format(n=1, m=1) + S1_SEP + S1_NA.format(j=5)),   # 2.7.5：内置“有数据行”撤了，只剩 rows min=1 一条
     ("x_unknown_only", S1_UNKNOWN.format(k=1)),
     ("x_facts_cells", S1_UNMET.format(n=1, m=1)),
     ("x_builtin_only", S1_ALL),
@@ -286,13 +312,23 @@ def test_7_neg_whole_output_has_no_forbidden_words(cid, tmp_path):
 UNFILLED_266 = {"x_build_ceil_formula": {"表 cg 列 q（需求数量）的公式没有算出值":
                                          "表 cg 列 q（需求数量）的公式用了不在可用函数里的 ceil" + model.UNFILLED_FN_AVAIL}}
 
+# 2.7.5（判-13 第十一节、十一之二）：照新规矩变了的两例，变成什么写死在这里，其余各项仍与 2.6.4 逐条相同
+CHANGED_275 = {"c_builtin_placeholder": {"verdict": "pass", "failed": []},             # 占位字只提醒，不算没过
+               "x_empty_content_checks": {"failed": ["总表 没有行，只有列名"]}}         # rows min=1 一行都没有：用已签的那句
+
+
 @pytest.mark.parametrize("cid", sorted(REC))
 def test_8_neg_results_and_states_same_as_264(cid, tmp_path):
     out, old = run(cid, tmp_path), REC[cid]["output"]
     if REC[cid]["tool"] == "table.check":
+        now = CHANGED_275.get(cid, {})
+        for k, v in now.items():
+            assert out.get(k) == v, (cid, k)
         for k in ("verdict", "covered", "table_sha256", "assumptions"):
-            assert out.get(k) == old.get(k), (cid, k)
-        assert w09_failed(out.get("failed")) == w09_failed(old.get("failed")), (cid, "failed")
+            if k not in now:
+                assert out.get(k) == old.get(k), (cid, k)
+        if "failed" not in now:
+            assert w09_failed(out.get("failed")) == w09_failed(old.get("failed")), (cid, "failed")
         assert len(w09_checks(out["checks"])) == len(old["checks"])
         for a, b in zip(w09_checks(out["checks"]), old["checks"]):
             assert a == {k: b[k] for k in CONTRACT if k in b}, (cid, a, b)      # cells、restates、inputs、na、where 原样

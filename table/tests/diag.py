@@ -84,13 +84,56 @@ def card_265_edits():
 
 
 def card_w09_edits():
-    """工-09 卡上改字（table.check 说明加两处，CHECK_ADD_W09）：[(新, 旧)]，用来把卡还原成 2.7.2 的原句。"""
+    """工-09 与 2.7.5 卡上改字（table.check 的内置核对那一句）：[(新, 旧)]，用来把卡还原成 2.7.2 的原句。"""
     import sys
     from pathlib import Path
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
     import make_registration as MR
-    a, b = MR.CHECK_ADD_W09
-    return [("有没有整列为空、" + a + "有没有“待补”之类占位" + b + "。", "有没有整列为空、有没有“待补”之类占位。")]
+    return [(MR.CHECK_BUILTIN, MR.CHECK_BUILTIN_272)]
+
+
+def card_w13_edits():
+    """2.7.6（工-13 引-8）卡上改字：期望清单说明多一句 sheets / except=：[(新, 旧)]，用来把卡还原成 2.7.5。"""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+    import make_registration as MR
+    return [(MR.CHECK_EXPECT_W13, "")]
+
+
+def card_280_edits():
+    """2.8.0（工-13）卡上改字：期望清单说明多一句 result：[(新, 旧)]，用来把卡还原成 2.7.9。"""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+    import make_registration as MR
+    return [(MR.CHECK_EXPECT_280, "")]
+
+
+def card_w15_edits():
+    """2.7.7（工-13 引-15）卡上改字：表 id 的那一句：[(新, 旧)]，用来把卡还原成 2.7.6。"""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+    import make_registration as MR
+    return [(MR.SHEET_ID_DESC, MR.SHEET_ID_DESC_276)]
+
+
+def strip_277(node):
+    """2.7.7（工-13 引-15）：入参签名里表 id 的 pattern 换回 2.7.6 的英文 id 规则，表 id 那一句换回原句。"""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+    import make_registration as MR
+    if node == MR.SHEET_ID:
+        return dict(MR.ID)
+    if isinstance(node, dict):
+        return {k: strip_277(v) for k, v in node.items()}
+    if isinstance(node, list):
+        return [strip_277(x) for x in node]
+    if isinstance(node, str) and MR.SHEET_ID_DESC in node:
+        return node.replace(MR.SHEET_ID_DESC, MR.SHEET_ID_DESC_276)
+    return node
 
 
 def card_272_edits():

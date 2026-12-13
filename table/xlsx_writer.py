@@ -342,6 +342,8 @@ def _expr_excel(t, sh, plans, ri, j):
         def __missing__(self, k):
             return t.book[k[1]].columns[k[3]].kind
     expr = F.to_excel(node, cell_of, K(kinds))
+    if node[0] == "pref" and sh.columns[j].kind == "text":
+        return f'IF({expr}="","",{expr})'        # 2.8.4：文字列里只写一个引用 ⟹ 照抄那一格，空的照样空（不用 COUNT：它只数数）
     cells = [x for x in F.cell_refs(node)] + [k for k in F.row_refs(node)]
     vals = [t.book[x[1]].rows[x[2]][x[3]] if isinstance(x, tuple) else sh.rows[ri][col_of[x]] for x in cells]
     if any(v is None for v in vals):
