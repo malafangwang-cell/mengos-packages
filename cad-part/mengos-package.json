@@ -1,11 +1,11 @@
 {
   "package": "cad-part",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "publisher": "mengos",
   "scope": "public",
   "title": "零件建模规范",
-  "summary": "规范单个零件三维建模的产出：交付的三维零件是一个连在一起的实体，孔与外形尺寸与给定的一致，分步建模、每步核对回执。适用于产出单个零件三维模型的任务，不覆盖多个零件的装配。要与 cad 包一起启用。",
-  "content_hash": "3194cc3b3f2c4393fa79e2f542a73bba3b946b356c08c6c3038541b865b92983",
+  "summary": "产出单个零件的三维模型时用。不管多个零件的装配。",
+  "content_hash": "fdbf95643cb7d263c24f0bb76dc14655b29777309be4277b8ae55e62e9b3400c",
   "types": [],
   "tools": [],
   "tools_lock": {
