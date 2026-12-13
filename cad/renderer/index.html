@@ -4316,7 +4316,7 @@ function makeRenderer() {
   cv.addEventListener("pointerdown", (e) => { down = [e.clientX, e.clientY]; look = state.walk ? [e.clientX, e.clientY] : null; cv.focus?.(); window.focus(); });
   cv.addEventListener("pointermove", (e) => {
     if (!look || !state.walk) return;
-    walk.yaw -= (e.clientX - look[0]) * 0.004; walk.pitch = Math.max(-1.2, Math.min(1.2, walk.pitch - (e.clientY - look[1]) * 0.004));
+    walk.yaw += (e.clientX - look[0]) * 0.004; walk.pitch = Math.max(-1.2, Math.min(1.2, walk.pitch + (e.clientY - look[1]) * 0.004));   // 画面跟着手指走，与环视拖动同向
     look = [e.clientX, e.clientY]; aim(); requestRender();
   });
   cv.addEventListener("pointerup", () => { look = null; });
@@ -4765,7 +4765,7 @@ function showHoleAxis(h) {
 function draw() {
   frameReq = 0;
   if (!renderer || ctxLost) return;
-  controls.update();                                                // 阻尼未停时这里会再发 change → 再请求一帧；停了就不再画
+  if (!state.walk) controls.update();                               // 阻尼未停时这里会再发 change → 再请求一帧；停了就不再画。漫游时不调：装配体样式下 controls 管的就是 pcam，update 会把视线拉回环视中心，盖掉漫游的朝向
   let breathing = false;
   if (state.busy.size && featMeshes.length) {                       // 处理中：选中元件颜色呼吸（淡朱与原色缓慢往复），不做文字变身
     const period = parseFloat(css("--breath")) * 1000 || 2400;

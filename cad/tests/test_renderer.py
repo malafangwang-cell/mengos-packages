@@ -194,5 +194,8 @@ def test_assembly_side_panel_reads_only_delivery_files():
 def test_walk_and_effects():
     own = _own_code()
     assert '"ArrowUp": "f"' in own.replace("ArrowUp:", '"ArrowUp":') and "function blocked(" in own   # 方向键漫游，碰到零件停下
+    # 2.9.6：装配体样式下 controls 管的就是 pcam，漫游时不能再调 controls.update（会把视线拉回环视中心，左右键、拖动都无效）
+    assert "if (!state.walk) controls.update();" in own.split("function draw()")[1].split("\n}")[0]
+    assert "walk.yaw += (e.clientX - look[0])" in own and "walk.pitch + (e.clientY - look[1])" in own   # 拖动画面跟手指走，与环视同向
     assert "THREE.ACESFilmicToneMapping" in own and "THREE.PCFSoftShadowMap" in own and "new RoomEnvironment()" in own
     assert 'id="sidebtn"' in own and ".main.wide .inspect { display: none; }" in own      # 侧栏可收起
