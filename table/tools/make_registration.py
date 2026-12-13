@@ -15,6 +15,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from model import COLOR_NAMES, COUNT_KEY, DATE_FORMATS, DISPLAY_KEY, EXPR_KEY, ID_KEY, MAX_LEVEL, MAX_RULES, NUMBERINGS, ROW_KINDS  # noqa: E402  闭集与代码同一处定义
 ID = {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,31}$"}
+# 2.7.7（工-13 引-15）：表的 id（sheets[].id、sheet_order、derive.from）中文也收；与 model.SHEET_ID_RE 同一规则
+# 卡上的说法（给模型看，待架构组审、负责人逐字签）；2.7.6 原句 SHEET_ID_DESC_276
+SHEET_ID_DESC_276 = "id 必填（字母、数字、下划线，供后续修改时定位这张表）。"
+SHEET_ID_DESC = "id 必填（可以用中文，照表名写也行；不能有空格和 / . , * = 引号；供后续修改时定位这张表）。"
+SHEET_ID = {"type": "string", "pattern": "^[^\\s/.,*=\"“”]{1,64}$"}
 CELL_PLAIN = {"type": ["string", "number", "boolean", "null"]}
 # 2.2.0 G17：输入列的格可以是保留的式 {"$expr": 式}（08 PD-1e v0.2.98、17 TL-30b；在 rows 这一层写 "x-mengos-expr": true）
 EXPR = {"type": "object", "required": [EXPR_KEY], "additionalProperties": False,
@@ -62,7 +67,7 @@ STRUCT_PROPS = {     # 2.2.0 G7–G9：都是设计参数，不是数据字段�
         "join": {"type": "array", "maxItems": 50, "items": COLREF}}},
 }
 DERIVE = {"type": "object", "required": ["from", "by"], "additionalProperties": False, "properties": {
-    "from": {"type": "array", "minItems": 1, "maxItems": 20, "items": ID}, "where": {"type": "string", "minLength": 1, "maxLength": 500},
+    "from": {"type": "array", "minItems": 1, "maxItems": 20, "items": SHEET_ID}, "where": {"type": "string", "minLength": 1, "maxLength": 500},
     "by": COLREFS, "agg": {"type": "object", "maxProperties": 200, "additionalProperties": {"const": "sum"}}}}
 ROW_STYLES = {"type": "array", "maxItems": len(ROW_KINDS), "items": {
     "type": "object", "required": ["kind"], "additionalProperties": False,
@@ -169,7 +174,7 @@ TABLE_DESC = (
 )
 TABLE_DESC_BUILD = (
     "table：一张或几张数据表。title 标题。单张表直接写 columns 与 rows；几张表写 sheets，"
-    "每张 {id, name 表名（最多 31 个字符）, columns, rows, totals, caption, note}，id 必填（字母、数字、下划线，供后续修改时定位这张表）。"
+    "每张 {id, name 表名（最多 31 个字符）, columns, rows, totals, caption, note}，" + SHEET_ID_DESC + ""
     "columns 按顺序列出各列：title 列标题（必填，只写名称，单位写进 unit）、key（可选，字母、数字、下划线，公式里用它引用这一列）、"
     "type（text 文字 / integer 整数 / number 数 / money 金额 / percent 百分比 / date 日期 / bool 是否；不写时按内容推断，建议都写上；"
     "被公式或合计引用的列必须写 type，只做 count 的列也要写 type（text 即可））、"
@@ -374,7 +379,7 @@ def table_def(build=False):
     rows = ROWS_BUILD if build else ROWS
     sheet_props = {**SHEET_PROPS, "rows": rows}
     sheet = {"type": "object", "required": ["id"] if build else ["columns"], "additionalProperties": False,
-             "properties": {"id": ID, "name": {"type": "string", "maxLength": 200}, **sheet_props, "derive": DERIVE,
+             "properties": {"id": SHEET_ID, "name": {"type": "string", "maxLength": 200}, **sheet_props, "derive": DERIVE,
                             "sources": {"type": "array", "maxItems": 100, "items": {"type": "string", "maxLength": 1000},
                                         "description": "写在这里也行，并入整张表的 sources"},
                             "assumptions": {"type": "array", "maxItems": 100, "items": {"type": "string", "maxLength": 1000},
@@ -400,7 +405,7 @@ def table_def(build=False):
             "date": {"type": "string", "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$"},
             "version": {"type": "string", "maxLength": 200}}},
         "sheets": sheets,
-        "sheet_order": {"type": "array", "maxItems": 20, "items": ID, "description": "表的次序（表 id 的数组）；没列进去的表排在后面"},
+        "sheet_order": {"type": "array", "maxItems": 20, "items": SHEET_ID, "description": "表的次序（表 id 的数组）；没列进去的表排在后面"},
         **sheet_props,
         "sources": {"type": "array", "maxItems": 100, "items": {"type": "string", "maxLength": 1000}},
         "assumptions": {"type": "array", "maxItems": 100, "items": {"type": "string", "maxLength": 1000}},
@@ -525,17 +530,25 @@ BUILD = {
     },
 }
 
+# 2.7.6（工-13 引-8）：不写死表名的两种写法。新句待架构组审、负责人逐字签
+CHECK_EXPECT_W13 = ("sheets 列 sheet=名单表（名单表这一列里写的每个表名，工作簿里都要有这张表；缺的表逐个报出）；"
+                    "sheet=* 可加 except=表,表（这几张表不核）。")
+# 2.8.0（工-13，负责人 12-10 10:39、10:40）：result。新句待架构组审、负责人逐字签
+CHECK_EXPECT_280 = ("result 列 … reason=理由列 [because=样子,样子]（每一格要么有值，要么这一行理由列里有一句“名空：理由”；只核一列时名不限，核几列时名写列名或这一行的名，几列可合写“列A、列B空：……”；"
+                    "写了 because= 时理由要合其中一种样子，“…”代表任意字；只核有没有、合不合样子）；")
 CHECK_EXPECT_ADD = ("2.2.0 起：sheet=* 管整本工作簿（nonempty、range 逐表核，unique 各表合起来查重）；"
                     "match 列 sheet=目标表 key=键列 against=表,表 [where=列:值]（按键比一列，如各分部的主件与总清单一致）；"
                     "sum_equal 列 sheet=目标表 by=键列,键列 from=表,表 [where=列:值]（按键之和相等，如标准件等于各分部五金之和）；"
-                    "optional 列 …（这些列按规定可以整列为空）。" + CARD_K2_EXPECT + "要一张问题表时，把回执写成一张普通的表交 table.build。")
+                    "optional 列 …（这些列按规定可以整列为空）。" + CHECK_EXPECT_W13 + CHECK_EXPECT_280 + CARD_K2_EXPECT + "要一张问题表时，把回执写成一张普通的表交 table.build。")
 
 # 核验结果里格的位置（2.6.0；条目 cells / inputs 用）
 POS = {"type": "object", "properties": {"sheet": {"type": "integer"}, "sheet_id": {"type": ["string", "null"]}, "row": {"type": "integer"},
        "rid": {"type": ["string", "null"]}, "col": {"type": ["string", "null"]}, "title": {"type": "string"}, "label": {"type": "string"}}}
 
-# 工-09（判-13 第二节第 1、3 条；负责人 2026-12-09 17:28 逐字批）：内置核对加“只有列名没有行的表”，读数表里如实的“没读出”不算占位
-CHECK_ADD_W09 = ("有没有只有列名没有行的表、", "（读数表里如实标为没读出的行不算）")
+# 内置核对那一句。2.7.2 原句；2.7.4（工-09，负责人 2026-12-09 17:28 批）加过“有没有只有列名没有行的表、”与“（读数表里如实标为没读出的行不算）”；
+# 2.7.5（判-13 第十一节、十一之二）：“有数据行”撤了，整列为空、占位字只提醒。新句待负责人逐字签
+CHECK_BUILTIN_272 = "内置核对公式有没有除以零、有没有整列为空、有没有“待补”之类占位。"
+CHECK_BUILTIN = "内置核对公式有没有除以零；另外提醒整列为空的列、写着“待补”之类占位的格（读数表里如实标为没读出的行不算），只提醒，不算未满足。"
 
 CHECK = {
     "tool_id": "table.check",
@@ -549,7 +562,7 @@ CHECK = {
             "type": "object", "additionalProperties": False, "oneOf": [{"required": ["table"]}, {"required": ["object"]}],
             "description": (
                 "核对表格是否达到交付要求：要的列是否都在、顺序是否对，行数是否在范围内，主键有没有重复，必填的格子有没有空，"
-                "数值是否在合理范围，合计是否等于给定值，是否按某一列排好序；内置核对公式有没有除以零、有没有整列为空、" + CHECK_ADD_W09[0] + "有没有“待补”之类占位" + CHECK_ADD_W09[1] + "。"
+                "数值是否在合理范围，合计是否等于给定值，是否按某一列排好序；" + CHECK_BUILTIN
                 + CARD_K1_CHECK + CARD_S2_FAILED + "。" + CARD_S3_CHECKS + "。" + CARD_S5_UNMET),
             "properties": {
                 "table": TABLE,
@@ -595,7 +608,7 @@ CHECK = {
         "in_types": ["table"],
         "out_types": ["verdict"],
         "constraints": {"three_valued": True, "max_expect_lines": 300,
-                        "kinds": ["columns", "order", "rows", "unique", "nonempty", "range", "total", "sorted", "match", "sum_equal", "optional", "cell", "text"],
+                        "kinds": ["columns", "order", "rows", "unique", "nonempty", "range", "total", "sorted", "match", "sum_equal", "optional", "sheets", "result", "cell", "text"],
                         "sheet_scope": ["表名或 id", "*"],
                         "latency_note": "约 0.1 s"},
         "examples": [

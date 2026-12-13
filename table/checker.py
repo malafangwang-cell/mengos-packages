@@ -22,6 +22,18 @@
           目标表这一列按键相加，等于来源表里符合 where 的行按键相加；不写 by 时比整列合计；
   · 每条问题写明 表、行、规则、现值、应值（problems）。核对不改表。
   · optional 列… [sheet=表|*]：这些列按规定可以整列为空（如分解单的“颜色1”），内置的“没有整列为空”不再报它们。
+    （2.7.5 起整列为空只提醒、不算没过；optional 照旧，点名的列不提醒。）
+
+2.7.6（工-13 引-8）：
+  · sheets 列 sheet=名单表：名单表这一列里写的每个表名，工作簿里都有这张表（按表名或 id，NFKC 去首尾空白后逐字相同）；
+      没过时 failed 写“缺表 A、B”。名单表没有数据行时这条不适用（na）。表名不写在核对项里，由名单表给。
+  · sheet=* 可加 except=表[,表]：整本类核对项不核这几张表。
+
+2.8.0（工-13，负责人 12-10 10:39：留空的格写明原因）：
+  · result 列A [列B …] reason=理由列 [because=样子一,样子二] [sheet=表|*] [except=表,表]：
+      每一格要么有值，要么这一行的理由列里有一句“<名>空：<理由>”。只核一列时名不限（2.8.2）；核几列时名要是列名或这一行的名（几列可合写“列A、列B空：……”）；
+      写了 because= 时理由要合其中一种样子（“…”代表任意字）。只核有没有、合不合样子，不核说得对不对。
+      没过时每格一句，见 RESULT_MISSING。
 """
 from __future__ import annotations
 
@@ -31,17 +43,23 @@ from decimal import Decimal, InvalidOperation
 from xlsxwriter.utility import xl_rowcol_to_cell
 
 import formula as F
-from model import NUMERIC, LocateFail, Table, aggregate, cell_label, dec_str, locate, quantize, squash
+from model import NUMERIC, LocateFail, Table, aggregate, cell_label, dec_str, locate, quantize, row_name, squash
 from render import display
 
 MAX_LINES = 300
-KINDS = ("columns", "order", "rows", "unique", "nonempty", "range", "total", "sorted", "match", "sum_equal", "optional")
-PARAMS = ("min", "max", "sheet", "tol", "sum", "avg", "count", "key", "against", "from", "by", "where")
+KINDS = ("columns", "order", "rows", "unique", "nonempty", "range", "total", "sorted", "match", "sum_equal", "optional", "sheets", "result")
+PARAMS = ("min", "max", "sheet", "tol", "sum", "avg", "count", "key", "against", "from", "by", "where", "except", "reason", "because")
 MAX_PROBLEMS = 200
 PLACEHOLDER = re.compile(r"待补|待定|待填|TODO|TBD|XXX|？？|\?\?|…{2,}|\.{6,}", re.IGNORECASE)
 MAX_WHERE = 20
+MAX_RESULT_CELLS = 400      # 2.8.4：result 没过时报给引擎的格数上限（没过的格与它的理由格）
 # 工-09 进模型的话（负责人 2026-12-09 17:28 逐字批）
-NO_ROWS_REASON = "这张表只有列名，没有行"
+# 2.7.5：整列为空、占位字只提醒，不算没过（判-13 十一之二）。src 与 reason 的用字待负责人签
+EMPTY_COL_SRC = "(内置) {name}：有没有整列为空的列"
+EMPTY_COL_REASON = "有 {n} 列一个值都没有；只提醒，不算没过"
+PLACEHOLDER_SRC = "(内置) {name}：有没有“待补”“TODO”之类占位"
+PLACEHOLDER_REASON = "有 {n} 格写着“待补”之类；只提醒，不算没过"
+NO_ROWS_SHEET_KEY = "_no_rows_sheet"   # 2.7.5：rows 写了下限、表一行都没有的那条（只给 failed_items 用；回执里不带）
 NO_ROWS_FAILED = "{name} 没有行，只有列名"
 NO_ROWS_USERS = "；{users} 从它取数，先把这张表的行写出来"
 CAUSED_BY = "（由{names}没有行引起）"
@@ -104,41 +122,16 @@ def _honest_unread(sh, r, j, v):
     if sorted(c.key for c in sh.columns) != sorted(READINGS_KEYS) or sh.columns[j].key != "state" or v != UNREAD_STATE:
         return False
     k = {c.key: i for i, c in enumerate(sh.columns)}
-    return r[k["value"]] is None and r[k["where"]] in (None, "")
+    return r[k["value"]] is None      # 2.8.0（工-13）：drawq 1.9.0 起 todo 行的 where 写一句没读出的原因，照样算如实标的
 
 
-def _zero_ok(expect):
-    """期望清单里明说可以没有行的表（rows 不写 min 或 min=0，如问题表 rows min=0）：内置的“有数据行”不报它们。"""
-    out, current = set(), None
-    for no, raw in enumerate((expect or "").splitlines(), start=1):
-        src = split_hint(raw.strip())[0]
-        if not src or src.startswith("#") or src.startswith("cell ") or src.startswith("text "):
-            continue
-        try:
-            toks = _tokens(src, no)
-            if toks and all(not q and x.startswith("sheet=") for x, q in toks):
-                current = toks[0][0].split("=", 1)[1] if len(toks) == 1 else current
-                continue
-            p = _parse(src, no)
-        except ExpectError:
-            continue
-        if p is None or p[0] != "rows":
-            continue
-        lo = p[2].get("min")
-        if lo is None or lo.strip() in ("0", "0.0"):
-            out.add(p[2].get("sheet", current))
-    return out
-
-
-def builtin(t: Table, optional=None, zero_ok=None):
+def builtin(t: Table, optional=None):
+    # 2.7.5（判-13 第十一节、十一之二）：工具不对表的内容提要求。表该不该有行、哪列必须有值、许不许写“待定”，
+    #   由域包或这一单的核对项写。内置的只剩公式除以零（工具自己算不出）算没过；整列为空、占位字只提醒：条目照旧每表各一条、
+    #   次序不变（金样按下标核），verdict 一律 pass，有的时候带 where 与一句 reason。没有行的表不再出内置项（建表回执的 no_rows 警告照旧告知）。
     optional = optional or {}
-    zero_ok = zero_ok or set()
     out = []
     for sh in t.sheets:
-        if not sh.rows and sh.columns and not ({sh.name, sh.id} & zero_ok) and not (None in zero_ok and sh is t.sheets[0]):
-            # 工-09（判-13 第二节第 1 条）：一张表只有列名、没有行。只在没有行时出这一条，原有各条的次序与内容不变
-            out.append({"line": 0, "src": f"(内置) {sh.name}：有数据行", "kind": "no_rows", "verdict": "fail",
-                        "where": [sh.name], "actual": 0, "reason": NO_ROWS_REASON})
         skip = optional.get("*", set()) | optional.get(sh.name, set()) | (optional.get(sh.id, set()) if sh.id else set())
         if sh.formula_errors:
             where = [_cell(sh, e["row"], [c.key for c in sh.columns].index(e["column"])) for e in sh.formula_errors]
@@ -146,18 +139,16 @@ def builtin(t: Table, optional=None, zero_ok=None):
                         "where": where[:MAX_WHERE], "actual": len(where), "reason": f"{len(where)} 格除以零，留空"})
         empty = [c for j, c in enumerate(sh.columns) if sh.rows and all(r[j] is None for r in sh.rows)
                  and c.key not in skip and c.title not in skip and c.numbering is None]   # 编号列由工具编，可以整列为空
-        out.append({"line": 0, "src": f"(内置) {sh.name}：没有整列为空", "kind": "empty_column",
-                    "verdict": "fail" if empty else "pass",
-                    **({"where": [c.title for c in empty], "reason": "这些列一个值都没有"} if empty else {}),
+        out.append({"line": 0, "src": EMPTY_COL_SRC.format(name=sh.name), "kind": "empty_column", "verdict": "pass",
+                    **({"where": [c.title for c in empty], "actual": len(empty), "reason": EMPTY_COL_REASON.format(n=len(empty))} if empty else {}),
                     **({"na": True} if not sh.rows else {})})
         hits = []
         for ri, r in enumerate(sh.rows):
             for j, (c, v) in enumerate(zip(sh.columns, r)):
                 if isinstance(v, str) and PLACEHOLDER.search(v) and not _honest_unread(sh, r, j, v):
                     hits.append(_cell(sh, ri, j))
-        out.append({"line": 0, "src": f"(内置) {sh.name}：没有“待补”“TODO”之类占位", "kind": "placeholder",
-                    "verdict": "fail" if hits else "pass",
-                    **({"where": hits[:MAX_WHERE], "actual": len(hits)} if hits else {}),
+        out.append({"line": 0, "src": PLACEHOLDER_SRC.format(name=sh.name), "kind": "placeholder", "verdict": "pass",
+                    **({"where": hits[:MAX_WHERE], "actual": len(hits), "reason": PLACEHOLDER_REASON.format(n=len(hits))} if hits else {}),
                     **({"na": True} if not sh.rows else {})})
         blank = [ri for ri, r in enumerate(sh.rows) if all(v is None for c, v in zip(sh.columns, r) if c.formula is None and c.numbering is None)]
         if blank:      # 2.2.0：空行不算错，只提示（T2-03）；只在有空行时出这一条，原有各条的次序不变
@@ -284,7 +275,7 @@ def _optional(t, expect):
 
 def run_checks(t: Table, expect):
     small = expect and len(expect.splitlines()) <= MAX_LINES
-    checks = builtin(t, _optional(t, expect) if small else None, _zero_ok(expect) if small else None)
+    checks = builtin(t, _optional(t, expect) if small else None)
     sheets_of = {}
     assumptions = []
     if expect:
@@ -331,7 +322,7 @@ def run_checks(t: Table, expect):
 # 2.6.8（09 LP-16a、17 TL-21a 补句，立法者 2026-12-02「同意」）：整本类核对项（sheet=*）以每张表为对象逐张判适用——没有数据行的表，
 #   这条对它不适用，不计入该条的结论（见 _whole_book）；核对范围里的表（有这几列的表）全都没有数据行时，整条标 na。
 #   不因一张按要求只留表头的空表，使整条成为 unknown。
-_NA_CONTENT = ("nonempty", "unique", "range", "total", "sorted")
+_NA_CONTENT = ("nonempty", "unique", "range", "total", "sorted", "sheets", "result")   # 2.7.6：sheets 的名单表没有数据行 ⟹ 不适用
 
 
 def _not_applicable(t, kind, names, params, flags):
@@ -351,7 +342,7 @@ def _not_applicable(t, kind, names, params, flags):
     if params.get("sheet") == "*":
         if all(not sh.rows for sh in t.sheets):
             return True
-        scope = _whole_book_scope(t, names)
+        scope = _whole_book_scope(t, names, params)
         return bool(scope) and all(not sh.rows for sh, _ in scope)
     sh, _ = _sheet_of(t, params, 0)
     return sh is not None and not sh.rows
@@ -361,6 +352,10 @@ def _one(t, line, src, kind, names, params, flags):
     base = {"line": line, "src": src, "kind": kind}
     if kind == "optional":
         return {**base, "verdict": "pass", "reason": "这些列按规定可以整列为空：" + "、".join(names)}
+    if "except" in params and params.get("sheet") != "*":
+        raise ExpectError("except= 只和 sheet=* 一起用", line)
+    if kind == "result":
+        return _result(t, line, names, params, base)
     if params.get("sheet") == "*":
         return _whole_book(t, line, src, kind, names, params, flags, base)
     if kind in ("match", "sum_equal"):
@@ -369,6 +364,8 @@ def _one(t, line, src, kind, names, params, flags):
     if sh is None:
         return {**base, "verdict": "fail", "reason": err, MISSING_SHEET_KEY: params["sheet"]}
     lang = t.lang
+    if kind == "sheets":
+        return _listed_sheets(t, line, sh, names, base)
     if kind == "rows":
         if names:
             raise ExpectError("rows 只写 min= / max=", line)
@@ -450,6 +447,130 @@ def _one(t, line, src, kind, names, params, flags):
     raise AssertionError(kind)
 
 
+# 2.8.0（工-13，负责人 12-10 10:39、10:40）：每一格要么有值，要么这一行的理由列里有一句“<列名>空：<理由>”。
+#   理由的样子由核对项的 because= 给（几种用“,”隔开，“…”代表任意字），工具不内置哪种理由算数；只核有没有、合不合给的样子，不核说得对不对。
+#   一句里可以几列合写：“图纸号、规格、材质空：……”。句与句用“；”“;”“。”或换行隔开。
+# 没过时给模型的话（每格一句）。新句待架构组审、负责人逐字签
+# 2.8.4（PK 赛工具问题，丙组取证 run-mxhro5bq-1）：原句只列理由的样子、不说要以“<列名>空：”开头，模型写了“任务没有给…”就以为够了，
+#   原样重交 8 轮以上。新句说出整句的格式。新句待架构组审、负责人逐字签
+RESULT_MISSING = "{row} 的 {col} 还没有结果：没有值，{reason}里也没有一句“{col}空：<理由>”{because}"
+RESULT_BECAUSE = "，理由要写成{shown}的样子"
+RESULT_ROWS_KEY = "_result_rows"   # 没过的格的句子（只给 failed_items 用；回执里不带）
+RESULT_USAGE = "写成：result 列A 列B … reason=理由列 [because=理由一,理由二]"
+_SENT_SPLIT = re.compile(r"[；;。\n]+")
+
+
+def _blank(v):
+    return v is None or (isinstance(v, str) and v.strip() == "")
+
+
+def _because_res(spec):
+    if spec is None:
+        return None
+    pats = [x.strip() for x in spec.split(",") if x.strip()]
+    # 理由句按 NFKC 比（全角逗号等与半角同），样子的各段同样 NFKC 后再比；“…”在 NFKC 前先拆开
+    return [(p, re.compile(".*".join(re.escape(_norm_text(x)) if x.strip() else "" for x in p.replace("……", "…").split("…"))))
+            for p in pats]
+
+
+def _reasoned(text, heads, because):
+    """理由列 text 里有没有一句“<名>空：<理由>”、理由合 because。heads 为 None ⟹ 名不限；否则名要在 heads 里（几列合写时其中之一）。
+    2.8.2（工-13，架构组 12-10 15:10）：只核一列时名不限——域包里“格名”可以是列名、行的项名，或照上游那一格写的上游的名。"""
+    if _blank(text):
+        return False
+    want = None if heads is None else {_norm_text(h) for h in heads if h}
+    for sent in _SENT_SPLIT.split(str(text)):
+        sent = _norm_text(sent)
+        if "空:" not in sent and "空：" not in sent:
+            continue
+        head, _, why = sent.replace("空:", "空：").partition("空：")
+        if not head.strip():
+            continue
+        if want is not None and not want & {_norm_text(x) for x in re.split(r"[、,，]", head)}:
+            continue
+        why = why.strip()
+        if not why:
+            continue
+        if because is None or any(r.fullmatch(why) for _, r in because):
+            return True
+    return False
+
+
+def _result(t, line, names, params, base):
+    """2.8.0：列A、列B…每一格要么有值，要么 reason= 列里有一句“<列名>空：<理由>”。"""
+    if not names or "reason" not in params:
+        raise ExpectError("result 的写法不对", line, RESULT_USAGE)
+    rname = params["reason"]
+    if any(squash(n) == squash(rname) for n in names):
+        raise ExpectError("理由列不能也写在要核的列里", line, RESULT_USAGE)
+    because = _because_res(params.get("because"))
+    if params.get("because") is not None and not because:
+        raise ExpectError("because= 后面要写理由的样子", line, RESULT_USAGE)
+    allnames = [rname] + names
+    if params.get("sheet") == "*":
+        targets = _whole_book_scope(t, allnames, params)
+        if not targets:
+            return {**base, "verdict": "fail", "where": allnames, "reason": "没有哪张表有这些列"}
+        if any(sh.rows for sh, _ in targets):
+            targets = [(sh, cs) for sh, cs in targets if sh.rows]
+    else:
+        sh, err = _sheet_of(t, params, line)
+        if sh is None:
+            return {**base, "verdict": "fail", "reason": err, MISSING_SHEET_KEY: params["sheet"]}
+        cs, missing = _cols(sh, allnames)
+        if missing:
+            return {**base, "verdict": "fail", "where": missing, "reason": "表里没有这些列"}
+        targets = [(sh, cs)]
+    shown = "或".join(f"“{p}”" for p, _ in because) if because else ""
+    where, probs, texts, at = [], [], [], []
+    for sh, cs in targets:
+        rc, cols = cs[0], cs[1:]
+        rj = sh.columns.index(rc)
+        for ri, r in enumerate(sh.rows):
+            for c in cols:
+                j = sh.columns.index(c)
+                heads = None if len(cols) == 1 else (c.title, row_name(t, sh, ri))
+                if not _blank(r[j]) or _reasoned(r[rj], heads, because):
+                    continue
+                where.append(_cell(sh, ri, j))
+                for k in ((sh._index, ri, j), (sh._index, ri, rj)):
+                    if k not in at:
+                        at.append(k)
+                probs.append(_prob(sh, ri, base["src"], None, "有值或有理由", c))
+                texts.append(RESULT_MISSING.format(row=f"{sh.name}/{row_name(t, sh, ri)}", col=c.title, reason=rc.title,
+                                                   because=RESULT_BECAUSE.format(shown=shown) if shown else ""))
+    if not texts:
+        return {**base, "verdict": "pass"}
+    return {**base, "verdict": "fail", "where": where[:MAX_WHERE], "actual": len(texts),
+            "reason": f"{len(texts)} 格既没有值也没有理由", "problems": probs[:MAX_PROBLEMS], RESULT_ROWS_KEY: texts,
+            # 2.8.4（PK 赛工具问题二）：没过的格与它那一行的理由格的位置，给引擎判“牵涉到的写入”用（同 cell、text 核对的 cells；不进模型的话）。
+            #   原先 result 不带 cells，引擎找不到是哪一处写入碍了它，只能整版不收
+            "cells": {"reads": [_pos(t, t.book[k[0]], k[1], k[2]) for k in at[:MAX_RESULT_CELLS]]}}
+
+
+def _listed_sheets(t, line, sh, names, base):
+    """2.7.6（工-13 引-8）：sheets 列 sheet=名单表——名单表这一列里写的每个表名，工作簿里都有这张表。"""
+    if len(names) != 1:
+        raise ExpectError("sheets 写名单表里写表名的那一列：sheets 列 sheet=名单表", line)
+    c = sh.find(names[0])
+    if c is None:
+        return {**base, "verdict": "fail", "where": names, "reason": "表里没有这些列"}
+    j = sh.columns.index(c)
+    have = {_norm_text(x.name) for x in t.sheets} | {_norm_text(x.id) for x in t.sheets if x.id}
+    listed = []
+    for r in sh.rows:
+        if r[j] is None:
+            continue
+        n = _norm_text(display(c, r[j], t.lang))
+        if n and n not in listed:
+            listed.append(n)
+    missing = [n for n in listed if n not in have]
+    if not missing:
+        return {**base, "verdict": "pass", "actual": len(listed)}
+    return {**base, "verdict": "fail", "where": missing, "actual": len(missing), "reason": "缺这些表",
+            LISTED_MISSING_KEY: missing}
+
+
 def _unique(base, rows, idx_of, lang, skip_empty=False):
     """rows：[(表, 行号, 行)]；idx_of：[(表, 键列序号)]。报出每组重复的每一行、每个键格（2.2.0 G11）。"""
     idx = {id(sh): ix for sh, ix in idx_of}
@@ -475,9 +596,16 @@ def _unique(base, rows, idx_of, lang, skip_empty=False):
             "reason": f"{len(dups)} 组重复，共 {sum(len(g) for g in dups)} 行", "problems": probs[:MAX_PROBLEMS]}
 
 
-def _whole_book_scope(t, names):
-    """sheet=* 的核对范围：有这几列的表（[(表, 列)]）。"""
-    targets = [(sh, [sh.find(n) for n in names]) for sh in t.sheets]
+def _excepted(t, params):
+    """2.7.6（工-13 引-8）：except=表[,表] 点名的表（按表名或 id）。"""
+    want = {_norm_text(x) for x in (params or {}).get("except", "").split(",") if x.strip()}
+    return {id(sh) for sh in t.sheets if _norm_text(sh.name) in want or (sh.id and _norm_text(sh.id) in want)}
+
+
+def _whole_book_scope(t, names, params=None):
+    """sheet=* 的核对范围：有这几列的表（[(表, 列)]）；except= 点名的表不在范围里。"""
+    skip = _excepted(t, params)
+    targets = [(sh, [sh.find(n) for n in names]) for sh in t.sheets if id(sh) not in skip]
     return [(sh, cs) for sh, cs in targets if all(c is not None for c in cs)]
 
 
@@ -487,7 +615,7 @@ def _whole_book(t, line, src, kind, names, params, flags, base):
         raise ExpectError(f"sheet=* 只用于 nonempty、range、unique", line)
     if not names:
         raise ExpectError(f"{kind} 后面要写列名", line)
-    targets = _whole_book_scope(t, names)
+    targets = _whole_book_scope(t, names, params)
     if not targets:
         return {**base, "verdict": "fail", "where": names, "reason": "没有哪张表有这些列"}
     # 2.6.8（LP-16a 按表判）：没有数据行的表对这条不适用，不计入结论；全都没有数据行时照旧逐表核，由 _not_applicable 标 na
@@ -498,7 +626,7 @@ def _whole_book(t, line, src, kind, names, params, flags, base):
         return _unique(base, rows, [(sh, [sh.columns.index(c) for c in cs]) for sh, cs in targets], t.lang, skip_empty=True)
     results = []
     for sh, cs in targets:
-        p = dict(params)
+        p = {k: v for k, v in params.items() if k != "except"}
         p["sheet"] = sh.id or sh.name
         results.append(_one(t, line, src, kind, [c.key for c in cs], p, flags))
     verdict = "fail" if any(r["verdict"] == "fail" for r in results) else "unknown" if any(r["verdict"] == "unknown" for r in results) else "pass"
@@ -621,7 +749,7 @@ def _unmet(c):
     """这条核对项算不算“未满足”——与 failed_items 同一口径：结论为不过，整类的不带 na。"""
     if c["verdict"] != "fail":
         return False
-    return c.get("kind") in ("cell", "text") or not c.get("na")
+    return not c.get("na")      # 2.7.8（引-20）：cell、text 也可能带 na（缺数核不了），不算未满足
 
 
 def _unmet_count(c):
@@ -740,7 +868,7 @@ def _expr_closure(t, sh, ri, j, acc, seen=None):
         _expr_closure(t, sh, ri, jj, acc, seen)
 
 
-def _eval_expr(t, expr, reads=None, nodes=None):
+def _eval_expr(t, expr, reads=None, nodes=None, empty=None):
     """算式里的格换成值，再按四则与函数求值。返回 (Decimal, None) 或 (None, 说明)。
     r19（功能清单 A1）：与格公式同一个解析器与求值器（formula.py），格按 model.locate 找；函数表同格公式（含 sqrt）。
     reads 给一个集合时收进算式读到的格 {(表序号, 行序号, 列序号)}。"""
@@ -786,6 +914,8 @@ def _eval_expr(t, expr, reads=None, nodes=None):
         return None, "算式里除数为零"
     except F.RefError as err:
         if err.kind == "empty":
+            if empty is not None:
+                empty.append(err.loc)      # 2.7.8（引-20）：缺数，调用方按“这次不适用”处理
             o = t.book[err.loc[1]]
             return None, f"{cell_label(t, o, err.loc[2], err.loc[3])} 还是空的"
         return None, f"“{err.addr}”这一格不是数（现为“{err.detail}”）"
@@ -896,12 +1026,15 @@ def _cell_check0(t, line, src):
             tol = Decimal(m.group(1))
             right = right[:m.start()].strip()
         nodes = []
-        want, why2 = _eval_expr(t, right, reads, nodes)
+        empty = []
+        want, why2 = _eval_expr(t, right, reads, nodes, empty)
         # r20（补一 D3、D4）：两种特别的核对项，判法照旧，只在回执里记一笔、改未过时的话——
         #   restates：被核的格是格公式，且核对项的算式就是这个格公式（对它恒真，只防把算出来的格改成直接写的数）；
         #   self：核对项的算式读到被核的那一格自己（如 floor(这一格)），是在查这一格像不像话，不是给它一个新值。
         node0 = at[0].expr_nodes.get((at[1], at[2])) if at is not None else None
-        if node0 is not None and nodes and _canon(node0) == _canon(nodes[0]):
+        # 2.7.8（引-20）：被核的格写了格公式但上游空而算不出时，它的语法树在 failed_nodes；判“写的是不是这个式子”两处都看
+        fnode = node0 if node0 is not None else (getattr(at[0], "failed_nodes", {}).get((at[1], at[2])) if at is not None else None)
+        if fnode is not None and nodes and _canon(fnode) == _canon(nodes[0]):
             base["restates"] = True
         if at is not None and nodes and any((l[1], l[2], l[3]) == (at[0]._index, at[1], at[2]) for l in F.cell_refs(nodes[0])):
             base["self"] = True
@@ -909,6 +1042,16 @@ def _cell_check0(t, line, src):
             base["self"] = True          # r21：被核的格找不到时按写法判（算式里写着同一个 表/行/列）
         if node0 is not None:
             base["inputs"] = [_pos(t, t.book[k[0]], k[1], k[2]) for k in _inputs(t, at)]
+        # 2.7.8（引-20，判-16：核写法不核结果）甲：被核的格就是这个算式（同式），写对了，不看值
+        if base.get("restates"):
+            return {**base, "verdict": "pass", "cells": cells()}
+        # 乙（架构组审第 1 稿 12-10）：被核的格什么都没写（没有格公式也没有值），又不是自检类 ⟹ 语句没写，照旧判不过（话不变）
+        blank = why is not None and at is not None
+        if blank and fnode is None and not base.get("self"):
+            return {**base, "verdict": "fail", "message": f"{why}；按规范它应等于 {right}，把这一格改成它", "cells": cells()}
+        # 其余缺数：算式里有格是空的、被核的格是格公式但上游空而算不出、自检类被核的格为空 ⟹ 这次不适用（na，不进残差、不算已过）
+        if empty or blank:
+            return {**base, "verdict": "pass", "na": True, "cells": cells()}
         if why2 is not None:
             return {**base, "verdict": "fail", "message": f"{me} 核不了：{why2}", "cells": cells()}
         # r21：自检类核对项未过时一律不说“把这一格改成它”（它给的不是这一格的新值）
@@ -933,10 +1076,11 @@ def _cell_check0(t, line, src):
     if len(tpl) >= 2 and tpl[0] == tpl[-1] == '"':
         tpl = tpl[1:-1]
     problems = []
+    empties = []
 
     def fill(m):
         if m.group(1).startswith("="):          # {=算式}：代入算式的值（r17q）
-            v, w = _eval_expr(t, m.group(1)[1:], reads)
+            v, w = _eval_expr(t, m.group(1)[1:], reads, None, empties)
             if w is not None:
                 problems.append(w)
                 return ""
@@ -944,6 +1088,8 @@ def _cell_check0(t, line, src):
         v, w, at2 = _locate(t, m.group(1))
         if at2 is not None:
             reads.add((at2[0]._index, at2[1], at2[2]))
+        if w is not None and at2 is not None:
+            empties.append((at2[0]._index, at2[1], at2[2]))
         if w is not None:
             problems.append(w)
             return ""
@@ -954,6 +1100,13 @@ def _cell_check0(t, line, src):
     want = re.sub(r"\{([^{}]+)\}", fill, tpl)
     if (at is not None and (at[0]._index, at[1], at[2]) in reads) or (at is None and _mentions(tpl, left)):
         base["self"] = True              # r21：模板里读到被核的那一格自己，也是自检类
+    # 2.7.8（引-20）：被核的格什么都没写又不是自检类 ⟹ 语句没写，判不过；其余缺数（模板引用的格空、格公式算不出、自检类）⟹ 这次不适用（na）
+    tblank = why is not None and at is not None
+    if tblank and at[0].expr_nodes.get((at[1], at[2])) is None and getattr(at[0], "failed_nodes", {}).get((at[1], at[2])) is None \
+            and not base.get("self"):
+        return {**base, "verdict": "fail", "message": f"{why}；按规范这一格里应有“{tpl}”，把这一格改成含它的写法", "cells": cells()}
+    if empties or tblank:
+        return {**base, "verdict": "pass", "na": True, "cells": cells()}
     if problems:
         return {**base, "verdict": "fail", "message": f"{me} 核不了：{problems[0]}", "cells": cells()}
     tfix = "" if base.get("self") else "，把这一格改成含它的写法"
@@ -987,6 +1140,8 @@ FAIL_ROWS_OVER = "多了 {k} 行"
 FAIL_CELL_JOIN = "；"
 # 被核的表不存在时，本工具在条目上暂记表名（只给 failed_items 用；回执里的 checks 不带它，见 public_checks）
 MISSING_SHEET_KEY = "_missing_sheet"
+# 2.7.6（工-13 引-8）：sheets 核对项里名单上有、工作簿里没有的表（只给 failed_items 用；回执里不带）。句子沿用 F3“缺表 …”，表名用“、”连
+LISTED_MISSING_KEY = "_listed_missing"
 
 
 # 2.6.5（mengosv2 17 TL-4c、TL-21a 条目契约，立法者 2026-12-01）：output 的 checks 条目只含要求、位置、结论与适用性。
@@ -1001,12 +1156,12 @@ def contract_checks(checks):
 
 def public_checks(checks):
     """回执里的 checks：去掉只给 failed_items 用的内部记号，条目与 2.6.3 逐字相同。"""
-    return [{k: v for k, v in c.items() if k not in (MISSING_SHEET_KEY, ORDER_KEY)} if MISSING_SHEET_KEY in c or ORDER_KEY in c else c for c in checks]
+    internal = (MISSING_SHEET_KEY, ORDER_KEY, NO_ROWS_SHEET_KEY, LISTED_MISSING_KEY, RESULT_ROWS_KEY)
+    return [{k: v for k, v in c.items() if k not in internal} if any(k in c for k in internal) else c for c in checks]
 
 
 def _no_rows_text(c):
-    name = c["src"][len("(内置) "):].split("：", 1)[0]
-    return NO_ROWS_FAILED.format(name=name) + (NO_ROWS_USERS.format(users="、".join(c["used_by"])) if c.get("used_by") else "")
+    return NO_ROWS_FAILED.format(name=c[NO_ROWS_SHEET_KEY]) + (NO_ROWS_USERS.format(users="、".join(c["used_by"])) if c.get("used_by") else "")
 
 
 def _caused_note(c):
@@ -1025,6 +1180,14 @@ def _whole_fail_text(c):
     s = _fail_head(c)
     if c.get(MISSING_SHEET_KEY) is not None:
         s += FAIL_DETAIL.format(detail=FAIL_MISSING_SHEET.format(sheet=c[MISSING_SHEET_KEY]))
+    elif c.get(RESULT_ROWS_KEY):
+        rows = c[RESULT_ROWS_KEY]
+        d = FAIL_CELL_JOIN.join(rows[:FAIL_WHERE_MAX])
+        if len(rows) > FAIL_WHERE_MAX:
+            d += FAIL_WHERE_MORE.format(n=len(rows))
+        s += FAIL_DETAIL.format(detail=d)
+    elif c.get(LISTED_MISSING_KEY):
+        s += FAIL_DETAIL.format(detail=FAIL_MISSING_SHEET.format(sheet=FAIL_WHERE_SEP.join(c[LISTED_MISSING_KEY])))
     elif c.get("kind") == "rows" and isinstance(c.get("actual"), int) and isinstance(c.get("expected"), dict):
         n, exp = c["actual"], c["expected"]
         if exp.get("min") is not None and n < exp["min"]:
@@ -1144,16 +1307,21 @@ def arrange(t, checks, sheets_of=None):
             sheets_of[id(c)] = [by_name[name]] if name in by_name else []
     up = upstream(t)
     rank = _rank(t, up)
-    # 没有行的源表：内置“有数据行”没过的那几张
-    marks = [c for c in checks if c.get("kind") == "no_rows" and c["verdict"] == "fail"]
+    # 没有行的源表（2.7.5，判-13 第十一节）：核对项 rows 写了 min≥1、这张表一行都没有、没过的那几条
+    marks = []
+    for c in checks:
+        exp, shs = c.get("expected"), sheets_of.get(id(c)) or []
+        if c.get("kind") == "rows" and c["verdict"] == "fail" and c.get("actual") == 0 and len(shs) == 1 \
+                and isinstance(exp, dict) and (exp.get("min") or 0) >= 1:
+            c[NO_ROWS_SHEET_KEY] = shs[0].name
+            marks.append(c)
     mark_ids = {id(c) for c in marks}
-    empty = [sh for sh in t.sheets if any(sheets_of.get(id(c)) == [sh] for c in marks)]
+    empty = [sheets_of[id(c)][0] for c in marks]
     for c in marks:
-        if sheets_of.get(id(c)):
-            e = sheets_of[id(c)][0]
-            users = [sh.name for sh in sorted(t.sheets, key=rank.get) if e in _closure(up, sh)]
-            if users:
-                c["used_by"] = users
+        e = sheets_of[id(c)][0]
+        users = [sh.name for sh in sorted(t.sheets, key=rank.get) if e in _closure(up, sh)]
+        if users:
+            c["used_by"] = users
     bad, rest = [], []
     for i, c in enumerate(checks):
         if c["verdict"] != "fail":
@@ -1182,11 +1350,11 @@ def failed_items(checks):
     2.6.4（残差契约口径）：句式见上面 F1–F6；pass、na、unknown 不报。"""
     # 工-09：按 arrange 排好的次序（没有行的源表在前、上游在前、由它引起的下游在后）；没排过的照原次序
     checks = sorted(checks, key=lambda c: c.get(ORDER_KEY, len(checks)))
-    whole = [(_no_rows_text(c) if c.get("kind") == "no_rows" else _whole_fail_text(c)) + _caused_note(c) for c in checks
+    whole = [(_no_rows_text(c) if NO_ROWS_SHEET_KEY in c else _whole_fail_text(c)) + _caused_note(c) for c in checks
              if c.get("kind") not in ("cell", "text") and c["verdict"] == "fail" and not c.get("na")]
     groups, order = {}, []
     for c in checks:
-        if c.get("kind") not in ("cell", "text") or c["verdict"] != "fail":
+        if c.get("kind") not in ("cell", "text") or c["verdict"] != "fail" or c.get("na"):
             continue
         left = c["src"][5:].split("=", 1)[0].strip()
         key = "/".join(left.split("/")[:2])

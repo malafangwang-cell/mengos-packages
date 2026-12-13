@@ -144,6 +144,7 @@ def test_neg_card_edits_only_function_list():
     pinned = {"table.build": "08a89e50162572e6", "table.check": "66319ce1ff41672f", "table.export": "66319ce1ff41672f"}
     for tid, h in pinned.items():
         d = _table_desc(tid)
-        for new, old in diag.card_272_edits() + diag.card_269_edits() + diag.card_267_edits():   # 2.6.9 引用句定稿先还原
+        for new, old in diag.card_w15_edits() + diag.card_272_edits() + diag.card_269_edits() + diag.card_267_edits():   # 2.7.7 表 id 那一句先还原
+          # 2.6.9 引用句定稿先还原
             d = d.replace(new, old)
         assert hashlib.sha256(d.encode()).hexdigest()[:16] == h, tid
