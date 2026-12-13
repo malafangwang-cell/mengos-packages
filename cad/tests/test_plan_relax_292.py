@@ -93,6 +93,14 @@ def test_axis_with_from_disagreeing_errs():
     assert "不一致" in err(BODY + "h: hole d=20 axis=x from=front at=(0,-20) through").message
 
 
+def test_axis_from_conflict_hint_gives_both_ways():
+    # 2.9.5：提示给出两种写法，方向随 axis（线上减速器 axis=y from=top）
+    e = err(BODY + "h: hole d=20 axis=y from=top at=(0,0) through")
+    assert "axis=y" in e.hint and "from=front" in e.hint and "from=back" in e.hint and "(x,y,z)" in e.hint
+    e = err(BODY + "h: hole d=20 axis=x from=top at=(0,0) through")
+    assert "from=left" in e.hint and "from=right" in e.hint
+
+
 def test_blind_hole_axis_asks_for_dir():
     assert "dir=" in err(BODY + "h: hole d=20 axis=y at=(0,0,-20) depth=10").message
 
