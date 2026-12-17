@@ -1,7 +1,7 @@
 {
   "family": "cad",
-  "family_version": "2.9.4",
-  "lock_hash": "4f1413f9af03f215",
+  "family_version": "2.10.0",
+  "lock_hash": "3d55765111bccc78",
   "note": "字段严格按 kernel-spec 17 章 TL-6；族名在顶层 family，由引擎下发到各件。cost 的 latency 与 timeout 单位为毫秒，price 为每次调用的平台计价单位。入参写法写在 signature.input_schema 的 description 里；选择金样（TL-12 ⑥）是认证材料，在 selection_cases.json。类型由本包的 mengos-package.json 声明、经安装器入册（TL-25），引擎不含这些名字；verdict 为平台类型。文件产出按 TL-9a。本包按安装包交付，仓库现行结构如需额外字段，报工具侧补入，施工方不改包内文件。",
   "units": [
     {
@@ -254,19 +254,22 @@
                   "type": [
                     "string",
                     "null"
-                  ]
+                  ],
+                  "x-mengos-provenance": "echo"
                 },
                 "density_g_cm3": {
                   "type": [
                     "number",
                     "null"
-                  ]
+                  ],
+                  "x-mengos-provenance": "lookup"
                 },
                 "mass_g": {
                   "type": [
                     "number",
                     "null"
-                  ]
+                  ],
+                  "x-mengos-provenance": "lookup"
                 },
                 "watertight": {
                   "type": "boolean"
@@ -274,7 +277,8 @@
                 "triangles": {
                   "type": "integer"
                 }
-              }
+              },
+              "x-mengos-provenance": "measured"
             },
             "features": {
               "type": "array",
@@ -307,7 +311,8 @@
                     "type": "string"
                   },
                   "faces": {
-                    "type": "integer"
+                    "type": "integer",
+                    "x-mengos-provenance": "measured"
                   },
                   "selectable": {
                     "type": "boolean"
@@ -335,12 +340,14 @@
                       ],
                       "minItems": 2,
                       "maxItems": 2
-                    }
+                    },
+                    "x-mengos-provenance": "measured"
                   },
                   "uncertain_faces": {
                     "type": "integer",
                     "minimum": 0,
-                    "description": "名下键里含面积的面（非平面、非圆柱面）个数：这些面的归属不确定"
+                    "description": "名下键里含面积的面（非平面、非圆柱面）个数：这些面的归属不确定",
+                    "x-mengos-provenance": "inferred"
                   },
                   "refs": {
                     "type": "array",
@@ -457,7 +464,8 @@
                   },
                   "bytes": {
                     "type": "integer",
-                    "minimum": 1
+                    "minimum": 1,
+                    "x-mengos-provenance": "measured"
                   },
                   "sha256": {
                     "type": "string",
@@ -531,23 +539,27 @@
                   "type": [
                     "string",
                     "null"
-                  ]
+                  ],
+                  "x-mengos-provenance": "echo"
                 },
                 "density": {
                   "type": [
                     "number",
                     "null"
-                  ]
+                  ],
+                  "x-mengos-provenance": "lookup"
                 },
                 "mass": {
                   "type": [
                     "number",
                     "null"
-                  ]
+                  ],
+                  "x-mengos-provenance": "lookup"
                 }
               }
             }
-          }
+          },
+          "x-mengos-provenance": "echo"
         }
       },
       "capability": {
@@ -602,7 +614,7 @@
           "不标注尺寸与公差（三视图只有图线、中心线与标题栏）"
         ]
       },
-      "version": "4f1413f9af03f215"
+      "version": "3d55765111bccc78"
     },
     {
       "tool_id": "cad.check",
@@ -665,11 +677,13 @@
             },
             "covered": {
               "type": "boolean",
-              "description": "verdict 为 unknown 时为 false（TL-22 覆盖范围外）"
+              "description": "verdict 为 unknown 时为 false（TL-22 覆盖范围外）",
+              "x-mengos-provenance": "echo"
             },
             "plan_sha256": {
               "type": "string",
-              "pattern": "^[0-9a-f]{64}$"
+              "pattern": "^[0-9a-f]{64}$",
+              "x-mengos-provenance": "echo"
             },
             "checks": {
               "type": "array",
@@ -683,13 +697,16 @@
                 ],
                 "properties": {
                   "line": {
-                    "type": "integer"
+                    "type": "integer",
+                    "x-mengos-provenance": "echo"
                   },
                   "src": {
-                    "type": "string"
+                    "type": "string",
+                    "x-mengos-provenance": "echo"
                   },
                   "kind": {
-                    "type": "string"
+                    "type": "string",
+                    "x-mengos-provenance": "echo"
                   },
                   "verdict": {
                     "enum": [
@@ -698,19 +715,26 @@
                       "unknown"
                     ]
                   },
-                  "expected": {},
+                  "expected": {
+                    "x-mengos-provenance": "echo"
+                  },
                   "actual": {},
-                  "tol": {},
+                  "tol": {
+                    "x-mengos-provenance": "echo"
+                  },
                   "reason": {
-                    "type": "string"
+                    "type": "string",
+                    "x-mengos-provenance": "echo"
                   },
                   "note": {
-                    "type": "string"
+                    "type": "string",
+                    "x-mengos-provenance": "echo"
                   }
                 }
               }
             }
-          }
+          },
+          "x-mengos-provenance": "measured"
         }
       },
       "capability": {
@@ -790,7 +814,7 @@
           "value": "pass"
         }
       },
-      "version": "4f1413f9af03f215"
+      "version": "3d55765111bccc78"
     },
     {
       "tool_id": "cad.export",
@@ -934,16 +958,19 @@
                   },
                   "bytes": {
                     "type": "integer",
-                    "minimum": 1
+                    "minimum": 1,
+                    "x-mengos-provenance": "measured"
                   },
                   "sha256": {
                     "type": "string",
-                    "pattern": "^[0-9a-f]{64}$"
+                    "pattern": "^[0-9a-f]{64}$",
+                    "x-mengos-provenance": "measured"
                   }
                 }
               }
             }
-          }
+          },
+          "x-mengos-provenance": "echo"
         }
       },
       "capability": {
@@ -992,7 +1019,7 @@
           "不做格式间的反向转换（不读入文件）"
         ]
       },
-      "version": "4f1413f9af03f215"
+      "version": "3d55765111bccc78"
     },
     {
       "tool_id": "cad.compare",
@@ -1176,33 +1203,38 @@
               "items": {
                 "type": "string"
               },
-              "description": "计划行变了的特征（只看代码部分，注释与空白不算）"
+              "description": "计划行变了的特征（只看代码部分，注释与空白不算）",
+              "x-mengos-provenance": "measured"
             },
             "followed": {
               "type": "array",
               "items": {
                 "type": "string"
               },
-              "description": "计划行没变、名下曲面变了的特征（跟着变）"
+              "description": "计划行没变、名下曲面变了的特征（跟着变）",
+              "x-mengos-provenance": "measured"
             },
             "trimmed": {
               "type": "array",
               "items": {
                 "type": "string"
               },
-              "description": "计划行没变、曲面没变、只有面积变了的特征（被邻居切大切小）"
+              "description": "计划行没变、曲面没变、只有面积变了的特征（被邻居切大切小）",
+              "x-mengos-provenance": "measured"
             },
             "added": {
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "x-mengos-provenance": "measured"
             },
             "removed": {
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "x-mengos-provenance": "measured"
             },
             "part_changed": {
               "type": "array",
@@ -1213,7 +1245,8 @@
                   "mass"
                 ]
               },
-              "description": "变了的零件级属性。质量随几何变化是常事，只在密度变了或有无质量变了时列出"
+              "description": "变了的零件级属性。质量随几何变化是常事，只在密度变了或有无质量变了时列出",
+              "x-mengos-provenance": "measured"
             },
             "param_diffs": {
               "type": "array",
@@ -1248,7 +1281,8 @@
               },
               "description": "改了的行逐个参数的前后值，原样取自计划行（如 d 60→70）；位置参数记为 arg1、arg2…"
             }
-          }
+          },
+          "x-mengos-provenance": "echo"
         }
       },
       "capability": {
@@ -1287,7 +1321,7 @@
           "不比较两个不同零件"
         ]
       },
-      "version": "4f1413f9af03f215"
+      "version": "3d55765111bccc78"
     },
     {
       "tool_id": "cad.assemble",
@@ -1547,7 +1581,8 @@
                         "type": "number"
                       },
                       "minItems": 3,
-                      "maxItems": 3
+                      "maxItems": 3,
+                      "x-mengos-provenance": "measured"
                     },
                     "max": {
                       "type": "array",
@@ -1555,7 +1590,8 @@
                         "type": "number"
                       },
                       "minItems": 3,
-                      "maxItems": 3
+                      "maxItems": 3,
+                      "x-mengos-provenance": "measured"
                     },
                     "size": {
                       "type": "array",
@@ -1563,7 +1599,8 @@
                         "type": "number"
                       },
                       "minItems": 3,
-                      "maxItems": 3
+                      "maxItems": 3,
+                      "x-mengos-provenance": "measured"
                     }
                   }
                 },
@@ -1574,7 +1611,8 @@
                   "type": [
                     "number",
                     "null"
-                  ]
+                  ],
+                  "x-mengos-provenance": "lookup"
                 },
                 "center_of_mass": {
                   "type": "array",
@@ -1582,7 +1620,8 @@
                     "type": "number"
                   },
                   "minItems": 3,
-                  "maxItems": 3
+                  "maxItems": 3,
+                  "x-mengos-provenance": "measured"
                 },
                 "com_basis": {
                   "enum": [
@@ -1601,7 +1640,8 @@
                   "type": "integer",
                   "description": "件数，不含场景件"
                 }
-              }
+              },
+              "x-mengos-provenance": "measured"
             },
             "bom": {
               "type": "array",
@@ -1620,7 +1660,8 @@
                     "type": "string"
                   },
                   "qty": {
-                    "type": "integer"
+                    "type": "integer",
+                    "x-mengos-provenance": "measured"
                   },
                   "material": {
                     "type": [
@@ -1632,13 +1673,15 @@
                     "type": [
                       "number",
                       "null"
-                    ]
+                    ],
+                    "x-mengos-provenance": "lookup"
                   },
                   "total_mass_g": {
                     "type": [
                       "number",
                       "null"
-                    ]
+                    ],
+                    "x-mengos-provenance": "lookup"
                   }
                 }
               }
@@ -1685,7 +1728,8 @@
                           "type": "number"
                         },
                         "minItems": 3,
-                        "maxItems": 3
+                        "maxItems": 3,
+                        "x-mengos-provenance": "measured"
                       },
                       "mesh": {
                         "type": "boolean"
@@ -1699,7 +1743,8 @@
                     }
                   }
                 }
-              }
+              },
+              "x-mengos-provenance": "measured"
             },
             "mesh": {
               "type": "array",
@@ -1729,7 +1774,8 @@
                 "unsatisfied": {
                   "type": "integer"
                 }
-              }
+              },
+              "x-mengos-provenance": "measured"
             },
             "constraints": {
               "type": "array",
@@ -1775,10 +1821,12 @@
                     "type": [
                       "number",
                       "null"
-                    ]
+                    ],
+                    "x-mengos-provenance": "lookup"
                   },
                   "volume_mm3": {
-                    "type": "number"
+                    "type": "number",
+                    "x-mengos-provenance": "measured"
                   },
                   "size": {
                     "type": "array",
@@ -1786,7 +1834,8 @@
                       "type": "number"
                     },
                     "minItems": 3,
-                    "maxItems": 3
+                    "maxItems": 3,
+                    "x-mengos-provenance": "measured"
                   },
                   "features": {
                     "type": "array",
@@ -1869,7 +1918,9 @@
                   "type": "integer",
                   "minimum": 0
                 }
-              }
+              },
+              "x-mengos-provenance": "measured",
+              "x-mengos-derived-from": "/checks"
             },
             "warnings": {
               "type": "array",
@@ -1974,7 +2025,8 @@
                 }
               }
             }
-          }
+          },
+          "x-mengos-provenance": "echo"
         }
       },
       "capability": {
@@ -2048,7 +2100,7 @@
           "三视图不带序号气泡"
         ]
       },
-      "version": "4f1413f9af03f215"
+      "version": "3d55765111bccc78"
     }
   ],
   "local_patch": {
