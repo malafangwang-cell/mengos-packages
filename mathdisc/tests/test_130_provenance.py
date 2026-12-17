@@ -2,7 +2,9 @@
 
 照引擎 provenance.ts 的读法在 output_schema 上解析（declarationAt、warrantsAt）：节点上先按这一行分流（x-mengos-provenance-by），
 再看直接写的来源，子节点覆盖父节点；担保范围读声明所在那个节点上的 x-mengos-warrants，没写的量出、查表担保 value，其余不担保。
-分流字段以 "/" 开头的按行内 JSON 指针取（引擎正在加支持；未支持前按取不到处理，落到同节点的直接来源）。
+分流字段以 "/" 开头的按行内 JSON 指针取，以 "#/" 开头的从回执根取（mengosv2 引擎 provenance v1.7.0 两样都支持）。
+1.3.0 修订（设计线 2026-12-17 13:48）：verdict、method_complete 叶子上写按根取值的分流并显式写担保（verdict ["compare","value"]，
+method_complete ["value"]）；根上的分流保留，判级与修订前逐处相同。
 用金样里每一条真实回执逐叶子核对，并把“按声明判的级别”与“现兜底（receipt-map.ts mathLevel）判的级别”逐处对照。
 """
 import json
@@ -25,7 +27,15 @@ CODES = {"value", "quote", "calc", "compare", "searched", "none_all", "comply", 
 P, BY, W = "x-mengos-provenance", "x-mengos-provenance-by", "x-mengos-warrants"
 
 
-def _field(inst, field, pointer_support):
+def _ptr(cur, ptr):
+    for k in ptr[1:].split("/"):
+        cur = cur.get(k) if isinstance(cur, dict) else None
+    return cur
+
+
+def _field(inst, field, pointer_support, root=None):
+    if field.startswith("#/"):
+        return _ptr(root, field[1:]) if pointer_support else None
     if not isinstance(inst, dict):
         return None
     if field.startswith("/"):
@@ -38,12 +48,12 @@ def _field(inst, field, pointer_support):
     return inst.get(field)
 
 
-def _decl(node, inst, ps):
+def _decl(node, inst, ps, root=None):
     if not isinstance(node, dict):
         return None
     by = node.get(BY)
     if isinstance(by, dict):
-        src = by["map"].get(str(_field(inst, by["field"], ps)))
+        src = by["map"].get(str(_field(inst, by["field"], ps, root)))
         if src in SIX:
             return src, node
     return (node[P], node) if node.get(P) in SIX else None
@@ -51,7 +61,7 @@ def _decl(node, inst, ps):
 
 def decl_at(schema, out, path, ps=True):
     """(来源, 声明所在节点)；没写的按 echo（节点 None）。ps：引擎支持行内指针。"""
-    found = _decl(schema, out, ps)
+    found = _decl(schema, out, ps, out)
     node, inst = schema, out
     for step in path:
         if isinstance(step, int):
@@ -61,7 +71,7 @@ def decl_at(schema, out, path, ps=True):
         inst = inst[step] if isinstance(inst, (dict, list)) else None
         if not isinstance(node, dict):
             break
-        found = _decl(node, inst, ps) or found
+        found = _decl(node, inst, ps, out) or found
     return found or ("echo", None)
 
 
@@ -142,6 +152,36 @@ def test_root_split_by_self_grade(tid):
     assert UNITS[tid]["signature"]["output_schema"].get(BY) == ROOT_BY.get(tid)
 
 
+# 1.3.0 修订：叶子上的分流（从回执根取值，map 同根上的）与显式担保
+LEAF_BY = {
+    "mathdisc.identity": {"field": "#/evidence/grade", "map": {"proven_symbolic": "measured"}},
+    "mathdisc.reach": {"field": "#/evidence/grade", "map": {"exact": "measured"}},
+    "mathdisc.recurrence": {"field": "#/evidence/grade", "map": {"exact": "measured"}},
+    "mathdisc.counterexample": {"field": "#/verdict", "map": {"refuted": "measured"}},
+}
+LEAF_WARRANTS = {"verdict": ["compare", "value"], "method_complete": ["value"]}
+
+
+@pytest.mark.parametrize("tid", sorted(LEAF_BY))
+def test_leaf_split_from_root_with_warrants(tid):
+    out = UNITS[tid]["signature"]["output_schema"]
+    for leaf, w in LEAF_WARRANTS.items():
+        node = out["properties"][leaf]
+        assert node.get(BY) == LEAF_BY[tid], (tid, leaf)
+        assert node.get(W) == w, (tid, leaf)
+        assert P not in node                                  # 没对上 ⟹ 落到根上（根上的分流，再根上的推断）
+        assert LEAF_BY[tid]["field"][1:] == ROOT_BY[tid]["field"] or ROOT_BY[tid]["field"] == LEAF_BY[tid]["field"][2:]
+        assert LEAF_BY[tid]["map"] == ROOT_BY[tid]["map"]
+
+
+def _strip_leaf_by(schema):
+    s = json.loads(json.dumps(schema))
+    for leaf in LEAF_WARRANTS:
+        for k in (BY, W):
+            s["properties"][leaf].pop(k, None)
+    return s
+
+
 # ---------------------------------------------------------------- 真实回执逐叶子
 ECHO_LEAVES = ("/versions", "/evidence/reason", "/validity/outside", "/validity/note", "/proof", "/cost")
 INFERRED_ALWAYS = ("/assumptions",)
@@ -183,7 +223,9 @@ def _expected_src(tid, out, p):
 def _expected_warrants(tid, out, p, src):
     if src != "measured":
         return []
-    return ["value"]       # evidence 节点显式写 value；verdict、method_complete 等走缺省（量出 ⟹ value）
+    if p in ("/verdict", "/method_complete"):
+        return LEAF_WARRANTS[p[1:]]   # 修订：叶子上显式写
+    return ["value"]       # evidence 节点显式写 value；其余量出处走缺省（量出 ⟹ value）
 
 
 def _all_runs():
@@ -218,13 +260,19 @@ def test_counterexample_grade_tracks_verdict():
             assert (out["verdict"] == "refuted") == (out["evidence"]["grade"] == "verified_on_data"), cid
 
 
-def test_before_engine_pointer_support_identity_reach_recurrence_fall_to_inferred():
-    """引擎还不认行内指针时：根上的分流取不到 ⟹ 落到根上的推断；evidence 子树按自己的 grade 分流照样量出。"""
-    for cid, tid, out in _gold_runs():
-        if tid not in ("mathdisc.identity", "mathdisc.reach", "mathdisc.recurrence"):
-            continue
+def test_leaf_split_keeps_every_level():
+    """修订前后判级逐处相同：去掉叶子上的分流与担保，每条真实回执每个叶子的来源不变；变的只有 verdict、method_complete 的担保
+    （量出时由缺省 value 变为显式 compare、value 与 value）。"""
+    changed_w = set()
+    for cid, tid, out in _all_runs():
         schema = UNITS[tid]["signature"]["output_schema"]
-        assert decl_at(schema, out, ("verdict",), ps=False)[0] == "inferred", cid
+        before = _strip_leaf_by(schema) if tid in LEAF_BY else schema
+        for path, _ in leaves(out):
+            assert decl_at(schema, out, path)[0] == decl_at(before, out, path)[0], (cid, path)
+            if warrants_at(schema, out, path) != warrants_at(before, out, path):
+                changed_w.add((tid, norm(path), tuple(warrants_at(before, out, path)), tuple(warrants_at(schema, out, path))))
+    assert {(t, p) for t, p, _, _ in changed_w} == {(t, "/verdict") for t in LEAF_BY}
+    assert all(b == ("value",) and a == ("compare", "value") for _, _, b, a in changed_w)
 
 
 # ---------------------------------------------------------------- 与现兜底的对照

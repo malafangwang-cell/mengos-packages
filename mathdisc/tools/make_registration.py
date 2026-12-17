@@ -33,14 +33,18 @@ RECEIPT = {
 #   - formula、solve_closed、discover：推断。
 #   诊断（evidence 的 reason、validity 的 outside、note，solve_closed 的 proof）记回显；versions 是运行库版本，记回显；assumptions 记推断。
 #   担保范围（x-mengos-warrants）只能与来源声明写在同一节点（引擎在声明所在节点上读），且不能写在根上（TL-30h、warrants-decl.ts）。
-#   于是根上那条按等级的分流管到的 verdict、method_complete 拿不到显式担保，走缺省（量出 ⟹ value，推断 ⟹ 不担保）；
 #   显式担保写在 evidence 节点上（同一条件的分流：evidence 自己的 grade 字段），担保 value；assumptions 等推断处显式写空。
+# 1.3.0 修订（设计线 2026-12-17 13:48；未发版，仍为 1.3.0）：verdict、method_complete 叶子上写分流，field 以 "#/" 开头从回执根取值
+#   （mengosv2 引擎 provenance v1.7.0 支持），map 同根上的；叶子照常写担保：verdict ["compare", "value"]，method_complete ["value"]。
+#   根上原有的分流保留（split、validity 等其余字段靠它，删了判级要变）；叶子的 map 与根上同条件，判级不变，只多了显式担保。
 PROV, BY, WAR = "x-mengos-provenance", "x-mengos-provenance-by", "x-mengos-warrants"
-#   判断：verdict（恒等、递推复现、算式等于目标、见证处不是素数）该担保 ["compare", "value"]（理由见 README 1.3.0 一节）；现引擎写不上去，送签
+VERDICT_WARRANTS = ["compare", "value"]   # 判断：恒等、递推复现、算式等于目标、见证处不是素数（理由见 README 1.3.0 一节）
+COMPLETE_WARRANTS = ["value"]
 
 
-def receipt(root_by=None, evidence_by=None):
-    """按 RECEIPT 生成一件工具的回执 schema 并写上来源声明。root_by、evidence_by 为 (字段, {值: 来源})；都不给 ⟹ 整件推断。"""
+def receipt(root_by=None, evidence_by=None, leaf_by=None):
+    """按 RECEIPT 生成一件工具的回执 schema 并写上来源声明。root_by、evidence_by、leaf_by 为 (字段, {值: 来源})；都不给 ⟹ 整件推断。
+    leaf_by 写在 verdict、method_complete 叶子上，字段以 "#/" 开头（从回执根取值）。"""
     r = json.loads(json.dumps(RECEIPT))
     out = {"type": r.pop("type"), PROV: "inferred"}
     if root_by is not None:
@@ -56,6 +60,10 @@ def receipt(root_by=None, evidence_by=None):
     pr["assumptions"] = {**pr["assumptions"], PROV: "inferred", WAR: []}
     if root_by is None:
         pr["verdict"] = {**pr["verdict"], PROV: "inferred", WAR: []}
+    if leaf_by is not None:
+        by = {"field": leaf_by[0], "map": leaf_by[1]}
+        pr["verdict"] = {**pr["verdict"], BY: by, WAR: VERDICT_WARRANTS}
+        pr["method_complete"] = {**pr["method_complete"], BY: dict(by), WAR: COMPLETE_WARRANTS}
     va = pr["validity"]["properties"]
     va["outside"] = {**va["outside"], PROV: "echo"}
     va["note"] = {**va["note"], PROV: "echo"}
@@ -64,12 +72,15 @@ def receipt(root_by=None, evidence_by=None):
 
 GRADE_PROVEN = ("/evidence/grade", {"proven_symbolic": "measured"})
 GRADE_EXACT = ("/evidence/grade", {"exact": "measured"})
-IDENTITY_RECEIPT = receipt(GRADE_PROVEN, ("grade", {"proven_symbolic": "measured"}))
-REACH_RECEIPT = receipt(GRADE_EXACT, ("grade", {"exact": "measured"}))
-RECURRENCE_RECEIPT = receipt(GRADE_EXACT, ("grade", {"exact": "measured"}))
+LEAF_PROVEN = ("#/evidence/grade", {"proven_symbolic": "measured"})
+LEAF_EXACT = ("#/evidence/grade", {"exact": "measured"})
+IDENTITY_RECEIPT = receipt(GRADE_PROVEN, ("grade", {"proven_symbolic": "measured"}), LEAF_PROVEN)
+REACH_RECEIPT = receipt(GRADE_EXACT, ("grade", {"exact": "measured"}), LEAF_EXACT)
+RECURRENCE_RECEIPT = receipt(GRADE_EXACT, ("grade", {"exact": "measured"}), LEAF_EXACT)
 # counterexample：verdict refuted ⟺ evidence.grade verified_on_data（counterex.py 只在 refuted 时写这一档；rejected、undetermined 写 none），
 #   evidence 节点看不到上层的 verdict，用同一条件的 grade 分流
-COUNTEREXAMPLE_RECEIPT = receipt(("verdict", {"refuted": "measured"}), ("grade", {"verified_on_data": "measured"}))
+COUNTEREXAMPLE_RECEIPT = receipt(("verdict", {"refuted": "measured"}), ("grade", {"verified_on_data": "measured"}),
+                                 ("#/verdict", {"refuted": "measured"}))
 FORMULA_RECEIPT = receipt()
 
 COST = {"latency": 500, "price": 0, "timeout": 30000}

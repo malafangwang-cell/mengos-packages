@@ -1,7 +1,7 @@
 {
   "family": "mathdisc",
   "family_version": "1.3.0",
-  "lock_hash": "f8e6e8cd088de253",
+  "lock_hash": "4e724aeb516bc9c1",
   "note": "mathdisc 的七件工具：六件确定性判定（零模型调用，T1）与发现循环 discover（异步、出网调用模型、T3，产物是候选）。代入求值另有计算工具承担，本包不重复登记。",
   "units": [
     {
@@ -125,10 +125,29 @@
                 "refuted",
                 "undetermined",
                 "rejected"
+              ],
+              "x-mengos-provenance-by": {
+                "field": "#/evidence/grade",
+                "map": {
+                  "proven_symbolic": "measured"
+                }
+              },
+              "x-mengos-warrants": [
+                "compare",
+                "value"
               ]
             },
             "method_complete": {
-              "type": "boolean"
+              "type": "boolean",
+              "x-mengos-provenance-by": {
+                "field": "#/evidence/grade",
+                "map": {
+                  "proven_symbolic": "measured"
+                }
+              },
+              "x-mengos-warrants": [
+                "value"
+              ]
             },
             "evidence": {
               "type": "object",
@@ -206,7 +225,7 @@
           "verdict_eq_established"
         ]
       },
-      "version": "f8e6e8cd088de253"
+      "version": "4e724aeb516bc9c1"
     },
     {
       "tool_id": "mathdisc.formula",
@@ -437,7 +456,7 @@
           "verdict_eq_established"
         ]
       },
-      "version": "f8e6e8cd088de253"
+      "version": "4e724aeb516bc9c1"
     },
     {
       "tool_id": "mathdisc.recurrence",
@@ -565,10 +584,29 @@
                 "refuted",
                 "undetermined",
                 "rejected"
+              ],
+              "x-mengos-provenance-by": {
+                "field": "#/evidence/grade",
+                "map": {
+                  "exact": "measured"
+                }
+              },
+              "x-mengos-warrants": [
+                "compare",
+                "value"
               ]
             },
             "method_complete": {
-              "type": "boolean"
+              "type": "boolean",
+              "x-mengos-provenance-by": {
+                "field": "#/evidence/grade",
+                "map": {
+                  "exact": "measured"
+                }
+              },
+              "x-mengos-warrants": [
+                "value"
+              ]
             },
             "evidence": {
               "type": "object",
@@ -646,7 +684,7 @@
           "verdict_eq_established"
         ]
       },
-      "version": "f8e6e8cd088de253"
+      "version": "4e724aeb516bc9c1"
     },
     {
       "tool_id": "mathdisc.reach",
@@ -755,10 +793,29 @@
                 "refuted",
                 "undetermined",
                 "rejected"
+              ],
+              "x-mengos-provenance-by": {
+                "field": "#/evidence/grade",
+                "map": {
+                  "exact": "measured"
+                }
+              },
+              "x-mengos-warrants": [
+                "compare",
+                "value"
               ]
             },
             "method_complete": {
-              "type": "boolean"
+              "type": "boolean",
+              "x-mengos-provenance-by": {
+                "field": "#/evidence/grade",
+                "map": {
+                  "exact": "measured"
+                }
+              },
+              "x-mengos-warrants": [
+                "value"
+              ]
             },
             "evidence": {
               "type": "object",
@@ -837,7 +894,7 @@
           "verdict_eq_established"
         ]
       },
-      "version": "f8e6e8cd088de253"
+      "version": "4e724aeb516bc9c1"
     },
     {
       "tool_id": "mathdisc.counterexample",
@@ -947,10 +1004,29 @@
                 "refuted",
                 "undetermined",
                 "rejected"
+              ],
+              "x-mengos-provenance-by": {
+                "field": "#/verdict",
+                "map": {
+                  "refuted": "measured"
+                }
+              },
+              "x-mengos-warrants": [
+                "compare",
+                "value"
               ]
             },
             "method_complete": {
-              "type": "boolean"
+              "type": "boolean",
+              "x-mengos-provenance-by": {
+                "field": "#/verdict",
+                "map": {
+                  "refuted": "measured"
+                }
+              },
+              "x-mengos-warrants": [
+                "value"
+              ]
             },
             "evidence": {
               "type": "object",
@@ -1028,7 +1104,7 @@
           "verdict_eq_refuted"
         ]
       },
-      "version": "f8e6e8cd088de253"
+      "version": "4e724aeb516bc9c1"
     },
     {
       "tool_id": "mathdisc.solve_closed",
@@ -1161,7 +1237,7 @@
           }
         }
       },
-      "version": "f8e6e8cd088de253"
+      "version": "4e724aeb516bc9c1"
     },
     {
       "tool_id": "mathdisc.discover",
@@ -1451,7 +1527,7 @@
           }
         }
       },
-      "version": "f8e6e8cd088de253"
+      "version": "4e724aeb516bc9c1"
     }
   ]
 }
