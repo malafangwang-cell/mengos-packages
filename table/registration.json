@@ -1,7 +1,7 @@
 {
   "family": "table",
   "family_version": "2.2.0",
-  "lock_hash": "cdde1e0f2cce9025",
+  "lock_hash": "5984dfc95b2f3d75",
   "note": "字段严格按 kernel-spec 17 章 TL-6；族名在顶层 family，由引擎下发到各件。cost 的 latency 与 timeout 单位为毫秒，price 为每次调用的平台计价单位。选择金样（TL-12 ⑥）是认证材料，在 selection_cases.json。类型由本包的 mengos-package.json 声明、经安装器入册（TL-25）；verdict 为平台类型。文件产出按 TL-9a：结果对象顶层的 files。本包按安装包交付，仓库现行结构如需额外字段，报工具侧补入，施工方不改包内文件。",
   "units": [
     {
@@ -2393,14 +2393,20 @@
                   },
                   "rows": {
                     "type": "integer",
-                    "x-mengos-provenance": "measured"
+                    "x-mengos-provenance": "measured",
+                    "x-mengos-warrants": [
+                      "value"
+                    ]
                   },
                   "columns": {
                     "type": "array",
                     "items": {
                       "type": "string"
                     },
-                    "x-mengos-provenance": "measured"
+                    "x-mengos-provenance": "measured",
+                    "x-mengos-warrants": [
+                      "value"
+                    ]
                   },
                   "totals": {
                     "type": "array",
@@ -2424,6 +2430,9 @@
                             "null"
                           ],
                           "x-mengos-provenance": "measured",
+                          "x-mengos-warrants": [
+                            "value"
+                          ],
                           "x-mengos-derived-from": "/table"
                         }
                       }
@@ -2463,7 +2472,10 @@
                   "type": "integer"
                 }
               },
-              "x-mengos-provenance": "measured"
+              "x-mengos-provenance": "measured",
+              "x-mengos-warrants": [
+                "value"
+              ]
             },
             "files": {
               "type": "array",
@@ -2510,12 +2522,18 @@
                   "bytes": {
                     "type": "integer",
                     "minimum": 1,
-                    "x-mengos-provenance": "measured"
+                    "x-mengos-provenance": "measured",
+                    "x-mengos-warrants": [
+                      "value"
+                    ]
                   },
                   "sha256": {
                     "type": "string",
                     "pattern": "^[0-9a-f]{64}$",
-                    "x-mengos-provenance": "measured"
+                    "x-mengos-provenance": "measured",
+                    "x-mengos-warrants": [
+                      "value"
+                    ]
                   }
                 }
               }
@@ -2712,7 +2730,7 @@
           "不直接交 PDF"
         ]
       },
-      "version": "cdde1e0f2cce9025"
+      "version": "5984dfc95b2f3d75"
     },
     {
       "tool_id": "table.check",
@@ -5086,7 +5104,11 @@
                     "type": "array",
                     "items": {
                       "type": "string"
-                    }
+                    },
+                    "x-mengos-provenance": "measured",
+                    "x-mengos-warrants": [
+                      "value"
+                    ]
                   },
                   "hint": {
                     "type": "string",
@@ -5097,7 +5119,11 @@
                     "x-mengos-provenance": "echo"
                   },
                   "na": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "x-mengos-provenance": "measured",
+                    "x-mengos-warrants": [
+                      "value"
+                    ]
                   },
                   "cells": {
                     "type": "object",
@@ -5242,7 +5268,11 @@
               "items": {
                 "type": "string"
               },
-              "description": "未满足项：每条未满足的核对项一句（同一行按格的几条并成一句），只说哪一条、哪几处、还差多少；为空表示没有未满足的核对项"
+              "description": "未满足项：每条未满足的核对项一句（同一行按格的几条并成一句），只说哪一条、哪几处、还差多少；为空表示没有未满足的核对项",
+              "x-mengos-provenance": "measured",
+              "x-mengos-warrants": [
+                "value"
+              ]
             },
             "files": {
               "type": "array",
@@ -5289,12 +5319,18 @@
                   "bytes": {
                     "type": "integer",
                     "minimum": 1,
-                    "x-mengos-provenance": "measured"
+                    "x-mengos-provenance": "measured",
+                    "x-mengos-warrants": [
+                      "value"
+                    ]
                   },
                   "sha256": {
                     "type": "string",
                     "pattern": "^[0-9a-f]{64}$",
-                    "x-mengos-provenance": "measured"
+                    "x-mengos-provenance": "measured",
+                    "x-mengos-warrants": [
+                      "value"
+                    ]
                   }
                 }
               },
@@ -5390,7 +5426,7 @@
           "na": "/na"
         }
       },
-      "version": "cdde1e0f2cce9025"
+      "version": "5984dfc95b2f3d75"
     },
     {
       "tool_id": "table.export",
@@ -7763,12 +7799,18 @@
                   "bytes": {
                     "type": "integer",
                     "minimum": 1,
-                    "x-mengos-provenance": "measured"
+                    "x-mengos-provenance": "measured",
+                    "x-mengos-warrants": [
+                      "value"
+                    ]
                   },
                   "sha256": {
                     "type": "string",
                     "pattern": "^[0-9a-f]{64}$",
-                    "x-mengos-provenance": "measured"
+                    "x-mengos-provenance": "measured",
+                    "x-mengos-warrants": [
+                      "value"
+                    ]
                   }
                 }
               }
@@ -7817,7 +7859,7 @@
           "不读入已有的 Excel 文件"
         ]
       },
-      "version": "cdde1e0f2cce9025"
+      "version": "5984dfc95b2f3d75"
     }
   ]
 }
