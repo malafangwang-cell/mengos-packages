@@ -1,7 +1,7 @@
 {
   "family": "table",
   "family_version": "2.2.0",
-  "lock_hash": "3bd95e09df9e94d0",
+  "lock_hash": "cdde1e0f2cce9025",
   "note": "字段严格按 kernel-spec 17 章 TL-6；族名在顶层 family，由引擎下发到各件。cost 的 latency 与 timeout 单位为毫秒，price 为每次调用的平台计价单位。选择金样（TL-12 ⑥）是认证材料，在 selection_cases.json。类型由本包的 mengos-package.json 声明、经安装器入册（TL-25）；verdict 为平台类型。文件产出按 TL-9a：结果对象顶层的 files。本包按安装包交付，仓库现行结构如需额外字段，报工具侧补入，施工方不改包内文件。",
   "units": [
     {
@@ -2358,6 +2358,7 @@
         "output_schema": {
           "type": "object",
           "additionalProperties": false,
+          "x-mengos-provenance": "echo",
           "required": [
             "title",
             "table_sha256",
@@ -2391,13 +2392,15 @@
                     "type": "string"
                   },
                   "rows": {
-                    "type": "integer"
+                    "type": "integer",
+                    "x-mengos-provenance": "measured"
                   },
                   "columns": {
                     "type": "array",
                     "items": {
                       "type": "string"
-                    }
+                    },
+                    "x-mengos-provenance": "measured"
                   },
                   "totals": {
                     "type": "array",
@@ -2419,7 +2422,9 @@
                           "type": [
                             "string",
                             "null"
-                          ]
+                          ],
+                          "x-mengos-provenance": "measured",
+                          "x-mengos-derived-from": "/table"
                         }
                       }
                     }
@@ -2457,7 +2462,8 @@
                 "formula_columns": {
                   "type": "integer"
                 }
-              }
+              },
+              "x-mengos-provenance": "measured"
             },
             "files": {
               "type": "array",
@@ -2503,11 +2509,13 @@
                   },
                   "bytes": {
                     "type": "integer",
-                    "minimum": 1
+                    "minimum": 1,
+                    "x-mengos-provenance": "measured"
                   },
                   "sha256": {
                     "type": "string",
-                    "pattern": "^[0-9a-f]{64}$"
+                    "pattern": "^[0-9a-f]{64}$",
+                    "x-mengos-provenance": "measured"
                   }
                 }
               }
@@ -2516,13 +2524,15 @@
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "x-mengos-provenance": "inferred"
             },
             "blanks": {
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "x-mengos-provenance": "missing"
             },
             "unfilled": {
               "type": "array",
@@ -2530,6 +2540,7 @@
                 "type": "string"
               },
               "x-mengos-unfilled": true,
+              "x-mengos-provenance": "missing",
               "description": "未填项：必填列没有值的格；没有收的格、行或表最上一层的键；没有算出值的格或列公式（用了不在可用函数里的哪些函数、引用的哪一格没有值、除数为零）；没有数据行的表。每处一条，只说是哪一处；为空表示没有未填项"
             }
           }
@@ -2701,7 +2712,7 @@
           "不直接交 PDF"
         ]
       },
-      "version": "3bd95e09df9e94d0"
+      "version": "cdde1e0f2cce9025"
     },
     {
       "tool_id": "table.check",
@@ -5024,6 +5035,7 @@
             "table_sha256",
             "files"
           ],
+          "x-mengos-provenance": "measured",
           "description": "未满足的核对项按种类报：按格的核对项只说这一条；整本、整列的核对项和工具内置的核对列出不合的格或列（至多 5 处，再多写“等 n 处”，n 是总处数）；指到的表不存在写“缺表 表名”；行数不够或超出写“还差 n 行”“多了 n 行”；缺列或次序不对列出列名；两处一致、合计相等列出对不上的键或格；规范包作者写在核对项后面的提示，照原文接在句末（“。提示：……”）。",
           "properties": {
             "verdict": {
@@ -5035,7 +5047,8 @@
             },
             "covered": {
               "type": "boolean",
-              "description": "verdict 为 unknown 时为 false（TL-22 覆盖范围外）"
+              "description": "verdict 为 unknown 时为 false（TL-22 覆盖范围外）",
+              "x-mengos-provenance": "echo"
             },
             "checks": {
               "type": "array",
@@ -5051,13 +5064,16 @@
                 "additionalProperties": false,
                 "properties": {
                   "line": {
-                    "type": "integer"
+                    "type": "integer",
+                    "x-mengos-provenance": "echo"
                   },
                   "src": {
-                    "type": "string"
+                    "type": "string",
+                    "x-mengos-provenance": "echo"
                   },
                   "kind": {
-                    "type": "string"
+                    "type": "string",
+                    "x-mengos-provenance": "echo"
                   },
                   "verdict": {
                     "enum": [
@@ -5073,10 +5089,12 @@
                     }
                   },
                   "hint": {
-                    "type": "string"
+                    "type": "string",
+                    "x-mengos-provenance": "echo"
                   },
                   "restates": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "x-mengos-provenance": "echo"
                   },
                   "na": {
                     "type": "boolean"
@@ -5157,7 +5175,8 @@
                           }
                         }
                       }
-                    }
+                    },
+                    "x-mengos-provenance": "echo"
                   },
                   "inputs": {
                     "type": "array",
@@ -5195,24 +5214,28 @@
                           "type": "string"
                         }
                       }
-                    }
+                    },
+                    "x-mengos-provenance": "echo"
                   }
                 }
               }
             },
             "table_sha256": {
               "type": "string",
-              "pattern": "^[0-9a-f]{64}$"
+              "pattern": "^[0-9a-f]{64}$",
+              "x-mengos-provenance": "echo"
             },
             "summary": {
               "type": "string",
-              "description": "一句话：几条核对项未满足、共几处，核不了、这次不适用的各几条；或适用的核对项都已满足"
+              "description": "一句话：几条核对项未满足、共几处，核不了、这次不适用的各几条；或适用的核对项都已满足",
+              "x-mengos-provenance": "echo"
             },
             "assumptions": {
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "x-mengos-provenance": "inferred"
             },
             "failed": {
               "type": "array",
@@ -5265,14 +5288,17 @@
                   },
                   "bytes": {
                     "type": "integer",
-                    "minimum": 1
+                    "minimum": 1,
+                    "x-mengos-provenance": "measured"
                   },
                   "sha256": {
                     "type": "string",
-                    "pattern": "^[0-9a-f]{64}$"
+                    "pattern": "^[0-9a-f]{64}$",
+                    "x-mengos-provenance": "measured"
                   }
                 }
-              }
+              },
+              "x-mengos-provenance": "echo"
             }
           }
         }
@@ -5364,7 +5390,7 @@
           "na": "/na"
         }
       },
-      "version": "3bd95e09df9e94d0"
+      "version": "cdde1e0f2cce9025"
     },
     {
       "tool_id": "table.export",
@@ -7683,6 +7709,7 @@
             "name",
             "files"
           ],
+          "x-mengos-provenance": "echo",
           "properties": {
             "table_sha256": {
               "type": "string",
@@ -7735,11 +7762,13 @@
                   },
                   "bytes": {
                     "type": "integer",
-                    "minimum": 1
+                    "minimum": 1,
+                    "x-mengos-provenance": "measured"
                   },
                   "sha256": {
                     "type": "string",
-                    "pattern": "^[0-9a-f]{64}$"
+                    "pattern": "^[0-9a-f]{64}$",
+                    "x-mengos-provenance": "measured"
                   }
                 }
               }
@@ -7788,7 +7817,7 @@
           "不读入已有的 Excel 文件"
         ]
       },
-      "version": "3bd95e09df9e94d0"
+      "version": "cdde1e0f2cce9025"
     }
   ]
 }

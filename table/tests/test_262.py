@@ -148,4 +148,4 @@ def test_tool_card_text_unchanged_only_output_schema_gains_na():
             s = s.replace(div, "")
         assert hashlib.sha256(s.encode()).hexdigest()[:16] == pinned[u["tool_id"]], u["tool_id"]
     items = UNITS["table.check"]["signature"]["output_schema"]["properties"]["checks"]["items"]["properties"]
-    assert items["na"] == {"type": "boolean"}
+    assert items["na"] == {"type": "boolean"}   # 2.9.0：na 的量出继承自回执根上的声明，本节点不写

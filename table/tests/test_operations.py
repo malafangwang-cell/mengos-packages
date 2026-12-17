@@ -10,12 +10,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EXPECTED = [
-    {"object": "table", "op": "local_edit", "tool": "table.build", "method": "tooled", "selection": "by-id-rows",
+    # 2.9.0（工具契约 v3，04 第 7.4 节；写法照引擎侧 2026-12-17 定：单个本包工具 id，只写在 local_edit 行）：局部改表由 table.check 作证
+    {"object": "table", "op": "local_edit", "tool": "table.build", "attest_by": "table.check", "method": "tooled", "selection": "by-id-rows",
      "requires": "table-pro", "requires_hint": "这个工作区还没有安装‘表格追问Pro’，暂时不能局部修改表格。"},
     {"object": "table", "op": "direct_edit", "tool": "table.build", "selection": "by-id-rows"},
     {"object": "table", "op": "refetch", "tool": "table.build"},
 ]
-LOCK_WITHOUT_OPERATIONS = "98e9e6df0c01e2c6"   # 2.8.4（PK 赛工具问题）文字列单个引用照抄、result 带 cells、没过的话说出格式后随之变；2.8.3 值 f323e6e0268c1fd2。2.8.3（工-13）“没有收”的未填项说出没满足的要求、没有数据行的表排在最前后随之变；2.8.2 值 97f0d90357911972。2.8.2（工-13）result 只核一列时名不限、卡上那句改写后随之变；2.8.1 值 d8905f33d28338ce。2.8.1（工-13）并入 2.7.8 后随之变；2.8.0 值 86a84b535721dcbc。2.8.0（工-13）check 说明与能力 kinds 加 result 后随之变；2.7.9 值 3b5ba02d2d36d504。2.7.9（工-13 补四第 4 处）跟着留空的格不进未填、blanks 加一句后随之变；2.7.7 值 bf623ba721851059。2.7.7（工-13 引-15）表 id 中文也收、卡上那一句改写后随之变；2.7.6 值 c78e445e6f425b2e。2.7.6（工-13 引-8）check 说明加 sheets 与 except=、能力 kinds 加 sheets 后随之变；2.7.5 值 0c3cd9ff4acaf459。2.7.5（判-13 第十一节）撤“有数据行”、整列为空与占位只提醒、卡上内置句改写后随之变；2.7.4 值 ed2fa802e42968af。工-09（2.7.4）check 说明加两处、核对加“有数据行”后随之变；原 2.7.2 值 11764e41ade69f3c。2.7.2 去掉操作表时的值（2.7.0 时为 2.6.9 在册值 0cf8a99ef9bac49b；2.7.2 卡上改字、样式加 editable 后随之变）
+LOCK_WITHOUT_OPERATIONS = "c7fa63d3028a9010"   # 2.9.0（工具契约 v3）三件回执 output_schema 写来源声明后随之变（local_edit 行加 attest_by 只动带操作表的 lock）；2.8.4 值 98e9e6df0c01e2c6。2.8.4（PK 赛工具问题）文字列单个引用照抄、result 带 cells、没过的话说出格式后随之变；2.8.3 值 f323e6e0268c1fd2。2.8.3（工-13）“没有收”的未填项说出没满足的要求、没有数据行的表排在最前后随之变；2.8.2 值 97f0d90357911972。2.8.2（工-13）result 只核一列时名不限、卡上那句改写后随之变；2.8.1 值 d8905f33d28338ce。2.8.1（工-13）并入 2.7.8 后随之变；2.8.0 值 86a84b535721dcbc。2.8.0（工-13）check 说明与能力 kinds 加 result 后随之变；2.7.9 值 3b5ba02d2d36d504。2.7.9（工-13 补四第 4 处）跟着留空的格不进未填、blanks 加一句后随之变；2.7.7 值 bf623ba721851059。2.7.7（工-13 引-15）表 id 中文也收、卡上那一句改写后随之变；2.7.6 值 c78e445e6f425b2e。2.7.6（工-13 引-8）check 说明加 sheets 与 except=、能力 kinds 加 sheets 后随之变；2.7.5 值 0c3cd9ff4acaf459。2.7.5（判-13 第十一节）撤“有数据行”、整列为空与占位只提醒、卡上内置句改写后随之变；2.7.4 值 ed2fa802e42968af。工-09（2.7.4）check 说明加两处、核对加“有数据行”后随之变；原 2.7.2 值 11764e41ade69f3c。2.7.2 去掉操作表时的值（2.7.0 时为 2.6.9 在册值 0cf8a99ef9bac49b；2.7.2 卡上改字、样式加 editable 后随之变）
 
 
 def _lock_module():
@@ -40,6 +41,8 @@ def test_operations_refer_to_own_types_and_tools():
     tools = {u["tool_id"] for u in reg["units"]}
     for row in m["operations"]:
         assert row["object"] in types and row["tool"] in tools
+        if "attest_by" in row:
+            assert row["op"] == "local_edit" and row["attest_by"] in tools
 
 
 def test_lock_counts_operations(monkeypatch):
