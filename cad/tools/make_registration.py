@@ -668,7 +668,7 @@ PROVENANCE = {
         "measure.mass_g": "lookup",
         "features[].faces": "measured",               # features 下各面
         "features[].face_digest": "measured",
-        "features[].uncertain_faces": "inferred",     # 工具自己估的拿不准的面数（架构组 2026-12-17 定）
+        "features[].uncertain_faces": "measured",     # 工具对自己工作的如实计数（设计线 2026-12-17 定）；按行分流待定
         "files[].bytes": "measured",
         "part.material": "echo",
         "part.density": "lookup",

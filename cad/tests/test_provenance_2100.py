@@ -42,7 +42,7 @@ EXPECTED = {
         "/measure/holes/0/through": "measured", "/measure/watertight": "measured", "/measure/triangles": "measured",
         "/measure/material": "echo", "/measure/density_g_cm3": "lookup", "/measure/mass_g": "lookup",
         "/features/0/faces": "measured", "/features/0/face_digest/0/1": "measured",
-        "/features/0/uncertain_faces": "inferred",
+        "/features/0/uncertain_faces": "measured",
         "/features/0/id": "echo", "/features/0/src": "echo", "/features/0/line": "echo",
         "/files/0/bytes": "measured", "/files/0/path": "echo",
         "/part/material": "echo", "/part/density": "lookup", "/part/mass": "lookup",
@@ -172,7 +172,7 @@ def test_real_receipts(tmp_path):
     out = outs["cad.build"]
     assert out["measure"]["holes"][0]["d"] == 20 and provenance(b, "/measure/holes/0/d") == "measured"
     assert out["measure"]["mass_g"] and provenance(b, "/measure/mass_g") == "lookup"
-    assert out["features"][0]["uncertain_faces"] >= 0 and provenance(b, "/features/0/uncertain_faces") == "inferred"
+    assert out["features"][0]["uncertain_faces"] >= 0 and provenance(b, "/features/0/uncertain_faces") == "measured"
     assert out["measure"]["material"] == "6061-T6" and provenance(b, "/measure/material") == "echo"
     assert out["files"][0]["bytes"] > 0 and provenance(b, "/files/0/bytes") == "measured"
     c = UNITS["cad.check"]["signature"]["output_schema"]

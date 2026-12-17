@@ -2,12 +2,12 @@
 
 > 2.10.0（工具契约 v3 第一期，cad 包对齐；依据 mengos-v3《04-v3工具设计方案》第 4.2 节与第七节 7.3、7.4，《07-第一期施工方案》第 3、4 步）：五件工具的 output_schema 写来源声明 `x-mengos-provenance`，证据门照声明判，不再靠 receipt-map 里按族硬写的规则（cad.build 的量出白名单搬进契约）。执行体与给模型看的文字一字未改，回执不变。
 > - 写法：根上写一种来源管整棵子树，子节点覆盖；对齐表没列到的字段留在回显（宁可少证，不可错证）。生成器 `tools/make_registration.py` 的 `PROVENANCE` 表逐件列出。
-> - cad.build：measure 量出（包围盒、体积、面积、质心、实体数、面数、边数、有效、孔、水密、三角面数），其中 material 回显、density_g_cm3 与 mass_g 查表；features 下 faces、face_digest 量出，uncertain_faces 推断（工具估的拿不准的面数，架构组 2026-12-17 定）；files 下 bytes 量出；part 下 density、mass 查表、material 回显；name、plan_sha256、lines、warnings 回显（4.2 规则 5，诊断标回显）。
+> - cad.build：measure 量出（包围盒、体积、面积、质心、实体数、面数、边数、有效、孔、水密、三角面数），其中 material 回显、density_g_cm3 与 mass_g 查表；features 下 faces、face_digest 量出，uncertain_faces 量出（工具对自己工作的如实计数，设计线 2026-12-17 定；没认准的面所在的行按行降为推断，写法待设计线定）；files 下 bytes 量出；part 下 density、mass 查表、material 回显；name、plan_sha256、lines、warnings 回显（4.2 规则 5，诊断标回显）。
 > - cad.check：根上写量出，verdict 不写、继承（认证 verifyAjv 与发布门 mf21Ajv 用 strict Ajv 编译 verify 指着的 /verdict，不认来源关键字）；covered、plan_sha256 与 checks 下 line、src、kind、expected、tol、reason、note 覆盖为回显，checks 下 verdict、actual 量出。
 > - cad.export：files 下 bytes、sha256 量出，其余回显。cad.compare：changed、followed、trimmed、added、removed、part_changed 量出；param_diffs 回显。
 > - cad.assemble（以前证据门里没有它的规则，整份按回显）：measure 量出、其中 mass_g 查表；bom 下 qty 量出（按模型摆了几处数，给了 bom 也只核对）、unit_mass_g 与 total_mass_g 查表；interference、constraint_counts 量出；parts 下 volume_mm3、size 量出、mass_g 查表；checks 量出并写 `x-mengos-derived-from: "/checks"`（三个数含入参 checks 的数，入参是数据位置，引擎按证件账判降级）。mesh、constraints、instances、files、bom_table、triangles 对齐表没列，留在回显。
 > - 包清单操作表 local_edit 行加 `"attest_by": "cad.build"`（04 第 7.4 节；写法引擎线程 2026-12-17 定，引擎补认这一栏的 PR 合入前装不上）。
-> - `family_version` 2.9.4 → 2.10.0。registration 与操作表都在 lock 内，lock 4f1413f9af03f215 → 3d55765111bccc78（去掉操作表时 27c13b88f16e1c20），须重跑挂证金样、重新认证与人签。新加 `tests/test_provenance_2100.py`（照对齐表逐条核解析结果，五件实跑回执每个叶子都解析得出来源，verify 指着的子 schema 不带来源关键字）。
+> - `family_version` 2.9.4 → 2.10.0。registration 与操作表都在 lock 内，lock 4f1413f9af03f215 → af3c341096d6882c（去掉操作表时 40f2c2b332bab3eb），须重跑挂证金样、重新认证与人签。新加 `tests/test_provenance_2100.py`（照对齐表逐条核解析结果，五件实跑回执每个叶子都解析得出来源，verify 指着的子 schema 不带来源关键字）。
 
 > 2.9.7（排在 2.9.6 之后，原拟 2.9.6；引擎线程 2026-12-13 登记的二义性：孔“沿 dir 穿过 at 的这条轴碰不到零件”只给零件范围，模型看到原文后只改 z，真正越界的是 x）：只改 `builder.py` 这条报错。轴沿 x、y、z 之一时，写出越界的坐标，例如“孔轴偏出了零件：x=-72 在零件 x 范围 -30…454 之外；沿钻入方向的坐标不影响”；范围数字取到千分位。提示“孔轴要穿过零件的范围”改为“…的材料”。本机 qwen3.8-flash 定点实验（引擎线程记录里出现这条报错的 10 个现场，每个 3 次，报错原文给模型）：修好的零件，旧写法 6 个，新写法两轮分别 24 个、19 个。孔轴落在零件范围内、但那里已被前面去料挖空的一类（2 个现场），写出是哪一行挖空的、挖掉的范围，都是 0/6，未收敛，未采用。给模型看的说明、registration 文字未改，family_version 仍为 2.9.4；工具锁 5e3c3b2b3fac1eb7 → 4f1413f9af03f215（2.9.6 只改渲染器，锁同 2.9.5）。
 
