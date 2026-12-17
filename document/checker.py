@@ -265,6 +265,14 @@ def run_checks(a: Assembled, expect: str | None):
         else:
             c["verdict"] = "pass"
         checks.append(c)
+    pending = by_code.get("pending_word", [])
+    if pending and a.doc.kind == "document":   # 2.6.0：待办词只提醒，不改判定（记在“占位”那条的 note 里，回显）
+        c = next(c for c in checks if c["kind"] == "placeholder")
+        c["note"] = (f"正文或标题里有 {len(pending)} 处“待定”“待补充”一类的词（不算失败）："
+                     + "、".join(sorted({p["where"] for p in pending})[:5])
+                     + "；确实缺资料的，建议写进 gaps 并在原处写 [[gap:id]]，交付时进待办")
+    if a.doc.gaps:     # 2.6.0：如实报缺项是一个结果，不是毛病；逐条列在回执的 gaps 里
+        checks.append({"line": 0, "src": "（内置）缺项已声明", "kind": "gaps", "actual": len(a.doc.gaps), "verdict": "pass"})
     if a.doc.requirements:
         must = [t for t in a.trace if t["priority"] == "must"]
         miss = [t["req"] for t in must if not t["covered"]]

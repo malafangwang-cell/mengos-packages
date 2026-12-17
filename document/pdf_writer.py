@@ -24,7 +24,7 @@ from reportlab.platypus import (BaseDocTemplate, Flowable, Frame, Image, KeepTog
                                 Paragraph, Spacer, Table, TableStyle)
 
 from assemble import EAST_ASIAN, MD, Assembled, SecOut, inline_text
-from render import inline_alt, trace_rows
+from render import appendices, inline_alt
 
 FONT_DIR = Path(__file__).resolve().parent / "fonts"
 SERIF, SERIF_B = "NotoSerifSC-Regular", "NotoSerifSC-Bold"
@@ -493,8 +493,7 @@ class _Builder:
         if m["toc"]:
             out.append(Paragraph(self._t(a.words["toc"]), self.toc_head))
             entries = [(o.sec.level, o.display, o.anchor) for o in a.sections]
-            if m["trace_table"] and d.requirements:
-                entries.append((1, a.words["trace"], "sec-_trace"))
+            entries += [(1, ap["heading"], ap["anchor"]) for ap in appendices(a)]
             for lv, text, anchor in entries:
                 self.texts.append(text)
                 out.append(_TocLine(text, lv, anchor, pages.get(anchor, 0), self.toc))
@@ -519,15 +518,14 @@ class _Builder:
                 else:
                     t = tabs[sg.ref]
                     s.append(Paragraph(f'<a name="tab-{t.id}"/>' + self._t(a.tab_caption(t)), self.tcaption))
-                    s.append(self._table(t.columns, t.rows, t.align))
+                    s.append(self._table(t.columns, a.rows(t), t.align))
                     if t.note:
                         s.append(Paragraph(self._t(a.words["note"] + t.note), self.note))
                     else:
                         s.append(Spacer(1, 6))
-        if a.doc.meta["trace_table"] and a.doc.requirements:
-            s.append(_Heading(self._t(a.words["trace"]), self.heads[0], 1, "sec-_trace", a.words["trace"]))
-            cols, rows = trace_rows(a)
-            s.append(self._table(cols, rows, ["left"] * len(cols)))
+        for ap in appendices(a):
+            s.append(_Heading(self._t(ap["heading"]), self.heads[0], 1, ap["anchor"], ap["heading"]))
+            s.append(self._table(ap["cols"], ap["rows"], ["left"] * len(ap["cols"])))
         return s
 
 

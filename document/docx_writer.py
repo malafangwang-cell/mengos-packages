@@ -27,7 +27,7 @@ from docx.table import _Cell
 from lxml import etree
 
 from assemble import EAST_ASIAN, MD, Assembled, SecOut, inline_text
-from render import inline_alt, trace_rows
+from render import appendices, inline_alt
 
 FIXED_ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 _XML_BAD = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff\ud800-\udfff]")   # XML 1.0 不允许的字符（实体解码后可能出现）
@@ -130,7 +130,7 @@ class _Writer:
         self.last_spacer = None
         self.bookmarks = {o.anchor for o in a.sections} | {f"fig-{f}" for f in a.fig_label} | \
             {f"tab-{t}" for t in a.tab_label} | \
-            ({"sec-_trace"} if a.doc.meta["trace_table"] and a.doc.requirements else set())
+            {ap["anchor"] for ap in appendices(a)}
         self._setup()
 
     # ------------------------------------------------------------ 版式与样式
@@ -635,8 +635,7 @@ class _Writer:
         h = self.doc.add_paragraph(style=self.doc.styles["TOC Heading"])
         h._p.append(self._run(a.words["toc"]))
         entries = [(o.sec.level, o.display, o.anchor) for o in a.sections]
-        if a.doc.meta["trace_table"] and a.doc.requirements:
-            entries.append((1, a.words["trace"], "sec-_trace"))
+        entries += [(1, ap["heading"], ap["anchor"]) for ap in appendices(a)]
         for k, (lv, text, anchor) in enumerate(entries):
             p = self.doc.add_paragraph(style=self.s_toc[lv - 1])
             if k == 0:
@@ -680,15 +679,14 @@ class _Writer:
                     cap.paragraph_format.space_before = Pt(9)
                     cap.paragraph_format.space_after = Pt(3)
                     self._bookmark(cap, f"tab_{t.id}", lambda: cap._p.append(self._run(a.tab_caption(t))))
-                    self._table(t.columns, t.rows, t.align)
+                    self._table(t.columns, a.rows(t), t.align)
                     if t.note:
                         n = self._para(style=self.s_cell)
                         n._p.append(self._run(a.words["note"] + t.note))
-        if a.doc.meta["trace_table"] and a.doc.requirements:
+        for ap in appendices(a):
             p = self.doc.add_paragraph(style=self.doc.styles["Heading 1"])
-            self._bookmark(p, "sec__trace", lambda: p._p.append(self._run(a.words["trace"])))
-            cols, rows = trace_rows(a)
-            self._table(cols, rows, ["left"] * len(cols))
+            self._bookmark(p, self._bm(ap["anchor"]), lambda: p._p.append(self._run(ap["heading"])))
+            self._table(ap["cols"], ap["rows"], ["left"] * len(ap["cols"]))
         body = self.doc.element.body
         last = [el for el in body if el.tag != qn("w:sectPr")][-1]
         if self.last_spacer is not None and last is self.last_spacer._p:

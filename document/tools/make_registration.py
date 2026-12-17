@@ -23,6 +23,8 @@ DOC_DOMAIN = (
     "交付时换成“第 2.1 节”“图 3”“表 1”并可点击跳转。"
     "requirements 列出任务书或招标文件提出的要求：id、text、source（出处，如“招标文件 第三章 3.2”）、priority（must 或 should），"
     "交付时列出每条要求由哪些章节响应。"
+    "资料不全、写不出的内容，在 gaps 里逐条写 id、text（缺什么）、source（本该从哪来，如“附件《项目资料.md》”），"
+    "只写这两样事实，不写打算怎么补；正文或表格的格里在缺的位置写 [[gap:id]]，交付时换成“缺项 1”，文末附缺项清单。"
     "meta：lang（zh-CN 或 en）、author、org、date（YYYY-MM-DD）、version、"
     "numbering（decimal：1 / 1.1；chapter：第一章 / 1.1；zh：一、/（一）/ 1．/（1）；none：不编号）、"
     "figure_numbering（global：图 1、图 2；chapter：图 2-1）、toc（目录，缺省 true）、cover（封面页）、trace_table（文末附要求响应对照表）。"
@@ -43,14 +45,14 @@ SECTION = {
         "responds_to": {"type": "array", "items": ID, "uniqueItems": True},
     },
 }
-# 数据图（2.4.0，设计-长文内置图表-2026-11-18 §四）。说明文字为草案（C2），待立法者定稿。
+# 数据图（2.4.0，设计-长文内置图表-2026-11-18 §四）。2.6.0 起为立法者 2026-11-19 补裁 C2 的定稿原文（§10.1）。
 # 图表数据不标 x-mengos-data（立法者 11-18 裁定 5：与长文表格一致，本期不查证件）。
 CHART_DESC = (
-    "chart：一张数据图。type 取 bar（柱状）、line（折线）、pie（饼）、combo（柱线组合）。"
+    "一张数据图。type 取 bar（柱状）、line（折线）、pie（饼）、combo（柱线组合）。"
     "categories 是横轴的类别（饼图是各项名称），年份、季度、月份要逐期写全。"
     "series 是一组或几组数据，每组有 name 和 values；values 只写数，个数与 categories 相同，没有数据的位置写 null。"
     "unit 是单位。组合图里每组另写 as（bar 或 line）和各自的 unit。"
-    "从某一期起是预测时，写 forecast_from 为那一期。图里的数要与正文、表格里的一致。"
+    "从某一期起是预测时，写 forecast_from 为那一期。"
 )
 UNIT = {"type": "string", "maxLength": 20}
 # 立法者 11-18 裁定：schema 放宽到最小，让“数里带单位”“写了颜色等不认识的字段”两类进到工具，
@@ -89,6 +91,9 @@ TABLE = {"type": "object", "required": ["id", "caption", "columns", "rows"], "ad
                         "rows": {"type": "array", "items": {"type": "array", "items": CELL}},
                         "align": {"type": ["array", "null"], "items": {"enum": ["left", "center", "right"]}},
                         "note": {"type": "string", "maxLength": 500}}}
+GAP = {"type": "object", "required": ["id", "text"], "additionalProperties": False,   # 2.6.0 缺项
+       "properties": {"id": ID, "text": {"type": "string", "minLength": 1, "maxLength": 2000},
+                      "source": {"type": "string", "maxLength": 300}}}
 REQ = {"type": "object", "required": ["id", "text"], "additionalProperties": False,
        "properties": {"id": ID, "text": {"type": "string", "minLength": 1, "maxLength": 2000},
                       "source": {"type": "string", "maxLength": 300}, "priority": {"enum": ["must", "should"]},
@@ -107,6 +112,7 @@ DOC = {"type": "object", "required": ["title", "sections"], "additionalPropertie
            "schema": {"const": "mengos.document/1"}, "kind": {"enum": ["document", "outline"]},
            "title": {"type": "string", "minLength": 1, "maxLength": 200}, "subtitle": LINE, "meta": META,
            "requirements": {"type": "array", "maxItems": 2000, "items": REQ},
+           "gaps": {"type": "array", "maxItems": 500, "items": GAP},
            "sections": {"type": "array", "minItems": 1, "maxItems": 2000, "items": SECTION},
            "figures": {"type": "array", "maxItems": 300, "items": FIGURE},
            "tables": {"type": "array", "maxItems": 500, "items": TABLE}}}
@@ -123,6 +129,7 @@ BUILD_BY_ID = {   # doc 内各 by-id 容器的标注
     "tables": {"mode": "by-id", "id": "id", "label": "caption"},
     "figures": {"mode": "by-id", "id": "id", "label": "caption"},
     "requirements": {"mode": "by-id", "id": "id", "label": "text"},
+    "gaps": {"mode": "by-id", "id": "id", "label": "text"},
 }
 
 
@@ -153,6 +160,16 @@ BASE_SLOT = {"type": "string", "x-mengos-base": True, "description": BASE_DESC}
 
 NAME = {"type": "string", "pattern": "^[^/\\\\.:*?\"<>|\\s]{1,64}$", "description": NAME_DESC}
 
+# ── 2.6.0 回执来源声明（工具契约 v3，04-v3工具设计方案 4.2 节与第七节 7.1 表；引擎 provenance.ts 读）──
+# x-mengos-provenance 写在哪个节点上就管整棵子树，子节点可以覆盖；整件只要写了一处，没写到的字段按回显。
+# 量出 measured：工具从交付物本身数出、算出、核出的（字数、章节数、覆盖与否、文件字节数与哈希、核对结论）。
+# 回显 echo：把入参抄回来，或工具给的提醒、原因（诊断不当证据，04 4.2 第 5 条）。推断 inferred：核对的前提假设。
+# 核验工具的根上写量出、回显字段逐个覆盖，verdict 一层不写：引擎认证与 MF-21 用 strict Ajv 编译 /verdict 处的子 schema，
+# 那里只登记了 x-mengos-ref 等旧键，写上新键会报 unknown keyword。
+MEASURED = {"x-mengos-provenance": "measured"}
+ECHO = {"x-mengos-provenance": "echo"}
+INFERRED = {"x-mengos-provenance": "inferred"}
+
 FILE_ITEM = {
     "type": "object", "required": ["path", "format", "role", "media_type", "bytes", "sha256"], "additionalProperties": False,
     "properties": {
@@ -160,30 +177,30 @@ FILE_ITEM = {
         "format": {"enum": ["json", "view", "md", "docx", "pdf", "html", "figure"]},
         "role": {"enum": ["document.model", "document.view", "document.text", "document.word", "document.pdf",
                           "document.web", "document.figure", "document.figure_original"]},
-        "media_type": {"type": "string"}, "bytes": {"type": "integer", "minimum": 1}, "sha256": SHA,
+        "media_type": {"type": "string"}, "bytes": {"type": "integer", "minimum": 1, **MEASURED}, "sha256": {**SHA, **MEASURED},
     },
 }
-WARN = {"type": "array", "items": {"type": "object", "required": ["where", "code", "message"],
+WARN = {"type": "array", **ECHO, "items": {"type": "object", "required": ["where", "code", "message"],
                                    "properties": {"where": {"type": "string"}, "code": {"type": "string"},
                                                   "message": {"type": "string"}, "line": {"type": "integer"},
                                                   "hint": {"type": "string"}}}}
 OUTLINE = {"type": "array", "items": {"type": "object", "required": ["id", "level", "number", "heading", "words", "words_total"],
                                       "properties": {"id": {"type": "string"}, "level": {"type": "integer"},
                                                      "number": {"type": "string"}, "heading": {"type": "string"},
-                                                     "words": {"type": "integer"}, "words_total": {"type": "integer"}}}}
-STATS = {"type": "object", "required": ["sections", "chapters", "words", "chars", "figures", "tables", "requirements",
+                                                     "words": {"type": "integer", **MEASURED}, "words_total": {"type": "integer", **MEASURED}}}}
+STATS = {"type": "object", **MEASURED, "required": ["sections", "chapters", "words", "chars", "figures", "tables", "requirements",
                                         "must", "must_covered", "warnings"],
          "properties": {k: {"type": "integer"} for k in ["sections", "chapters", "words", "chars", "figures", "tables",
                                                          "requirements", "must", "must_covered", "warnings"]}}
 TRACE = {"type": "array", "items": {"type": "object", "required": ["req", "priority", "sections", "covered"],
                                     "properties": {"req": {"type": "string"}, "priority": {"enum": ["must", "should"]},
                                                    "sections": {"type": "array", "items": {"type": "string"}},
-                                                   "covered": {"type": "boolean"}}}}
+                                                   "covered": {"type": "boolean", **MEASURED}}}}
 CHECK = {"type": "object", "required": ["line", "src", "kind", "verdict"],
-         "properties": {"line": {"type": "integer"}, "src": {"type": "string"}, "kind": {"type": "string"},
-                        "verdict": {"enum": ["pass", "fail", "unknown"]}, "expected": {}, "actual": {},
-                        "where": {"type": "array", "items": {"type": "string"}}, "reason": {"type": "string"},
-                        "note": {"type": "string"}}}
+         "properties": {"line": {"type": "integer", **ECHO}, "src": {"type": "string", **ECHO}, "kind": {"type": "string", **ECHO},
+                        "verdict": {"enum": ["pass", "fail", "unknown"]}, "expected": {**ECHO}, "actual": {},
+                        "where": {"type": "array", "items": {"type": "string"}}, "reason": {"type": "string", **ECHO},
+                        "note": {"type": "string", **ECHO}}}
 
 BLOCKS = {"type": "array", "items": {
     "type": "object", "additionalProperties": False,
@@ -200,7 +217,7 @@ EXPECT_DESC = (
     "has 标题 [level=N]；order 标题A 标题B …（按此顺序出现）；length 标题|total min=N max=N [unit=words|chars]"
     "（篇幅含子节，words 为字数）；contains 标题|total 短语；figures min=N；tables min=N；pages max=N（页数要排版后才知道，恒为 unknown）；"
     "covered [要求id …]（必须项或所列要求都有章节响应）。"
-    "内置核对总会进行：引用都能解析、图表都已放置、没有空节、没有“待补”“TODO”之类占位、标题没有手写编号、图片都能显示、必须项都有章节响应。"
+    "内置核对总会进行：引用都能解析、图表都已放置、没有空节、没有 TODO、XXX、【待填】、成串下划线之类模板没填的占位（“待定”“待补充”一类的词只提醒，不算失败；写在 gaps 里的缺项逐条列出）、标题没有手写编号、图片都能显示、必须项都有章节响应。"
 )
 
 units = [
@@ -257,7 +274,7 @@ units = [
                 {"input": "把这份季度报告排成带目录的 Word，图表自动编号",
                  "output": "你把报告内容填进 doc → doc.json + .md + .docx；图 1–3、表 1–2，正文里的引用换成可点击的编号"},
                 {"input": "写一份项目可行性研究报告，要有投资构成图和分年度投资图",
-                 "output": "……图 1-3 柱线组合、图 1-4 饼图由你给的数据画出，带刻度、数值与图例"},
+                 "output": "你写好各节正文，给出投资构成和分年度投资的数据 → 图 1-3 投资构成饼图、图 1-4 分年度投资柱线组合图由本工具画出，带数值与图例，组合图另带刻度"},
             ],
             "non_goals": ["不替你写内容：正文、标题、图表都由调用方给出，工具只组装、编号、排版与追溯",
                           "不判断内容是否满足要求，只列出声明的响应关系",
@@ -284,12 +301,18 @@ units = [
                                "有没有空节、“待补”之类的占位和失效的图表引用。每条给出 pass / fail / unknown 与原因，并给总判定。",
                 "properties": {"doc": DOC, "expect": {"type": "string", "maxLength": 20000, "description": EXPECT_DESC}}},
             "output_schema": {
-                "type": "object", "additionalProperties": False,
+                "type": "object", "additionalProperties": False, **MEASURED,
                 "required": ["verdict", "covered", "checks", "doc_sha256"],
                 "properties": {"verdict": {"enum": ["pass", "fail", "unknown"]},
                                "covered": {"type": "boolean", "description": "verdict 为 unknown 时为 false（TL-22 覆盖范围外）"},
-                               "checks": {"type": "array", "items": CHECK}, "doc_sha256": SHA,
-                               "assumptions": {"type": "array", "items": {"type": "string"}}}},
+                               "checks": {"type": "array", "items": CHECK}, "doc_sha256": {**SHA, **ECHO},
+                               "assumptions": {"type": "array", **INFERRED, "items": {"type": "string"}},
+                               # 2.6.0：文档声明的缺项（量出：交付物里声明了哪几条；label 是交付时的编号写法）
+                               "gaps": {"type": "array", "items": {
+                                   "type": "object", "required": ["id", "label", "text", "source", "sections"],
+                                   "properties": {"id": {"type": "string"}, "label": {"type": "string"},
+                                                  "text": {"type": "string"}, "source": {"type": "string"},
+                                                  "sections": {"type": "array", "items": {"type": "string"}}}}}}},
         },
         "capability": {
             "ops": ["check"], "in_types": ["document"], "out_types": ["verdict"],
@@ -306,6 +329,11 @@ units = [
             "non_goals": ["不判断内容写得好不好、是否真正满足要求", "不改文档，只报告", "不统计页数"],
         },
         "review_coverage": {"by_predicate": ["document_meets_spec"]},
+        # 2.6.0：核验接入声明（17 TL-21a；工具契约 v3 第七节 7.1“补 verify 声明”）。与 cad.check 同形：不带核对项占位，
+        # 路线产出长文时由 PLAN 按 15 MF-1i 并入判据，核内置项（引用、图表放置、空节、占位、手写编号、图片、必须项响应）。
+        # doc 取最好一版那次 doc.build 的入参 /doc。
+        "verify": {"for": ["document"], "input": {"doc": {"$best": "/doc"}},
+                   "predicate": {"pointer": "/verdict", "op": "equals", "value": "pass"}},
     },
     {
         "tool_id": "doc.export",
@@ -386,7 +414,7 @@ for u in units:
 
 reg = {
     "family": "document",
-    "family_version": "2.0.0",
+    "family_version": "2.6.0",
     "lock_hash": "",
     "note": "字段严格按 kernel-spec 17 章 TL-6；族名在顶层 family，由引擎下发到各件。cost 的 latency 与 timeout 单位为毫秒，price 为每次调用的平台计价单位。"
             "选择金样（TL-12 ⑥）是认证材料，在 selection_cases.json。类型由本包的 mengos-package.json 声明、经安装器入册（TL-25）；"

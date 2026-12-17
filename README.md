@@ -37,13 +37,4 @@ mengos 工具包源码仓库。每个子目录是一个包：`cad`、`document`�
 
 这里登记已经定下、但不为它单独出版的改动。升版时照做，做完从这里删去。不在各包目录里登记：包目录里任何文件一改，content_hash 就变，要重新出包。
 
-### document（现为 2.4.0，lock `addb4cae3d1502a3`）
-
-立法者 2026-11-19 补裁 C2（mengosv2《设计-长文内置图表-2026-11-18》§10.1）：
-
-1. **`chart` 说明改为定稿原文**（`document/tools/make_registration.py` 的 `CHART_DESC`，三件工具同步）：去掉开头的“chart：”，删掉末句“图里的数要与正文、表格里的一致。”。定稿原文：
-   > 一张数据图。type 取 bar（柱状）、line（折线）、pie（饼）、combo（柱线组合）。categories 是横轴的类别（饼图是各项名称），年份、季度、月份要逐期写全。series 是一组或几组数据，每组有 name 和 values；values 只写数，个数与 categories 相同，没有数据的位置写 null。unit 是单位。组合图里每组另写 as（bar 或 line）和各自的 unit。从某一期起是预测时，写 forecast_from 为那一期。
-2. **doc.build `examples` 第五条的 output**：现为“……图 1-3 柱线组合、图 1-4 饼图由你给的数据画出，带刻度、数值与图例”。改成完整一句，编号与输入对得上：输入先说“投资构成图”，再说“分年度投资图”。
-3. 不改的：`doc` 说明里“图放进 figures……”那一句；`values` 的 schema 仍收文字（`["number", "null", "string"]`，立法者 11-18 裁定，由工具按原话退回）。
-
-改的是给模型看的文字与登记，lock 会变，须重新认证并入册（照 2.4.0 先例）。
+（暂无。document 2.6.0 已照做立法者 2026-11-19 补裁 C2 的两处并从这里删去。）

@@ -735,7 +735,7 @@
  },
  {
   "id": "placeholder",
-  "note": "正文里的“待补”“TODO” → placeholder fail，两处",
+  "note": "2.6.0：模板没填的“TODO”“【待填】” → placeholder fail，两处；句子里的“待补”只记提醒（note），不计数",
   "tool": "doc.check",
   "payload": {
    "doc": {
@@ -749,7 +749,7 @@
      {
       "heading": "B",
       "level": 1,
-      "body": "TODO: 写进度"
+      "body": "TODO: 写进度；负责人【待填】"
      }
     ]
    }
@@ -758,6 +758,34 @@
    "checks[3].kind": "placeholder",
    "checks[3].verdict": "fail",
    "checks[3].actual": 2
+  }
+ },
+ {
+  "id": "pending_word",
+  "note": "2.6.0：只有“待定”“待补充”一类的词 → placeholder pass，note 里提醒改用缺项声明",
+  "tool": "doc.check",
+  "payload": {
+   "doc": {
+    "title": "T",
+    "sections": [
+     {
+      "heading": "A",
+      "level": 1,
+      "body": "预算待定。"
+     },
+     {
+      "heading": "B",
+      "level": 1,
+      "body": "进度待补充。"
+     }
+    ]
+   }
+  },
+  "expect": {
+   "verdict": "pass",
+   "checks[3].kind": "placeholder",
+   "checks[3].verdict": "pass",
+   "checks[3].actual": 0
   }
  },
  {

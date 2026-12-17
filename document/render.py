@@ -114,8 +114,8 @@ def to_markdown(a: Assembled, name: str):
         out += [f"**{W['toc']}**", ""]
         for o in a.sections:
             out.append("  " * (o.sec.level - 1) + f"- [{md_escape(o.display)}](#{o.anchor})")
-        if d.meta["trace_table"] and d.requirements:
-            out.append(f"- [{md_escape(W['trace'])}](#sec-_trace)")
+        for ap in appendices(a):
+            out.append(f"- [{md_escape(ap['heading'])}](#{ap['anchor']})")
         out.append("")
     files = []
     for o in a.sections:
@@ -136,15 +136,33 @@ def to_markdown(a: Assembled, name: str):
             else:
                 t = tabs[sg.ref]
                 out += [f'<a id="tab-{t.id}"></a>', "", f"**{md_escape(a.tab_caption(t))}**", ""]
-                out += _md_table(t.columns, t.rows, t.align) + [""]
+                out += _md_table(t.columns, a.rows(t), t.align) + [""]
                 if t.note:
                     out += [W["note"] + _md_plain(t.note), ""]
-    if d.meta["trace_table"] and d.requirements:
-        cols, rows = trace_rows(a)
-        out += ['<a id="sec-_trace"></a>', "", "## " + md_escape(W["trace"]), ""]
-        out += _md_table(cols, rows, ["left"] * len(cols)) + [""]
+    for ap in appendices(a):
+        out += [f'<a id="{ap["anchor"]}"></a>', "", "## " + md_escape(ap["heading"]), ""]
+        out += _md_table(ap["cols"], ap["rows"], ["left"] * len(ap["cols"])) + [""]
     text = "\n".join(out).rstrip("\n") + "\n"
     return text, files
+
+
+def appendices(a: Assembled) -> list[dict]:
+    """文末附录，各格式同一份：要求响应对照表（meta.trace_table 开且有要求时）、缺项清单（有缺项时，2.6.0）。"""
+    out = []
+    if a.doc.meta["trace_table"] and a.doc.requirements:
+        cols, rows = trace_rows(a)
+        out.append({"id": "_trace", "anchor": "sec-_trace", "heading": a.words["trace"], "cols": cols, "rows": rows})
+    if a.doc.gaps:
+        cols, rows = gap_rows(a)
+        out.append({"id": "_gaps", "anchor": "sec-_gaps", "heading": a.words["gaps"], "cols": cols, "rows": rows})
+    return out
+
+
+def gap_rows(a: Assembled):
+    W, sep = a.words, ("；" if a.doc.meta["lang"] == "zh-CN" else "; ")
+    rows = [[f"{W['gap']} {a.gap_label[g.id]}", g.text, g.source, sep.join(a.by_id[s].display for s in a.gap_sections[g.id])]
+            for g in a.doc.gaps]
+    return W["gap_cols"], rows
 
 
 def trace_rows(a: Assembled):
@@ -231,7 +249,7 @@ def section_body_html(a: Assembled, o: SecOut) -> str:
             parts.append(figure_html(a, figs[sg.ref]))
         else:
             t = tabs[sg.ref]
-            parts.append(table_html(t.columns, t.rows, t.align, a.tab_caption(t), t.id, t.note, a.words["note"]))
+            parts.append(table_html(t.columns, a.rows(t), t.align, a.tab_caption(t), t.id, t.note, a.words["note"]))
     return "".join(parts)
 
 
@@ -276,10 +294,13 @@ def to_view(a: Assembled) -> dict:
         "warnings": a.warnings,
         "stats": a.stats,
     }
-    if d.meta["trace_table"] and d.requirements:
-        cols, rows = trace_rows(a)
-        view["appendix"] = [{"id": "_trace", "anchor": "sec-_trace", "heading": a.words["trace"],
-                             "html": table_html(cols, rows, ["left"] * len(cols), None, None)}]
+    if d.gaps:
+        view["gaps"] = [{"id": g.id, "label": f"{a.words['gap']} {a.gap_label[g.id]}", "text": g.text, "source": g.source,
+                         "sections": a.gap_sections[g.id]} for g in d.gaps]
+    aps = appendices(a)
+    if aps:
+        view["appendix"] = [{"id": ap["id"], "anchor": ap["anchor"], "heading": ap["heading"],
+                             "html": table_html(ap["cols"], ap["rows"], ["left"] * len(ap["cols"]), None, None)} for ap in aps]
     return view
 
 
@@ -346,14 +367,13 @@ def to_html(a: Assembled) -> str:
         out.append(f'<nav class="toc"><b>{html.escape(W["toc"])}</b>\n')
         for o in a.sections:
             out.append(f'<a class="l{o.sec.level}" href="#{o.anchor}">{html.escape(o.display)}</a>\n')
-        if d.meta["trace_table"] and d.requirements:
-            out.append(f'<a class="l1" href="#sec-_trace">{html.escape(W["trace"])}</a>\n')
+        for ap in appendices(a):
+            out.append(f'<a class="l1" href="#{ap["anchor"]}">{html.escape(ap["heading"])}</a>\n')
         out.append("</nav>\n")
     for o in a.sections:
         out.append(f'<section id="{o.anchor}" data-level="{o.sec.level}">\n{heading_html(o)}{section_body_html(a, o)}</section>\n')
-    if d.meta["trace_table"] and d.requirements:
-        cols, rows = trace_rows(a)
-        out.append(f'<section id="sec-_trace" data-level="1">\n<h2 class="h">{html.escape(W["trace"])}</h2>\n'
-                   f'{table_html(cols, rows, ["left"] * len(cols), None, None)}</section>\n')
+    for ap in appendices(a):
+        out.append(f'<section id="{ap["anchor"]}" data-level="1">\n<h2 class="h">{html.escape(ap["heading"])}</h2>\n'
+                   f'{table_html(ap["cols"], ap["rows"], ["left"] * len(ap["cols"]), None, None)}</section>\n')
     out.append("</main>\n</body>\n</html>\n")
     return "".join(out)

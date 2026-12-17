@@ -115,8 +115,8 @@ html.embed-view, html.embed-view body { height: auto; }
 :root { --zhu: #B8261A; --zhu-soft: rgba(184,38,26,.10); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --zhu: #F26B5E; --zhu-soft: rgba(242,107,94,.18); } }
 :root[data-theme="dark"] { --zhu: #F26B5E; --zhu-soft: rgba(242,107,94,.18); }
-:root.pickable .doc .sec[data-sec]:not([data-sec="_trace"]) > * { cursor: pointer; border-radius: 3px; }
-@media (hover: hover) { :root.pickable .doc .sec[data-sec]:not([data-sec="_trace"]) > :not(.pk, .bz):hover { background: var(--hover); } }
+:root.pickable .doc .sec[data-sec]:not([data-sec^="_"]) > * { cursor: pointer; border-radius: 3px; }
+@media (hover: hover) { :root.pickable .doc .sec[data-sec]:not([data-sec^="_"]) > :not(.pk, .bz):hover { background: var(--hover); } }
 .doc .sec > .pk { box-shadow: 0 0 0 1.5px var(--zhu); background: var(--zhu-soft); }
 .doc .sec > .bz { animation: doc-breath 2.4s ease-in-out infinite; }
 @keyframes doc-breath { 50% { box-shadow: 0 0 0 1.5px var(--zhu-soft); background: var(--zhu-soft); } }

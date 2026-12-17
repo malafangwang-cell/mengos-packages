@@ -236,6 +236,9 @@ def doc_check(payload, workdir=None):
     out = {"verdict": v, "covered": v != "unknown", "checks": checks, "doc_sha256": a.sha}
     if assumptions:
         out["assumptions"] = assumptions
+    if a.doc.gaps:     # 2.6.0：文档声明的缺项逐条列出，交付时进待办（没有缺项时不写这一键，回执与 2.5.0 相同）
+        out["gaps"] = [{"id": g.id, "label": f"{a.words['gap']} {a.gap_label[g.id]}", "text": g.text, "source": g.source,
+                        "sections": a.gap_sections[g.id]} for g in a.doc.gaps]
     return out
 
 

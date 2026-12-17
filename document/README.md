@@ -1,4 +1,12 @@
-# document · 通用长文包 2.5.0
+# document · 通用长文包 2.6.0
+
+> 2.6.0（工具契约 v3 第二期，长文这一半；依据 04-v3工具设计方案 4.2 节与第七节 7.1 表、07-第一期施工方案第 3 步，引擎证据门 provenance.ts 已能读）：
+> ① **回执来源声明** `x-mengos-provenance`（只写在 output_schema 上）。doc.build：`stats` 整棵、`outline` 下 `words` 与 `words_total`、`trace` 下 `covered`、`files` 下 `bytes` 与 `sha256` 为量出；`warnings` 写明回显；其余（title、name、doc_sha256、outline 下 heading、blocks、trace 下 req 与 sections）不写，按回显。doc.check：根上写量出（verdict、covered、checks 下 verdict、actual、where），`checks` 下 line、src、kind、expected、reason、note 与 `doc_sha256` 覆盖为回显，`assumptions` 为推断。doc.export：`files` 下 `bytes`、`sha256` 量出，其余回显。`verdict` 那一层不写声明：mengosv2 认证（certify.ts）与 MF-21 用 strict Ajv 编译 predicate 指针处的子 schema，那里没登记新键。字数等是工具对交付物本身数出来的，不写 `x-mengos-derived-from`（入参不标 x-mengos-data，立法者 11-18 裁定 5）。
+> ② **doc.check 核验接入声明** `verify`（17 TL-21a，与 cad.check 2.7.1 同形，不带核对项占位）：`for` ["document"]，`input` 为 `{"doc": {"$best": "/doc"}}`（只做内置核对），`predicate` /verdict equals "pass"。路线产出长文时由 PLAN 按 15 MF-1i 并入判据，doc.check 从此会被自动调起。
+> ③ 照做仓库根 README 待办里立法者 2026-11-19 补裁 C2 的两处：`chart` 说明改为定稿原文；doc.build 第五条示例的 output 改成完整一句，图号与输入的次序对上。
+> ④ **缺项声明**（设计线 2026-12-17 定：如实报缺项是一个结果，漏填的占位是一个毛病，两者靠结构分开，不靠用词）：doc 顶层加 `gaps`（每条 id、text 缺什么、source 本该从哪来；只写这两样事实），正文或表格的格里在缺的位置写 `[[gap:id]]`，交付时换成“缺项 N”（正文里链到文末），Word、PDF、网页、Markdown 与产出台都在文末附“缺项清单”（与要求响应对照表同走 `render.appendices`）。“没有待补的占位”收窄成只查模板没填的痕迹（TODO、TBD、FIXME、XXX、×××、此处填写、占位符、【待填】这类方括号占位、空方括号与空括号、成串下划线）：这些判不过；正文、标题、表格里的“待定、待补充、暂缺”一类的词不判失败，只记提醒 `pending_word`（回显），doc.check 记在“没有待补的占位”那条的 note 里，建议改用缺项声明（设计线 2026-12-17 10:35，按负责人“约束落在能担责的主体上”）。gaps 里的文字不扫。doc.check 有缺项时多一条内置核对“缺项已声明”（actual 为条数）并在回执 `gaps` 逐条列出（量出），交付时进待办。`[[gap:id]]` 指向不存在的缺项算引用失效；声明了没标位置的只提醒（`gap_unplaced`）。没有缺项的文档，文档模型、文档哈希与各件回执与 2.5.0 相同。产出台渲染器只把“附录不可点选”的选择器从 `_trace` 放宽到所有 `_` 开头的附录。
+> 给模型看的文字与登记都变，执行体也变，lock `0cf9f3845d0536fc` → `28af3a8c3e2afdda`，`family_version` 写 2.6.0；须重新认证与人签。包内金样 40 条（placeholder 一条按新口径改写、新增 pending_word 一条）；没有缺项、没有待办词的文档，回执逐字节不变。新测试 `tests/test_provenance.py`（照引擎的读法逐个指针核来源，量出、回显、推断各有用例；照 TL-21a 认证程序核 verify 声明并实跑）与 `tests/test_gaps.py`（缺项声明的模型、四种导出与产出台、核对与回执）。
+
 
 > 2.5.0（mengosv2 EG-7 操作由包声明，规格 17 T-6，架构线格式件 17 §二，架构线 2026-12-03 20:42 定三包各带操作表、随 EG-7 同次上线）：在 document 2.4.3 上只给包清单加 `operations` 段（操作表）。一行：`local_edit`（对象 `document`，`doc.build`，`text`，`section-blocks`，`requires` `document-pro`）。`requires_hint` 是 mengosv2 原 pro-gate 的提示句原样搬来，一字不改。`lock.py` 照安装器 `recomputeToolsLock` 把 `operations` 追加进 lock（登记资产之后，⟨"(operations)"\0 规范 JSON\0⟩），lock `addb4cae3d1502a3` → `0cf9f3845d0536fc`；去掉这一段算回 addb4cae3d1502a3。执行体与给模型看的文字都没改，登记资产只换 lock 值；lock 变，须重新认证与人签。在册条目由装包流程按本清单生成，不手填。验收在 `tests/test_operations.py`。
 
