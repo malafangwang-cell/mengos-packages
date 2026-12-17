@@ -422,6 +422,25 @@ WHOLE_REQUIRED = {"required": ["table"], "properties": {"table": {
     "required": ["title"], "properties": {"sheets": {"items": {"required": ["columns"]}}}}}}
 SHA = {"type": "string", "pattern": "^[0-9a-f]{64}$"}
 
+# 2.9.0（工具契约 v3 第二期，04-v3工具设计方案 4.2、7.2）：回执字段的来源声明。
+#   x-mengos-provenance 写在父节点上管整棵子树，子节点可覆盖；三件工具都在回执顶层写 echo，再逐个标出量出、推断、缺项。
+#   六种来源里本包用到四种：measured（量出）、echo（回显）、inferred（推断）、missing（缺项）；没有查表与人补。
+PROV = "x-mengos-provenance"
+MEASURED, ECHO, INFERRED, MISSING = "measured", "echo", "inferred", "missing"
+
+
+def prov(src, schema, **extra):
+    """给一段 schema 加来源声明（不改原对象）。extra 用于 x-mengos-derived-from 等同层关键字。"""
+    out = {**schema, PROV: src}
+    for k, v in extra.items():
+        out["x-mengos-" + k.replace("_", "-")] = v
+    return out
+
+
+# 合计按“派生随入参”判（04 4.2 第 3 条、7.2）：合计值由入参 table 里标了 x-mengos-data 的行算出，
+#   引擎查证件账，行都引自有证回执才算量出，有一格是手写的就降为推断。指针指入参 table 整体（单表 /table/rows、多表 /table/sheets/*/rows 都在其下）
+TOTALS_DERIVED_FROM = "/table"
+
 FILES = {"type": "array", "items": {"type": "object", "required": ["path", "format", "role", "media_type", "bytes", "sha256"],
                                     "additionalProperties": False, "properties": {
     "path": {"type": "string", "pattern": "^[^/\\\\]+$", "description": "相对 workdir 的文件名"},
@@ -429,8 +448,9 @@ FILES = {"type": "array", "items": {"type": "object", "required": ["path", "form
     # 2.6.5（17 TL-4c）：诊断文件（build、export 的告警全文）与核对报告（check 的全字段逐条结果），供人查
     "role": {"enum": ["table.model", "table.view", "table.text", "table.excel", "table.csv", "table.diagnostics", "table.check.report"]},
     "media_type": {"type": "string"},
-    "bytes": {"type": "integer", "minimum": 1},
-    "sha256": SHA}}}
+    # 2.9.0：文件确实写出了，字节数与 sha256 由工具量出（7.2 table.export 一行；build、check 的 files 同一份 schema，同样标）
+    "bytes": prov(MEASURED, {"type": "integer", "minimum": 1}),
+    "sha256": prov(MEASURED, SHA)}}}
 OBJECT = {"type": "object", "description": "object：要处理的表（table）；也可以直接给表的内容 table，二选一。"}
 EXEC = {"kind": "process", "entry": "table_tool.py", "mode": "sync"}
 EXPORT_FORMATS = ["xlsx", "csv", "md", "json"]
@@ -467,7 +487,7 @@ BUILD = {
             },
         },
         "output_schema": {
-            "type": "object", "additionalProperties": False,
+            "type": "object", "additionalProperties": False, PROV: ECHO,   # 2.9.0：title、name、table_sha256 及没另标的字段为回显
             # 2.6.5（17 TL-4c）：去掉 warnings（全文进 <名>.diagnostics.json，files 里 role table.diagnostics）；stats 不再计告警条数
             "required": ["title", "table_sha256", "name", "sheets", "stats", "files"],
             "properties": {
@@ -475,20 +495,22 @@ BUILD = {
                 "table_sha256": SHA,
                 "name": {"type": "string"},
                 "sheets": {"type": "array", "items": {"type": "object", "required": ["name", "rows", "columns"], "properties": {
-                    "name": {"type": "string"}, "rows": {"type": "integer"},
-                    "columns": {"type": "array", "items": {"type": "string"}},
+                    # 2.9.0：行数、列为量出；表名为回显；合计值量出并随入参降级，合计的列名与算法为回显
+                    "name": {"type": "string"}, "rows": prov(MEASURED, {"type": "integer"}),
+                    "columns": prov(MEASURED, {"type": "array", "items": {"type": "string"}}),
                     "totals": {"type": "array", "items": {"type": "object", "required": ["column", "fn", "value"], "properties": {
-                        "column": {"type": "string"}, "fn": {"type": "string"}, "value": {"type": ["string", "null"]}}}}}}},
-                "stats": {"type": "object", "required": ["sheets", "rows", "columns", "cells", "empty_cells", "formula_columns"],
+                        "column": {"type": "string"}, "fn": {"type": "string"},
+                        "value": prov(MEASURED, {"type": ["string", "null"]}, derived_from=TOTALS_DERIVED_FROM)}}}}}},
+                "stats": prov(MEASURED, {"type": "object", "required": ["sheets", "rows", "columns", "cells", "empty_cells", "formula_columns"],
                           "additionalProperties": False,
-                          "properties": {k: {"type": "integer"} for k in ("sheets", "rows", "columns", "cells", "empty_cells", "formula_columns")}},
+                          "properties": {k: {"type": "integer"} for k in ("sheets", "rows", "columns", "cells", "empty_cells", "formula_columns")}}),
                 "files": FILES,
-                "assumptions": {"type": "array", "items": {"type": "string"}},
+                "assumptions": prov(INFERRED, {"type": "array", "items": {"type": "string"}}),
                 # 2.4.0（17 TL-30e）：未填项清单——必填格没有值、表没有数据行，各一条；引擎只看空不空、原样给模型
                 # 2.5.2：按规范留空的格（$blank），每格一条，带所依据的条文号；只在有时写出
-                "blanks": {"type": "array", "items": {"type": "string"}},
+                "blanks": prov(MISSING, {"type": "array", "items": {"type": "string"}}),   # 2.9.0：7.2 表 blanks 为缺项
                 # 2.6.4（残差契约口径 §T.3，用户 2026-12-01 逐字确认）：每处只说是哪一处；原因进 warnings
-                "unfilled": {"type": "array", "items": {"type": "string"}, "x-mengos-unfilled": True,
+                "unfilled": {"type": "array", "items": {"type": "string"}, "x-mengos-unfilled": True, PROV: MISSING,
                              "description": CARD_S4_UNFILLED},
             },
         },
@@ -577,29 +599,33 @@ CHECK = {
         },
         "output_schema": {
             "type": "object", "additionalProperties": False, "required": ["verdict", "covered", "checks", "table_sha256", "files"],
+            # 2.9.0：根上写量出，verdict、failed、checks 下 verdict、na、where 继承；其余逐个覆盖成回显，assumptions 为推断。
+            #   verdict 这一层不写来源：引擎认证（certify.ts）与发布门（MF-21）用 strict Ajv 编译 verify.predicate 指针处的子 schema，
+            #   那两处还没登记 x-mengos-provenance，写在 /verdict 上会报 unknown keyword（长文线 2026-12-17 告知）
+            PROV: MEASURED,
             "description": CARD_S5_UNMET,      # 2.6.5 S5：每类要求的未满足部分怎么报
             "properties": {
                 "verdict": {"enum": ["pass", "fail", "unknown"]},
-                "covered": {"type": "boolean", "description": "verdict 为 unknown 时为 false（TL-22 覆盖范围外）"},
+                "covered": prov(ECHO, {"type": "boolean", "description": "verdict 为 unknown 时为 false（TL-22 覆盖范围外）"}),
                 # 2.6.5（17 TL-4c、TL-21a 条目契约）：条目只留要求、位置、结论与适用性；reason、expected、actual、problems、message、
                 #   self、tol、note 只进 check-report.json（files 里 role table.check.report）
                 "checks": {"type": "array", "description": CARD_S3_CHECKS,
                            "items": {"type": "object", "required": ["line", "src", "kind", "verdict"], "additionalProperties": False, "properties": {
-                    "line": {"type": "integer"}, "src": {"type": "string"}, "kind": {"type": "string"},
+                    "line": prov(ECHO, {"type": "integer"}), "src": prov(ECHO, {"type": "string"}), "kind": prov(ECHO, {"type": "string"}),
                     "verdict": {"enum": ["pass", "fail", "unknown"]},
                     "where": {"type": "array", "items": {"type": "string"}},
                     # 2.6.0：按格核对（cell、text）的条目另带（mengosv2 17 TL-21a report.checks 契约）——牵涉的格、恒真、读出量、作者提示
-                    "hint": {"type": "string"}, "restates": {"type": "boolean"},
+                    "hint": prov(ECHO, {"type": "string"}), "restates": prov(ECHO, {"type": "boolean"}),
                     # 2.6.2（17 TL-21a 条目契约加可选 na）：被核的对象没有数据行，这条这次不适用；verdict 照常给
                     "na": {"type": "boolean"},
-                    "cells": {"type": "object", "properties": {"target": POS, "reads": {"type": "array", "items": POS}}},
-                    "inputs": {"type": "array", "items": POS}}}},
-                "table_sha256": SHA,
-                "summary": {"type": "string", "description": "一句话：几条核对项未满足、共几处，核不了、这次不适用的各几条；或适用的核对项都已满足"},
-                "assumptions": {"type": "array", "items": {"type": "string"}},
+                    "cells": prov(ECHO, {"type": "object", "properties": {"target": POS, "reads": {"type": "array", "items": POS}}}),
+                    "inputs": prov(ECHO, {"type": "array", "items": POS})}}},
+                "table_sha256": prov(ECHO, SHA),
+                "summary": prov(ECHO, {"type": "string", "description": "一句话：几条核对项未满足、共几处，核不了、这次不适用的各几条；或适用的核对项都已满足"}),
+                "assumptions": prov(INFERRED, {"type": "array", "items": {"type": "string"}}),
                 # 2.5.3 起：逐条未过项（一句一条，进引擎的残差；mengosv2 17 TL-21a report.pointer）
                 "failed": {"type": "array", "items": {"type": "string"}, "description": CARD_S2_FAILED},
-                "files": FILES,
+                "files": prov(ECHO, FILES),   # path、role 等回显；bytes、sha256 在 FILES 里另标量出
             },
         },
     },
@@ -654,6 +680,7 @@ EXPORT = {
         "output_schema": {
             # 2.6.5（17 TL-4c）：去掉 warnings（全文进 <名>.diagnostics.json）
             "type": "object", "additionalProperties": False, "required": ["table_sha256", "name", "files"],
+            PROV: ECHO,   # 2.9.0：name、table_sha256 为回显；files 下 bytes、sha256 为量出（见 FILES）
             "properties": {"table_sha256": SHA, "name": {"type": "string"}, "files": FILES},
         },
     },
