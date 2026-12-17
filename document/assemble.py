@@ -16,6 +16,7 @@ from model import Doc, Figure, Section, Table
 
 PLACE_RE = re.compile(r"^ {0,3}\[\[(fig|tab):([A-Za-z][A-Za-z0-9_]{0,31})\]\]\s*$")
 REF_RE = re.compile(r"\[\[([a-z]+):([^\]\n]{1,64})\]\]")
+GAP_REF = re.compile(r"\[\[gap:([^\]\n]{1,64})\]\]")
 ID_FULL = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,31}")
 # 标题手写编号：只认不会与正文数字混淆的写法（第一章、一、（一）、1、、1.背景）；
 # “1.1 预算”“3 背景”这类纯数字开头，只有与本节自己的编号对得上才算（避免“24 小时运维”“1.5 倍冗余”误报）。
@@ -37,11 +38,14 @@ LATIN_WORD = re.compile(r"[A-Za-z0-9À-ɏ]+(?:['’.\-][A-Za-z0-9À-ɏ]+)*")
 WORDS = {
     "zh-CN": {"fig": "图", "tab": "表", "toc": "目录", "trace": "附：要求响应对照表", "note": "注：",
               "trace_cols": ["编号", "要求", "来源", "类别", "响应章节", "状态"], "must": "必须", "should": "建议",
-              "covered": "已响应", "uncovered": "未响应", "img_omitted": "图片未显示"},
+              "covered": "已响应", "uncovered": "未响应", "img_omitted": "图片未显示",
+              "gap": "缺项", "gaps": "附：缺项清单", "gap_cols": ["编号", "缺什么", "本该从哪来", "所在章节"]},
     "en": {"fig": "Figure", "tab": "Table", "toc": "Contents", "trace": "Appendix: Requirement Response Matrix",
            "note": "Note: ", "trace_cols": ["ID", "Requirement", "Source", "Priority", "Responding sections", "Status"],
            "must": "must", "should": "should", "covered": "covered", "uncovered": "not covered",
-           "img_omitted": "image not shown"},
+           "img_omitted": "image not shown",
+           "gap": "Gap", "gaps": "Appendix: Missing Information",
+           "gap_cols": ["ID", "What is missing", "Expected source", "Sections"]},
 }
 
 
@@ -145,6 +149,12 @@ class Assembled:
     trace: list[dict]
     warnings: list[dict]
     stats: dict
+    gap_label: dict = field(default_factory=dict)      # 缺项 id → “1”“2”（按声明顺序）
+    gap_sections: dict = field(default_factory=dict)   # 缺项 id → 正文里标出它的节 id（按出现顺序，不重复）
+    tab_rows: dict = field(default_factory=dict)       # 表 id → 交付用的行（格里的 [[gap:id]] 换成“缺项 N”）；文档模型里仍是原文
+
+    def rows(self, t: Table) -> list:
+        return self.tab_rows.get(t.id, t.rows)
 
     def fig_caption(self, f: Figure) -> str:
         return f"{self.words['fig']} {self.fig_label[f.id]}　{f.caption}" if self.doc.meta["lang"] == "zh-CN" \
@@ -431,18 +441,30 @@ def assemble(doc: Doc) -> Assembled:
             (fig_label if sg.kind == "fig" else tab_label)[sg.ref] = label
             (fig_sec if sg.kind == "fig" else tab_sec)[sg.ref] = outs[k].sec.id
 
+    # 缺项编号：按声明顺序（2.6.0）
+    gap_label = {g.id: str(i + 1) for i, g in enumerate(doc.gaps)}
+    gap_sections: dict[str, list[str]] = {g.id: [] for g in doc.gaps}
+
     # 第二遍：解析行内引用
-    def resolver(where, sec_no):
+    def resolver(where, sec_no, sec_id):
         def fn(m, in_link=False):
             kind, rid = m.group(1), m.group(2)
-            if kind not in ("sec", "fig", "tab"):
+            if kind not in ("sec", "fig", "tab", "gap"):
                 warnings.append({"where": where, "code": "ref_bad",
-                                 "message": f"第 {sec_no} 节里的 {m.group(0)} 不是可用的引用（只认 sec、fig、tab）"})
+                                 "message": f"第 {sec_no} 节里的 {m.group(0)} 不是可用的引用（只认 sec、fig、tab、gap）"})
                 return f"〔无效引用 {md_escape(kind)}:{md_escape(rid)}〕"
             if not ID_FULL.fullmatch(rid):
                 warnings.append({"where": where, "code": "ref_bad",
                                  "message": f"第 {sec_no} 节里的 {m.group(0)}：id 只含字母、数字、下划线"})
                 return f"〔无效引用 {md_escape(kind)}:{md_escape(rid)}〕"
+            if kind == "gap":
+                if rid not in gap_label:
+                    warnings.append({"where": where, "code": "ref_unknown", "message": f"第 {sec_no} 节标出的缺项 {rid} 不在 gaps 里"})
+                    return f"〔缺项 {rid} 不存在〕"
+                if sec_id not in gap_sections[rid]:
+                    gap_sections[rid].append(sec_id)
+                label = f"{W['gap']} {gap_label[rid]}"
+                return label if in_link else f"[{label}](#sec-_gaps)"
             if kind == "sec":
                 if rid not in by_id:
                     warnings.append({"where": where, "code": "ref_unknown", "message": f"第 {sec_no} 节引用的节 {rid} 不存在"})
@@ -460,7 +482,7 @@ def assemble(doc: Doc) -> Assembled:
         return fn
 
     for k, o in enumerate(outs):
-        fn = resolver(f"sections[{o.sec.index}]", o.sec.index + 1)
+        fn = resolver(f"sections[{o.sec.index}]", o.sec.index + 1, o.sec.id)
         for sg in raw_segs[k]:
             if sg.kind == "md":
                 sg.text = replace_refs(sg.text, fn)
@@ -468,6 +490,21 @@ def assemble(doc: Doc) -> Assembled:
         env: dict = {}
         MD.parse(o.sec.body, env)
         o.refs = env.get("references", {})
+
+    # 表格里的缺项标记（2.6.0）：格是纯文字，[[gap:id]] 换成“缺项 N”（不带链接），其余照旧
+    tab_rows = {}
+    for t in doc.tables:
+        def gap_cell(m, t=t):
+            rid = m.group(1)
+            if rid not in gap_label:
+                warnings.append({"where": f"tables[{t.index}]", "code": "ref_unknown", "message": f"表 {t.id} 里标出的缺项 {rid} 不在 gaps 里"})
+                return f"〔缺项 {rid} 不存在〕"
+            sec = tab_sec.get(t.id)
+            if sec is not None and sec not in gap_sections[rid]:
+                gap_sections[rid].append(sec)
+            return f"{W['gap']} {gap_label[rid]}"
+        if any("[[gap:" in c for r in t.rows for c in r):
+            tab_rows[t.id] = [[GAP_REF.sub(gap_cell, c) for c in r] for r in t.rows]
 
     # 文字、统计、正文里的小标题与图片
     for o in outs:
@@ -492,7 +529,7 @@ def assemble(doc: Doc) -> Assembled:
                 texts.append(f"{W['fig']} {fig_label[f.id]} {f.caption}")
             else:
                 t = tabs[sg.ref]
-                cells = [" ".join(t.columns)] + [" ".join(r) for r in t.rows]
+                cells = [" ".join(t.columns)] + [" ".join(r) for r in tab_rows.get(t.id, t.rows)]
                 texts.append(f"{W['tab']} {tab_label[t.id]} {t.caption}\n" + "\n".join(cells) + ("\n" + t.note if t.note else ""))
         o.sub_kmin = kmin
         o.text = "\n".join(texts)
@@ -518,6 +555,11 @@ def assemble(doc: Doc) -> Assembled:
                              "hint": "去掉标题里的编号，或把 meta.numbering 设为 none"})
     if doc.kind == "document":
         _placeholders(doc, outs, warnings)
+    for i, g in enumerate(doc.gaps):
+        if not gap_sections[g.id]:
+            warnings.append({"where": f"gaps[{i}]", "code": "gap_unplaced",
+                             "message": f"缺项 {g.id} 没在正文里标出位置，只列在文末缺项清单里",
+                             "hint": f"在正文缺这项内容的地方写 [[gap:{g.id}]]"})
 
     # 要求追溯
     responders: dict[str, list[str]] = {r.id: [] for r in doc.requirements}
@@ -549,7 +591,8 @@ def assemble(doc: Doc) -> Assembled:
         "requirements": len(trace), "must": len(must), "must_covered": sum(1 for t in must if t["covered"]),
         "warnings": len(warnings),
     }
-    return Assembled(doc, doc.sha256(), W, outs, by_id, fig_label, tab_label, fig_sec, tab_sec, trace, warnings, stats)
+    return Assembled(doc, doc.sha256(), W, outs, by_id, fig_label, tab_label, fig_sec, tab_sec, trace, warnings, stats,
+                     gap_label, gap_sections, tab_rows)
 
 
 def _placeholders(doc, outs, warnings, cap=50):
@@ -563,7 +606,8 @@ def _placeholders(doc, outs, warnings, cap=50):
             a = max(0, m.start() - 12)
             snippet = text[a:m.end() + 12].replace("\n", " ")
             warnings.append({"where": where, "code": "placeholder",
-                             "message": f"{label}有待补的占位“{m.group(0)}”：…{snippet}…"})
+                             "message": f"{label}有待补的占位“{m.group(0)}”：…{snippet}…",
+                             "hint": "能补就补上；确实缺资料的，把缺什么、本该从哪来写进 gaps，正文这里写 [[gap:id]]"})
             hits += 1
 
     hit("title", doc.title + " " + doc.subtitle, "标题")

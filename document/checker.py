@@ -265,6 +265,8 @@ def run_checks(a: Assembled, expect: str | None):
         else:
             c["verdict"] = "pass"
         checks.append(c)
+    if a.doc.gaps:     # 2.6.0：如实报缺项是一个结果，不是毛病；逐条列在回执的 gaps 里
+        checks.append({"line": 0, "src": "（内置）缺项已声明", "kind": "gaps", "actual": len(a.doc.gaps), "verdict": "pass"})
     if a.doc.requirements:
         must = [t for t in a.trace if t["priority"] == "must"]
         miss = [t["req"] for t in must if not t["covered"]]

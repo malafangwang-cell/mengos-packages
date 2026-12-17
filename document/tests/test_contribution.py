@@ -186,6 +186,9 @@ FIG_SENTENCE_1_2_5 = "图放进 figures：id、caption、source 为 {svg: 静态
 CHART_SENTENCE_2_4 = ("图放进 figures：id、caption、source。数据图（柱状、折线、饼、柱线组合）写 source 为 {chart: 类型和数据}，坐标轴、刻度、数值、图例由本工具画；"
                       "其他图写 {svg: 静态矢量图（不含脚本、动画与外部链接）} 或 {media_type: image/png|image/jpeg, base64}；")
 
+GAPS_SENTENCE_2_6 = ("资料不全、写不出的内容不要在正文里写“待补充”“待定”：在 gaps 里逐条写 id、text（缺什么）、source（本该从哪来，如“附件《项目资料.md》”），"
+                     "只写这两样事实，不写打算怎么补；正文或表格的格里在缺的位置写 [[gap:id]]，交付时换成“缺项 1”，文末附缺项清单。")
+
 
 def test_whole_mode_schema_equals_1_2_5_schema_plus_section_id():
     """不带 base 时走 else 分支：去掉标注与 base 槽、把 else 叠回主体，再去掉节 id 必填这唯一一处新增，
@@ -205,6 +208,10 @@ def test_whole_mode_schema_equals_1_2_5_schema_plus_section_id():
     del src[0]
     assert CHART_SENTENCE_2_4 in doc["description"]
     doc["description"] = doc["description"].replace(CHART_SENTENCE_2_4, FIG_SENTENCE_1_2_5)
+    # 2.6.0 有意的改动：doc 加缺项清单 gaps（工具契约 v3 第二期，设计线 2026-12-17 定），说明里随加一句。还原这两处再比。
+    assert doc["properties"].pop("gaps")["items"]["required"] == ["id", "text"]
+    assert GAPS_SENTENCE_2_6 in doc["description"]
+    doc["description"] = doc["description"].replace(GAPS_SENTENCE_2_6, "")
     assert sha(canonical_json(folded).encode()) == V125_BUILD_INPUT_SCHEMA_SHA256
 
 

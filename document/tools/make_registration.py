@@ -23,6 +23,8 @@ DOC_DOMAIN = (
     "交付时换成“第 2.1 节”“图 3”“表 1”并可点击跳转。"
     "requirements 列出任务书或招标文件提出的要求：id、text、source（出处，如“招标文件 第三章 3.2”）、priority（must 或 should），"
     "交付时列出每条要求由哪些章节响应。"
+    "资料不全、写不出的内容不要在正文里写“待补充”“待定”：在 gaps 里逐条写 id、text（缺什么）、source（本该从哪来，如“附件《项目资料.md》”），"
+    "只写这两样事实，不写打算怎么补；正文或表格的格里在缺的位置写 [[gap:id]]，交付时换成“缺项 1”，文末附缺项清单。"
     "meta：lang（zh-CN 或 en）、author、org、date（YYYY-MM-DD）、version、"
     "numbering（decimal：1 / 1.1；chapter：第一章 / 1.1；zh：一、/（一）/ 1．/（1）；none：不编号）、"
     "figure_numbering（global：图 1、图 2；chapter：图 2-1）、toc（目录，缺省 true）、cover（封面页）、trace_table（文末附要求响应对照表）。"
@@ -89,6 +91,9 @@ TABLE = {"type": "object", "required": ["id", "caption", "columns", "rows"], "ad
                         "rows": {"type": "array", "items": {"type": "array", "items": CELL}},
                         "align": {"type": ["array", "null"], "items": {"enum": ["left", "center", "right"]}},
                         "note": {"type": "string", "maxLength": 500}}}
+GAP = {"type": "object", "required": ["id", "text"], "additionalProperties": False,   # 2.6.0 缺项
+       "properties": {"id": ID, "text": {"type": "string", "minLength": 1, "maxLength": 2000},
+                      "source": {"type": "string", "maxLength": 300}}}
 REQ = {"type": "object", "required": ["id", "text"], "additionalProperties": False,
        "properties": {"id": ID, "text": {"type": "string", "minLength": 1, "maxLength": 2000},
                       "source": {"type": "string", "maxLength": 300}, "priority": {"enum": ["must", "should"]},
@@ -107,6 +112,7 @@ DOC = {"type": "object", "required": ["title", "sections"], "additionalPropertie
            "schema": {"const": "mengos.document/1"}, "kind": {"enum": ["document", "outline"]},
            "title": {"type": "string", "minLength": 1, "maxLength": 200}, "subtitle": LINE, "meta": META,
            "requirements": {"type": "array", "maxItems": 2000, "items": REQ},
+           "gaps": {"type": "array", "maxItems": 500, "items": GAP},
            "sections": {"type": "array", "minItems": 1, "maxItems": 2000, "items": SECTION},
            "figures": {"type": "array", "maxItems": 300, "items": FIGURE},
            "tables": {"type": "array", "maxItems": 500, "items": TABLE}}}
@@ -123,6 +129,7 @@ BUILD_BY_ID = {   # doc 内各 by-id 容器的标注
     "tables": {"mode": "by-id", "id": "id", "label": "caption"},
     "figures": {"mode": "by-id", "id": "id", "label": "caption"},
     "requirements": {"mode": "by-id", "id": "id", "label": "text"},
+    "gaps": {"mode": "by-id", "id": "id", "label": "text"},
 }
 
 
@@ -210,7 +217,7 @@ EXPECT_DESC = (
     "has 标题 [level=N]；order 标题A 标题B …（按此顺序出现）；length 标题|total min=N max=N [unit=words|chars]"
     "（篇幅含子节，words 为字数）；contains 标题|total 短语；figures min=N；tables min=N；pages max=N（页数要排版后才知道，恒为 unknown）；"
     "covered [要求id …]（必须项或所列要求都有章节响应）。"
-    "内置核对总会进行：引用都能解析、图表都已放置、没有空节、没有“待补”“TODO”之类占位、标题没有手写编号、图片都能显示、必须项都有章节响应。"
+    "内置核对总会进行：引用都能解析、图表都已放置、没有空节、没有“待补”“TODO”之类占位（写在 gaps 里的缺项不算，逐条列出）、标题没有手写编号、图片都能显示、必须项都有章节响应。"
 )
 
 units = [
@@ -299,7 +306,13 @@ units = [
                 "properties": {"verdict": {"enum": ["pass", "fail", "unknown"]},
                                "covered": {"type": "boolean", "description": "verdict 为 unknown 时为 false（TL-22 覆盖范围外）"},
                                "checks": {"type": "array", "items": CHECK}, "doc_sha256": {**SHA, **ECHO},
-                               "assumptions": {"type": "array", **INFERRED, "items": {"type": "string"}}}},
+                               "assumptions": {"type": "array", **INFERRED, "items": {"type": "string"}},
+                               # 2.6.0：文档声明的缺项（量出：交付物里声明了哪几条；label 是交付时的编号写法）
+                               "gaps": {"type": "array", "items": {
+                                   "type": "object", "required": ["id", "label", "text", "source", "sections"],
+                                   "properties": {"id": {"type": "string"}, "label": {"type": "string"},
+                                                  "text": {"type": "string"}, "source": {"type": "string"},
+                                                  "sections": {"type": "array", "items": {"type": "string"}}}}}}},
         },
         "capability": {
             "ops": ["check"], "in_types": ["document"], "out_types": ["verdict"],

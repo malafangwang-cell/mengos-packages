@@ -28,7 +28,7 @@ ALIGNS = ("left", "center", "right")
 MAX_LEVEL = 4
 
 LIMITS = {
-    "sections": 2000, "figures": 300, "tables": 500, "requirements": 2000,
+    "sections": 2000, "figures": 300, "tables": 500, "requirements": 2000, "gaps": 500,
     "title_chars": 200, "heading_chars": 200, "caption_chars": 500, "req_chars": 2000, "source_chars": 300,
     "body_chars": 200_000, "total_chars": 3_000_000,
     "image_bytes": 16 * 1024 * 1024, "svg_bytes": 2 * 1024 * 1024,
@@ -38,12 +38,13 @@ LIMITS = {
     "table_columns": 30, "table_cells": 20_000, "cell_chars": 2000, "meta_chars": 200,
 }
 
-TOP_KEYS = ["schema", "kind", "title", "subtitle", "meta", "requirements", "sections", "figures", "tables"]
+TOP_KEYS = ["schema", "kind", "title", "subtitle", "meta", "requirements", "gaps", "sections", "figures", "tables"]
 META_KEYS = ["lang", "author", "org", "date", "version", "numbering", "figure_numbering", "toc", "cover", "trace_table"]
 SECTION_KEYS = ["id", "level", "heading", "body", "responds_to"]
 FIGURE_KEYS = ["id", "caption", "width", "source"]
 TABLE_KEYS = ["id", "caption", "columns", "rows", "align", "note"]
 REQ_KEYS = ["id", "text", "source", "priority", "anchor"]
+GAP_KEYS = ["id", "text", "source"]
 
 
 class BadInput(Exception):
@@ -59,6 +60,15 @@ class Requirement:
     source: str
     priority: str
     anchor: dict | None
+
+
+@dataclass
+class Gap:
+    """缺项（2.6.0）：文档如实声明的缺口，只记两样事实：缺什么（text）、本该从哪来（source）。
+    正文在缺的位置写 [[gap:id]]；“没有待补的占位”只查正文，声明过的缺项不算占位。"""
+    id: str
+    text: str
+    source: str
 
 
 @dataclass
@@ -119,6 +129,7 @@ class Doc:
     figures: list[Figure]
     tables: list[Table]
     warnings: list[dict] = field(default_factory=list)
+    gaps: list[Gap] = field(default_factory=list)
 
     def to_json(self) -> dict:
         """规范模型：全部字段显式写出，键序固定。"""
@@ -130,6 +141,8 @@ class Doc:
             "meta": {k: self.meta[k] for k in META_KEYS},
             "requirements": [{"id": r.id, "text": r.text, "source": r.source, "priority": r.priority,
                               **({"anchor": r.anchor} if r.anchor is not None else {})} for r in self.requirements],
+            # 没有缺项时不写这一键：2.6.0 以前的文档模型与文档哈希逐字节不变
+            **({"gaps": [{"id": g.id, "text": g.text, "source": g.source} for g in self.gaps]} if self.gaps else {}),
             "sections": [{"id": s.id, "level": s.level, "heading": s.heading, "body": s.body,
                           "responds_to": s.responds_to} for s in self.sections],
             "figures": [{"id": f.id, "caption": f.caption, "width": f.width, "source": f.source} for f in self.figures],
@@ -580,6 +593,13 @@ def normalize(raw) -> Doc:
     reqs = [_requirement(r, f"doc.requirements[{i}]")
             for i, r in enumerate(_list(raw.get("requirements"), "doc.requirements", LIMITS["requirements"]))]
     _unique([r.id for r in reqs], "doc.requirements", "要求")
+    gaps = []
+    for i, g in enumerate(_list(raw.get("gaps"), "doc.gaps", LIMITS["gaps"])):
+        w = f"doc.gaps[{i}]"
+        _obj(g, w, GAP_KEYS, ("id", "text"))
+        gaps.append(Gap(_id(g["id"], f"{w}.id"), _str(g["text"], f"{w}.text", LIMITS["req_chars"], required=True),
+                        _str(g.get("source"), f"{w}.source", LIMITS["source_chars"], oneline=True)))
+    _unique([g.id for g in gaps], "doc.gaps", "缺项")
 
     secs_in = _list(raw["sections"], "doc.sections", LIMITS["sections"])
     if not secs_in:
@@ -632,7 +652,7 @@ def normalize(raw) -> Doc:
             for i, t in enumerate(_list(raw.get("tables"), "doc.tables", LIMITS["tables"]))]
     _unique([t.id for t in tabs], "doc.tables", "表")
 
-    return Doc(kind, title, subtitle, meta, reqs, sections, figs, tabs, warnings)
+    return Doc(kind, title, subtitle, meta, reqs, sections, figs, tabs, warnings, gaps)
 
 
 def _unique(ids, where, what):
