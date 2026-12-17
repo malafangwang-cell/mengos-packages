@@ -1,6 +1,6 @@
 """包清单操作表 operations（mengosv2 EG-7，规格 17 T-6，架构线格式件 17 §二）。
 
-- 行与架构线定的一致：只有 local_edit 行写 method、requires、requires_hint；requires_hint 是 mengosv2 pro-gate 原句，一字不改。
+- 行与架构线定的一致：只有 local_edit 行写 method、requires、requires_hint；2.10.0 起 local_edit 行加 attest_by（单个工具 id，须是本包登记的工具；04 第 7.4 节，引擎线程 2026-12-17 定写法）；requires_hint 是 mengosv2 pro-gate 原句，一字不改。
 - operations 进 lock，排在登记资产之后（与安装器 recomputeToolsLock 同法）；去掉这一段，lock 回到 2.7.3 的值，
   即本版只有操作表这一处进了 lock。
 """
@@ -10,10 +10,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EXPECTED = [
-    {"object": "cad_part", "op": "local_edit", "tool": "cad.build", "method": "tooled", "selection": "named-parts",
+    {"object": "cad_part", "op": "local_edit", "tool": "cad.build", "attest_by": "cad.build", "method": "tooled", "selection": "named-parts",
      "requires": "cad-pro", "requires_hint": "这个工作区还没有安装‘CAD追问Pro’，暂时不能局部修改三维零件。"},
 ]
-LOCK_WITHOUT_OPERATIONS = "ebe069e3468534c2"   # 2.9.6 去掉操作表时的值（2.9.5 为 5b7f1369223f378f，2.9.4 为 5926d5e566b928a2，2.9.2、2.9.3 为 26c03da71e3975a4，2.9.1 为 90b0ee320b961913，2.9.0 为 48b53ddabf247053）
+LOCK_WITHOUT_OPERATIONS = "d0cfa4d0116d2fa7"   # 2.10.0 去掉操作表时的值（2.9.6 为 ebe069e3468534c2，2.9.5 为 5b7f1369223f378f，2.9.4 为 5926d5e566b928a2，2.9.2、2.9.3 为 26c03da71e3975a4，2.9.1 为 90b0ee320b961913，2.9.0 为 48b53ddabf247053）
 
 
 def _lock_module():

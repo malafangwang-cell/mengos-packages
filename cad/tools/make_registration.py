@@ -106,13 +106,15 @@ FACE_DIGEST = {"type": "array", "description": "名下各面的 [曲面键, 面�
 SCOPE = {"enum": ["global", "local"], "description": "global：作用到整件（抽壳；按 all、vertical 或面名选边的圆角、倒角）；local：其余"}
 WHY_NOT = {"enum": ["unnamed", "declaration", "no_faces", "comment"]}
 FEATURES = {"type": "array", "items": {"type": "object",
-            "required": ["id", "op", "line", "src", "faces", "selectable", "face_digest", "uncertain_faces", "refs",
-                         "referenced_by", "scope"],
+            "required": ["id", "op", "line", "src", "faces", "selectable", "face_digest", "uncertain_faces", "attribution",
+                         "refs", "referenced_by", "scope"],
             "properties": {"id": {"type": "string"}, "op": {"type": "string"}, "line": {"type": "integer"},
                            "src": {"type": "string"}, "faces": {"type": "integer"},
                            "selectable": {"type": "boolean"}, "why_not": WHY_NOT, "face_digest": FACE_DIGEST,
                            "uncertain_faces": {"type": "integer", "minimum": 0,
                                                "description": "名下键里含面积的面（非平面、非圆柱面）个数：这些面的归属不确定"},
+                           "attribution": {"enum": ["certain", "uncertain"],
+                                           "description": "名下面的归属是否认准：uncertain_faces 为 0 时 certain，否则 uncertain"},
                            "refs": {"type": "array", "items": {"type": "string"},
                                     "description": "本行显式引用的特征名（edges=名、pattern 名、mirror 名）；不含隐式依赖，只是下限"},
                            "referenced_by": {"type": "array", "items": {"type": "string"},
@@ -654,11 +656,104 @@ for task, ops, typ, exp, *stage in SELECTION["cad.assemble"]:
     selection_out.append({"tool_id": "cad.assemble", "task": task, "ops": ops, "required_type": typ, "expect_selected": exp,
                           **({"stage": stage[0]} if stage else {})})
 
+# ---- 来源声明（2.10.0，工具契约 v3 回执面；04-v3工具设计方案 第 4.2 节、第七节 7.3 cad 包对齐表）----
+# 每件工具在 output_schema 根上写 echo（不写来源的字段本就按回显判，这里写明），再逐个覆盖量出、查表、推断的位置。
+# 写在父节点上管整棵子树，子节点可以覆盖。路径里 a.b 指 properties，a[] 指数组的 items。
+# 对齐表没列到的字段一律留在回显：宁可少证，不可错证（4.2 规则 1）。
+P = "x-mengos-provenance"
+PROVENANCE = {
+    "cad.build": {
+        "": "echo",                                   # name、plan_sha256、lines、warnings（4.2 规则 5：诊断标回显）
+        "measure": "measured",                        # 包围盒、体积、面积、质心、实体数、面数、边数、有效、孔、水密、三角面数
+        "measure.material": "echo",
+        "measure.density_g_cm3": "lookup",            # 按材料名查包内密度表
+        "measure.mass_g": "lookup",
+        # features 下各面：按行分流（设计线 2026-12-17 定甲）。行上写 provenance-by，faces、face_digest 不写、由它定；
+        # 行里其余字段逐个写明，不受分流影响。uncertain_faces 是工具对自己工作的如实计数，整列量出。
+        "features[]": {"x-mengos-provenance-by": {"field": "attribution", "map": {"certain": "measured", "uncertain": "inferred"}}},
+        **{f"features[].{k}": "echo" for k in ("id", "op", "line", "src", "selectable", "why_not", "attribution",
+                                                "refs", "referenced_by", "scope", "group")},
+        "features[].uncertain_faces": "measured",
+        "files[].bytes": "measured",
+        "part.material": "echo",
+        "part.density": "lookup",
+        "part.mass": "lookup",
+    },
+    # cad.check 的 verify 声明指着 /verdict：认证（certify.ts verifyAjv）与发布门（mf21Ajv）用 strict Ajv 编译那一处子 schema，
+    # 不认来源关键字。所以量出写在根上，verdict 不写、继承；回显的字段逐个覆盖（长文线程 2026-12-17 告知的写法）。
+    "cad.check": {
+        "": "measured",                               # verdict、checks 下 verdict、actual
+        "covered": "echo", "plan_sha256": "echo",
+        **{f"checks[].{k}": "echo" for k in ("line", "src", "kind", "expected", "tol", "reason", "note")},
+    },
+    "cad.export": {
+        "": "echo",                                   # name、plan_sha256；files 下 path、format、role、media_type
+        "files[].bytes": "measured",
+        "files[].sha256": "measured",
+    },
+    "cad.compare": {
+        "": "echo",                                   # param_diffs：before、after 原样取自两份入参
+        "changed": "measured", "followed": "measured", "trimmed": "measured",
+        "added": "measured", "removed": "measured", "part_changed": "measured",
+    },
+    "cad.assemble": {
+        "": "echo",                                   # name、plan_sha256、mesh、constraints、instances、warnings、files、bom_table、triangles
+        "measure": "measured",                        # 包围盒、体积、质心、零件数、实例数、件数
+        "measure.mass_g": "lookup",
+        "bom[].qty": "measured",                      # 按模型里摆了几处数出（给了 bom 也只核对、不照抄）
+        "bom[].unit_mass_g": "lookup",
+        "bom[].total_mass_g": "lookup",
+        "interference": "measured",
+        "constraint_counts": "measured",
+        "checks": "measured",                         # 自己查的项加上入参 checks 的三个数
+        "parts[].volume_mm3": "measured",
+        "parts[].size": "measured",
+        "parts[].mass_g": "lookup",
+    },
+}
+# 派生随入参（07 第 4 步）：量出字段里含入参数据位置（x-mengos-data）的数时，指向那个入参；引擎按证件账判是否降为推断。
+DERIVED_FROM = {"cad.assemble": {"checks": "/checks"}}
+
+
+def _node(schema, path):
+    node = schema
+    for seg in path.split(".") if path else []:
+        arr = seg.endswith("[]")
+        node = node["properties"][seg[:-2] if arr else seg]
+        if arr:
+            node = node["items"]
+    return node
+
+
+def annotate(schema, table, derived):
+    schema = copy.deepcopy(schema)
+    for path, src in table.items():
+        node = _node(schema, path)
+        assert P not in node and "x-mengos-provenance-by" not in node, (path, "共用的 schema 片段已带声明")
+        if isinstance(src, dict):          # 按行分流
+            node.update(src)
+        else:
+            node[P] = src
+    for path, ptr in derived.items():
+        node = _node(schema, path)
+        assert node.get(P) in ("measured", "lookup"), path
+        node["x-mengos-derived-from"] = ptr
+    return schema
+
+
+assert set(PROVENANCE) == {u["tool_id"] for u in units}
+for u in units:   # verify 指着的子 schema 不带来源关键字
+    if "verify" in u:
+        assert all(not k.startswith("verdict") for k in PROVENANCE[u["tool_id"]]), u["tool_id"]
+for u in units:
+    sig = u["signature"]
+    sig["output_schema"] = annotate(sig["output_schema"], PROVENANCE[u["tool_id"]], DERIVED_FROM.get(u["tool_id"], {}))
+
 (ROOT / "selection_cases.json").write_text(json.dumps(selection_out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 reg = {
     "family": "cad",
-    "family_version": "2.9.4",
+    "family_version": "2.10.0",
     "lock_hash": "",
     "note": "字段严格按 kernel-spec 17 章 TL-6；族名在顶层 family，由引擎下发到各件。cost 的 latency 与 timeout 单位为毫秒，price 为每次调用的平台计价单位。"
             "入参写法写在 signature.input_schema 的 description 里；选择金样（TL-12 ⑥）是认证材料，在 selection_cases.json。"
