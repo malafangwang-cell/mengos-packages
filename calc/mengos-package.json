@@ -9,7 +9,7 @@
     "calc.algebra": "代数与微积分运算",
     "calc.check_equal": "判断两式是否相等"
   },
-  "content_hash": "dd758945c8d156f8616eb7095b49e41b2ee9a81ed564b8544a88464294fdc133",
+  "content_hash": "8cf4d452c1c8079d9120e24974068d4f68c4b9e9aa5101de1ca26d483a0ab088",
   "types": [
     {
       "name": "math_expression",

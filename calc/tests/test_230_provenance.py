@@ -122,16 +122,13 @@ def test_named_echo(tid):
         assert warrants_at(out, path) == []
 
 
-def test_derived_from_points_at_data_marked_expr():
-    """派生来处指入参算式位置，那一格标 x-mengos-data（证件账查得到）。evaluate 指 /expr；algebra 的算式在 expr 或 exprs，
-    指入参整体 ""（数据格只有 expr、exprs 两处）。bindings、lower、upper、at 不标数据（标了会让手写的数在执行前被拒，改了执行行为）。"""
-    ev = UNITS["calc.evaluate"]["signature"]
-    assert ev["input_schema"]["properties"]["expr"].get("x-mengos-data") is True
-    al = UNITS["calc.algebra"]["signature"]
-    marked = sorted(k for k, v in al["input_schema"]["properties"].items() if v.get("x-mengos-data") is True)
-    assert marked == ["expr", "exprs"]
+def test_derived_from_and_no_input_data_marks():
+    """派生来处指入参算式位置：evaluate 指 /expr；algebra 的算式在 expr 或 exprs，指入参整体 ""。
+    2.3.0 修订（设计线 2026-12-17 13:48，依负责人 10:26“限制模型只会限制其能力”）：入参一处都不标 x-mengos-data——
+    标了会让纯数算式（不在原文里的）在执行前被证件审拒掉；降级只在证据门里发生，不在执行前拒。"""
+    for tid, u in UNITS.items():
+        assert "x-mengos-data" not in json.dumps(u["signature"]["input_schema"]), tid
     eq = UNITS["calc.check_equal"]["signature"]
-    assert "x-mengos-data" not in json.dumps(eq["input_schema"])
     assert D not in json.dumps(eq["output_schema"])
     for tid, df in (("calc.evaluate", "/expr"), ("calc.algebra", "")):
         out = UNITS[tid]["signature"]["output_schema"]
@@ -196,7 +193,9 @@ CHANGED = {
     ("calc.algebra", "/assumptions"): "inferred",
     ("calc.check_equal", "/left"): "inferred", ("calc.check_equal", "/right"): "inferred",
     ("calc.check_equal", "/method"): "inferred", ("calc.check_equal", "/assumptions"): "inferred",
-}   # * = 量出带派生来处：入参算式手写（常见写法）⟹ 推断；整串引自有证回执 ⟹ 有证（与兜底同）
+}   # * = 量出带派生来处：门查入参算式的证件账。入参不标数据（修订）⟹ 手写的算式、纯数一律照执行，门判“入参里没有数据格”⟹ 推断；
+#     引文（{"$ref"}、{"$calc","refs"}）引擎现只在标了数据的位置代入记账，未标的位置不代入（工具收到对象、签名校验不过），
+#     所以这一版这些位置实际总是推断；引擎若在未标数据的位置也代入引文并记账，整串引自有证回执 ⟹ 有证（与兜底同）
 
 
 def test_level_diff_against_fallback_is_exactly_the_listed_set():
@@ -223,11 +222,12 @@ def test_level_diff_against_fallback_is_exactly_the_listed_set():
 
 # ---- 派生降级对 calc 的实际效果（provenance.ts derivedOk 的读法，证件账按 credentials.ts） ----
 def data_leaves(args_schema, args):
+    """provenance.ts dataLeaves：有 args_schema 时只算标了 x-mengos-data、x-mengos-count 的那几层之下的数与串。"""
     out = []
 
     def walk(sch, v, ptr, data):
         sch = sch if isinstance(sch, dict) else {}
-        data = data or sch.get("x-mengos-data") is True
+        data = data or sch.get("x-mengos-data") is True or sch.get("x-mengos-count") is True
         if isinstance(v, (int, float, str)) and not isinstance(v, bool):
             if data:
                 out.append(ptr)
@@ -246,7 +246,8 @@ def under(p, base):
 
 
 def derived_ok(args_schema, args, creds, df):
-    """creds: {入参指针: True(引自有证回执) | False(直接写的数、所引不到有证)}；只有引用、带引用的算式才在证件账上有一笔。"""
+    """provenance.ts derivedOk。creds: 证件账 {入参指针: True(引自有证回执) | False(直接写的数、所引不到有证)}。
+    那一块里既没有数据格、证件账上也没有一笔 ⟹ 不到有证（“入参里没有数据格”）。"""
     leaves_ = [l for l in data_leaves(args_schema, args) if under(l, df)]
     cs = {k: v for k, v in creds.items() if under(k, df)}
     if not leaves_ and not cs:
@@ -257,14 +258,14 @@ def derived_ok(args_schema, args, creds, df):
 def test_derived_effect_on_calc():
     ev = UNITS["calc.evaluate"]["signature"]["input_schema"]
     al = UNITS["calc.algebra"]["signature"]["input_schema"]
-    # 常见写法：模型把数直接写进算式串——算式串不是数，证件账上没有这一格 ⟹ 手写 ⟹ 推断
-    assert not derived_ok(ev, {"expr": "2^n + n^2", "bindings": {"n": 7}}, {}, "/expr")
-    # 算式串是纯数（如 "177"）：证件审按原文数认，账上记“原文数”，不是引文 ⟹ 推断（不在原文里的直接拒，不执行）
-    assert not derived_ok(ev, {"expr": "177"}, {"/expr": False}, "/expr")
-    # 整串引自有证回执（{"$ref": "回执#/value"} 代入后），或 {"$calc", "refs"} 的操作数全是引用 ⟹ 有证
+    # 入参不标数据：数据格一处没有；证件审（credentials.ts）不进未标数据的位置，手写的算式、纯数都不记账、不拒，照执行
+    for args in ({"expr": "2^n + n^2", "bindings": {"n": 7}}, {"expr": "177"}, {"expr": "0.75"}):
+        assert data_leaves(ev, args) == []
+        assert not derived_ok(ev, args, {}, "/expr")                       # 门：“入参 /expr 里没有数据格” ⟹ 推断
+    assert not derived_ok(al, {"op": "solve", "exprs": ["x + y = 3", "x - y = 1"]}, {}, "")
+    assert not derived_ok(al, {"op": "integrate", "expr": "x^2", "var": "x", "lower": 0, "upper": 3}, {}, "")
+    # 证件账上若有 /expr 的引文（引擎在这一位置代入了 {"$ref"}）⟹ 有证；现引擎只在标了数据的位置代入，这一支这一版走不到
     assert derived_ok(ev, {"expr": "177"}, {"/expr": True}, "/expr")
-    # algebra：方程组每一条都要引自有证回执
-    assert not derived_ok(al, {"op": "solve", "exprs": ["x + y = 3", "x - y = 1"]}, {"/exprs/0": True}, "")
+    assert not derived_ok(ev, {"expr": "177"}, {"/expr": False}, "/expr")
     assert derived_ok(al, {"op": "factor", "expr": "177"}, {"/expr": True}, "")
-    # 数据格之外的入参（var、lower、upper、bindings）不进派生核对
-    assert derived_ok(al, {"op": "integrate", "expr": "177", "var": "x", "lower": 0, "upper": 3}, {"/expr": True}, "")
+    assert not derived_ok(al, {"op": "solve", "exprs": ["x + y = 3", "x - y = 1"]}, {"/exprs/0": True, "/exprs/1": False}, "")
