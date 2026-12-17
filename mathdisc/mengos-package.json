@@ -13,7 +13,7 @@
     "mathdisc.solve_closed": "穷举凑出目标整数",
     "mathdisc.discover": "从数据里发现规律"
   },
-  "content_hash": "91c483a40c1fa7844af95b78409a3cf8e3ad0115de6b35a471497f4312b2af40",
+  "content_hash": "039f55ac2fee3c85229bd762dbd40e1972b2bd620bde1c4a4a250309381bcba8",
   "types": [
     {
       "name": "math_relation",
