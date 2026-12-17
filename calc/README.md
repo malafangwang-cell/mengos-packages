@@ -1,5 +1,13 @@
 # calc v2（计算工具族的替换包）
 
+> 2.3.0（工具契约 v3：回执来源声明与担保范围；04-v3工具设计方案 4.2，17 TL-30h；设计线 2026-12-17 13:05 归类答复）：三件工具的 output_schema 写 `x-mengos-provenance`、`x-mengos-derived-from`、`x-mengos-warrants`，证据门按声明判，不再走 receipt-map 的旧兜底。执行体、给模型看的说明一字未改。
+> - calc.evaluate：根上回显；`value`、`approx` 量出，担保 `["calc","value"]`；`exact`、`kind` 量出，担保 `["value"]`；四处都写 `"x-mengos-derived-from": "/expr"`；`path` 回显。入参 `expr` 标 `x-mengos-data`。
+> - calc.algebra：根上回显；`value`、`approx`、`values`、`solutions`、`count` 量出，担保 `["calc","value"]`；`exact`、`kind`（回执里一直有，2.3.0 起写进 output_schema）、`evaluated`、`complete` 量出，担保 `["value"]`；以上都写 `"x-mengos-derived-from": ""`（算式在 `expr` 或 `exprs`，一个指针只能指一处，指入参整体，数据格只有这两处）；`assumptions` 推断；`op`、`domain`、`vars` 回显。入参 `expr`、`exprs` 标 `x-mengos-data`。
+> - calc.check_equal：根上回显；`equal` 量出，担保 `["compare"]`；`covered` 量出，担保 `["value"]`；`left`、`right`、`method` 回显；`assumptions` 推断。不写派生来处，入参不标数据。
+> - 派生降级的实际效果：入参算式是一个字符串，证件账只在它整串是引用（`{"$ref": "回执#指针"}`）或操作数全是引用的 `{"$calc", "refs"}` 时记引文；模型直接写的算式串（最常见的写法）没有引文 ⟹ 量出处降为推断。与现兜底（一律有证）相比是降级，逐处见 `tests/test_230_provenance.py` 的 CHANGED。
+> - 入参标 `x-mengos-data` 的副作用：`expr`（及 algebra 的 `exprs`）写成纯数（如 `"0.75"`）且这个数不在原文与锚点里时，证件审不放行、整件不执行；写成算式照旧执行。`bindings`、`lower`、`upper`、`at` 不标数据（标了会让手写的数在执行前被拒）。
+> registration 改了（`family_version` 2.3.0），lock 变（44afe959cbc270d1 → cc66bdbf731250dd），须重新认证与人签。验收在 `tests/test_230_provenance.py`。
+
 > 2.2.6（mengosv2 工程设计-E6修法 2026-12-01 §D）：`%` 仍是百分号，但 `%` 后面紧跟能开始一个量的记号（数、名字、左括号）时报 BAD_INPUT：“% 是百分号，只写在数的后面；求余写 mod(a, b)”（`expr_parser.PERCENT_FOLLOWED_MSG`）。E6 实验里模型写 `10275 % 600` 想求余，旧版按 10275% × 600 算出 61650 照收；`15% x`、`50%(2)` 同理。`200 * 15%`、`15% * 200`、`(1 + 5%) * 100`、`50% + 50%` 照收。calc.evaluate 的 expr 与 calc.check_equal 的 left/right 两处说明里“% 是百分号；”改为“% 是百分号，只写在数的后面（如 15%），后面不能再接数；求余写 mod(a, b)；”（草稿，逐字待用户确认）。执行体与 registration 都改了，lock 变，须重新认证与人签。验收在 `tests/test_226_percent.py`。
 
 > 2.2.5（mengosv2 DXF 实验定版，2026-11；工具卡措辞按实验定的规矩（立法者 2026-11-22）定）：只改 calc.evaluate 的 expr 与 calc.assert_equal 的 left/right 两处参数说明，各在“支持 2x、2(x+1) 这类隐式乘法和全角符号。”之后加一句：“可用函数：sqrt、abs、floor、ceil（这四个各一个参数）、max、min、mod(a, b)、log(x, 底)；没有 round，四舍五入写 floor(x + 1/2)，向上取整写 ceil(x)。”（实验里模型写 round、ceiling 被拒）。执行体不改；registration 改了，lock 变（1d3867dbcbe48459 → f6af0e256092e9c9），须重新认证与人签。
