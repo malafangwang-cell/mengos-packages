@@ -13,7 +13,7 @@ EXPECTED = [
     {"object": "document", "op": "local_edit", "tool": "doc.build", "method": "text", "selection": "section-blocks",
      "requires": "document-pro", "requires_hint": "这个工作区还没有安装‘文档追问Pro’，暂时不能局部修改文档。"},
 ]
-LOCK_WITHOUT_OPERATIONS = "e7cfdaa6c0dac7f6"   # 2.6.0 登记去掉 operations 段算出的值（2.4.3 在册值 addb4cae3d1502a3）
+LOCK_WITHOUT_OPERATIONS = "a5cc95ef629a6629"   # 2.6.0 登记去掉 operations 段算出的值（2.4.3 在册值 addb4cae3d1502a3）
 
 
 def _lock_module():

@@ -2,7 +2,9 @@
 
 文档在 doc.gaps 里逐条写缺什么、本该从哪来，正文在缺的位置写 [[gap:id]]：
 - 交付时换成“缺项 N”并链到文末缺项清单，Word、PDF、网页、Markdown、产出台都出这份清单；
-- “没有待补的占位”只查正文：gaps 里的文字不扫；正文里写了占位词又没声明的照旧不过；
+- “没有待补的占位”只查模板没填的痕迹（TODO、XXX、【待填】、成串下划线、空括号……），gaps 里的文字不扫；
+  正文、标题里的“待定、待补充”一类词不判失败，只记提醒（pending_word），并记在 doc.check 那条核对的 note 里（设计线 2026-12-17，
+  按负责人“约束落在能担责的主体上”）；
 - doc.check 多一条内置核对“缺项已声明”（actual 是条数），回执 gaps 逐条列出；
 - 没有缺项的文档，文档模型、哈希与各件回执与 2.5.0 相同。
 """
@@ -52,20 +54,33 @@ def test_declared_gaps_pass_check_and_are_listed():
     ]
 
 
-def test_gap_text_is_not_scanned_but_body_still_is():
+def test_pending_words_only_remind():
     d = copy.deepcopy(DOC)
-    d["gaps"][0]["text"] = "房间清单待补充"                       # 声明里的字不算占位
-    assert _run("doc.check", {"doc": d})["verdict"] == "pass"
-    d["sections"][1]["body"] += "设备参数待定。"                  # 正文里没声明的占位照旧不过
+    d["gaps"][0]["text"] = "房间清单待补充"                       # 声明里的字不扫
+    out = _run("doc.check", {"doc": d})
+    assert out["verdict"] == "pass" and "note" not in next(c for c in out["checks"] if c["kind"] == "placeholder")
+    d["sections"][1]["heading"] = "假设与待定项"                  # 标题、句子里的待办词：不判失败，只提醒
+    d["sections"][1]["body"] += "设备参数待定。"
     out = _run("doc.check", {"doc": d})
     ph = next(c for c in out["checks"] if c["kind"] == "placeholder")
-    assert out["verdict"] == "fail" and ph["verdict"] == "fail" and ph["where"] == ["sections[1]"]
+    assert out["verdict"] == "pass" and ph["verdict"] == "pass"
+    assert ph["note"].startswith("正文或标题里有 2 处") and "sections[1]" in ph["note"] and "[[gap:id]]" in ph["note"]
 
 
-def test_placeholder_warning_points_to_gaps(tmp_path):
-    d = {"title": "t", "sections": [{"id": "a", "heading": "a", "body": "参数待补充。"}]}
+@pytest.mark.parametrize("trace", ["TODO：补参数", "XXX 公司", "联系人：【待填】", "日期：________", "金额（　）元", "单位【】"])
+def test_mechanical_placeholders_fail(trace, tmp_path):
+    d = {"title": "t", "sections": [{"id": "a", "heading": "a", "body": f"正文。{trace}"}]}
+    out = _run("doc.check", {"doc": d})
+    ph = next(c for c in out["checks"] if c["kind"] == "placeholder")
+    assert out["verdict"] == "fail" and ph["verdict"] == "fail", trace
     w = next(w for w in _run("doc.build", {"doc": d, "formats": []}, tmp_path)["warnings"] if w["code"] == "placeholder")
     assert "[[gap:id]]" in w["hint"]
+
+
+def test_pending_word_warning_points_to_gaps(tmp_path):
+    d = {"title": "t", "sections": [{"id": "a", "heading": "a", "body": "参数暂缺，待补充。"}]}
+    ws = [w for w in _run("doc.build", {"doc": d, "formats": []}, tmp_path)["warnings"] if w["code"] == "pending_word"]
+    assert len(ws) == 2 and all("gaps" in w["hint"] for w in ws) and "不算失败" in ws[0]["message"]
 
 
 def test_unknown_and_unplaced_gaps(tmp_path):
@@ -146,5 +161,5 @@ def test_gap_in_table_cell(tmp_path):
     assert docx.Document(io.BytesIO(files["docx"])).tables[0].rows[1].cells[1].text == "缺项 2"
     chk = _run("doc.check", {"doc": d})
     assert chk["verdict"] == "pass" and chk["gaps"][1]["sections"] == ["site"]
-    d["tables"][0]["rows"][1][1] = "待定"                         # 表里没声明的占位照旧不过
+    d["tables"][0]["rows"][1][1] = "【待填】"                     # 表里模板没填的占位照旧不过
     assert _run("doc.check", {"doc": d})["verdict"] == "fail"

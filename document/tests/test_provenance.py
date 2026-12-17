@@ -113,7 +113,7 @@ def test_check_leaves_where_and_expected(outputs):
     out = outputs["doc.check"]
     with_expected = next(i for i, c in enumerate(out["checks"]) if "expected" in c)
     assert provenance_at(OUT["doc.check"], out, f"/checks/{with_expected}/expected") == "echo"
-    bad = doc_tool.run({"tool": "doc.check", "payload": {"doc": {"title": "t", "sections": [{"heading": "a", "body": "待补"}]}}})
+    bad = doc_tool.run({"tool": "doc.check", "payload": {"doc": {"title": "t", "sections": [{"heading": "a", "body": "TODO"}]}}})
     i = next(i for i, c in enumerate(bad["output"]["checks"]) if "where" in c)
     assert provenance_at(OUT["doc.check"], bad["output"], f"/checks/{i}/where/0") == "measured"
     assert provenance_at(OUT["doc.check"], bad["output"], f"/checks/{i}/reason") == "echo"

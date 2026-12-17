@@ -186,7 +186,7 @@ FIG_SENTENCE_1_2_5 = "图放进 figures：id、caption、source 为 {svg: 静态
 CHART_SENTENCE_2_4 = ("图放进 figures：id、caption、source。数据图（柱状、折线、饼、柱线组合）写 source 为 {chart: 类型和数据}，坐标轴、刻度、数值、图例由本工具画；"
                       "其他图写 {svg: 静态矢量图（不含脚本、动画与外部链接）} 或 {media_type: image/png|image/jpeg, base64}；")
 
-GAPS_SENTENCE_2_6 = ("资料不全、写不出的内容不要在正文里写“待补充”“待定”：在 gaps 里逐条写 id、text（缺什么）、source（本该从哪来，如“附件《项目资料.md》”），"
+GAPS_SENTENCE_2_6 = ("资料不全、写不出的内容，在 gaps 里逐条写 id、text（缺什么）、source（本该从哪来，如“附件《项目资料.md》”），"
                      "只写这两样事实，不写打算怎么补；正文或表格的格里在缺的位置写 [[gap:id]]，交付时换成“缺项 1”，文末附缺项清单。")
 
 

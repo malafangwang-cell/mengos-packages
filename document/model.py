@@ -65,7 +65,7 @@ class Requirement:
 @dataclass
 class Gap:
     """缺项（2.6.0）：文档如实声明的缺口，只记两样事实：缺什么（text）、本该从哪来（source）。
-    正文在缺的位置写 [[gap:id]]；“没有待补的占位”只查正文，声明过的缺项不算占位。"""
+    正文或表格的格里在缺的位置写 [[gap:id]]；“没有待补的占位”只查模板没填的痕迹，“待定”一类的词只提醒。"""
     id: str
     text: str
     source: str

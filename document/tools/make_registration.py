@@ -23,7 +23,7 @@ DOC_DOMAIN = (
     "交付时换成“第 2.1 节”“图 3”“表 1”并可点击跳转。"
     "requirements 列出任务书或招标文件提出的要求：id、text、source（出处，如“招标文件 第三章 3.2”）、priority（must 或 should），"
     "交付时列出每条要求由哪些章节响应。"
-    "资料不全、写不出的内容不要在正文里写“待补充”“待定”：在 gaps 里逐条写 id、text（缺什么）、source（本该从哪来，如“附件《项目资料.md》”），"
+    "资料不全、写不出的内容，在 gaps 里逐条写 id、text（缺什么）、source（本该从哪来，如“附件《项目资料.md》”），"
     "只写这两样事实，不写打算怎么补；正文或表格的格里在缺的位置写 [[gap:id]]，交付时换成“缺项 1”，文末附缺项清单。"
     "meta：lang（zh-CN 或 en）、author、org、date（YYYY-MM-DD）、version、"
     "numbering（decimal：1 / 1.1；chapter：第一章 / 1.1；zh：一、/（一）/ 1．/（1）；none：不编号）、"
@@ -217,7 +217,7 @@ EXPECT_DESC = (
     "has 标题 [level=N]；order 标题A 标题B …（按此顺序出现）；length 标题|total min=N max=N [unit=words|chars]"
     "（篇幅含子节，words 为字数）；contains 标题|total 短语；figures min=N；tables min=N；pages max=N（页数要排版后才知道，恒为 unknown）；"
     "covered [要求id …]（必须项或所列要求都有章节响应）。"
-    "内置核对总会进行：引用都能解析、图表都已放置、没有空节、没有“待补”“TODO”之类占位（写在 gaps 里的缺项不算，逐条列出）、标题没有手写编号、图片都能显示、必须项都有章节响应。"
+    "内置核对总会进行：引用都能解析、图表都已放置、没有空节、没有 TODO、XXX、【待填】、成串下划线之类模板没填的占位（“待定”“待补充”一类的词只提醒，不算失败；写在 gaps 里的缺项逐条列出）、标题没有手写编号、图片都能显示、必须项都有章节响应。"
 )
 
 units = [

@@ -1,7 +1,7 @@
 {
   "family": "document",
   "family_version": "2.6.0",
-  "lock_hash": "7d7be264cfd5c30e",
+  "lock_hash": "28af3a8c3e2afdda",
   "note": "字段严格按 kernel-spec 17 章 TL-6；族名在顶层 family，由引擎下发到各件。cost 的 latency 与 timeout 单位为毫秒，price 为每次调用的平台计价单位。选择金样（TL-12 ⑥）是认证材料，在 selection_cases.json。类型由本包的 mengos-package.json 声明、经安装器入册（TL-25）；verdict 为平台类型。文件产出按 TL-9a：结果对象顶层的 files。本包按安装包交付，仓库现行结构如需额外字段，报工具侧补入，施工方不改包内文件。",
   "units": [
     {
@@ -146,7 +146,7 @@
             "doc": {
               "type": "object",
               "additionalProperties": false,
-              "description": "doc：一份长文档的内容（报告、方案、标书、手册、论文等）。title 标题（必填）；sections 按顺序列出各节：heading 节标题（只写标题文字，编号由工具统一加）、level 层级 1–4（缺省 1，每节最多比上一节深一级）、body 正文（Markdown：段落、加粗、列表、表格、引用、代码块）、id（必填，供引用和后续修改时定位）、responds_to（这一节响应的要求 id）。图放进 figures：id、caption、source。数据图（柱状、折线、饼、柱线组合）写 source 为 {chart: 类型和数据}，坐标轴、刻度、数值、图例由本工具画；其他图写 {svg: 静态矢量图（不含脚本、动画与外部链接）} 或 {media_type: image/png|image/jpeg, base64}；表放进 tables：id、caption、columns、rows（每行格数与列数相同）、note。正文里单独一行写 [[fig:id]] 或 [[tab:id]]，图表就放在那里；行内写 [[sec:id]]、[[fig:id]]、[[tab:id]] 引用，交付时换成“第 2.1 节”“图 3”“表 1”并可点击跳转。requirements 列出任务书或招标文件提出的要求：id、text、source（出处，如“招标文件 第三章 3.2”）、priority（must 或 should），交付时列出每条要求由哪些章节响应。资料不全、写不出的内容不要在正文里写“待补充”“待定”：在 gaps 里逐条写 id、text（缺什么）、source（本该从哪来，如“附件《项目资料.md》”），只写这两样事实，不写打算怎么补；正文或表格的格里在缺的位置写 [[gap:id]]，交付时换成“缺项 1”，文末附缺项清单。meta：lang（zh-CN 或 en）、author、org、date（YYYY-MM-DD）、version、numbering（decimal：1 / 1.1；chapter：第一章 / 1.1；zh：一、/（一）/ 1．/（1）；none：不编号）、figure_numbering（global：图 1、图 2；chapter：图 2-1）、toc（目录，缺省 true）、cover（封面页）、trace_table（文末附要求响应对照表）。kind=outline 表示提纲，允许各节暂时没有正文。",
+              "description": "doc：一份长文档的内容（报告、方案、标书、手册、论文等）。title 标题（必填）；sections 按顺序列出各节：heading 节标题（只写标题文字，编号由工具统一加）、level 层级 1–4（缺省 1，每节最多比上一节深一级）、body 正文（Markdown：段落、加粗、列表、表格、引用、代码块）、id（必填，供引用和后续修改时定位）、responds_to（这一节响应的要求 id）。图放进 figures：id、caption、source。数据图（柱状、折线、饼、柱线组合）写 source 为 {chart: 类型和数据}，坐标轴、刻度、数值、图例由本工具画；其他图写 {svg: 静态矢量图（不含脚本、动画与外部链接）} 或 {media_type: image/png|image/jpeg, base64}；表放进 tables：id、caption、columns、rows（每行格数与列数相同）、note。正文里单独一行写 [[fig:id]] 或 [[tab:id]]，图表就放在那里；行内写 [[sec:id]]、[[fig:id]]、[[tab:id]] 引用，交付时换成“第 2.1 节”“图 3”“表 1”并可点击跳转。requirements 列出任务书或招标文件提出的要求：id、text、source（出处，如“招标文件 第三章 3.2”）、priority（must 或 should），交付时列出每条要求由哪些章节响应。资料不全、写不出的内容，在 gaps 里逐条写 id、text（缺什么）、source（本该从哪来，如“附件《项目资料.md》”），只写这两样事实，不写打算怎么补；正文或表格的格里在缺的位置写 [[gap:id]]，交付时换成“缺项 1”，文末附缺项清单。meta：lang（zh-CN 或 en）、author、org、date（YYYY-MM-DD）、version、numbering（decimal：1 / 1.1；chapter：第一章 / 1.1；zh：一、/（一）/ 1．/（1）；none：不编号）、figure_numbering（global：图 1、图 2；chapter：图 2-1）、toc（目录，缺省 true）、cover（封面页）、trace_table（文末附要求响应对照表）。kind=outline 表示提纲，允许各节暂时没有正文。",
               "properties": {
                 "schema": {
                   "const": "mengos.document/1"
@@ -978,7 +978,7 @@
           "不做脚注、尾注、参考文献格式与公式排版"
         ]
       },
-      "version": "7d7be264cfd5c30e"
+      "version": "28af3a8c3e2afdda"
     },
     {
       "tool_id": "doc.check",
@@ -1035,7 +1035,7 @@
                 "sections"
               ],
               "additionalProperties": false,
-              "description": "doc：一份长文档的内容（报告、方案、标书、手册、论文等）。title 标题（必填）；sections 按顺序列出各节：heading 节标题（只写标题文字，编号由工具统一加）、level 层级 1–4（缺省 1，每节最多比上一节深一级）、body 正文（Markdown：段落、加粗、列表、表格、引用、代码块）、id（可选，供引用和后续修改时定位）、responds_to（这一节响应的要求 id）。图放进 figures：id、caption、source。数据图（柱状、折线、饼、柱线组合）写 source 为 {chart: 类型和数据}，坐标轴、刻度、数值、图例由本工具画；其他图写 {svg: 静态矢量图（不含脚本、动画与外部链接）} 或 {media_type: image/png|image/jpeg, base64}；表放进 tables：id、caption、columns、rows（每行格数与列数相同）、note。正文里单独一行写 [[fig:id]] 或 [[tab:id]]，图表就放在那里；行内写 [[sec:id]]、[[fig:id]]、[[tab:id]] 引用，交付时换成“第 2.1 节”“图 3”“表 1”并可点击跳转。requirements 列出任务书或招标文件提出的要求：id、text、source（出处，如“招标文件 第三章 3.2”）、priority（must 或 should），交付时列出每条要求由哪些章节响应。资料不全、写不出的内容不要在正文里写“待补充”“待定”：在 gaps 里逐条写 id、text（缺什么）、source（本该从哪来，如“附件《项目资料.md》”），只写这两样事实，不写打算怎么补；正文或表格的格里在缺的位置写 [[gap:id]]，交付时换成“缺项 1”，文末附缺项清单。meta：lang（zh-CN 或 en）、author、org、date（YYYY-MM-DD）、version、numbering（decimal：1 / 1.1；chapter：第一章 / 1.1；zh：一、/（一）/ 1．/（1）；none：不编号）、figure_numbering（global：图 1、图 2；chapter：图 2-1）、toc（目录，缺省 true）、cover（封面页）、trace_table（文末附要求响应对照表）。kind=outline 表示提纲，允许各节暂时没有正文。也接受只有 {title, sections:[{heading, body}]} 的简单写法。",
+              "description": "doc：一份长文档的内容（报告、方案、标书、手册、论文等）。title 标题（必填）；sections 按顺序列出各节：heading 节标题（只写标题文字，编号由工具统一加）、level 层级 1–4（缺省 1，每节最多比上一节深一级）、body 正文（Markdown：段落、加粗、列表、表格、引用、代码块）、id（可选，供引用和后续修改时定位）、responds_to（这一节响应的要求 id）。图放进 figures：id、caption、source。数据图（柱状、折线、饼、柱线组合）写 source 为 {chart: 类型和数据}，坐标轴、刻度、数值、图例由本工具画；其他图写 {svg: 静态矢量图（不含脚本、动画与外部链接）} 或 {media_type: image/png|image/jpeg, base64}；表放进 tables：id、caption、columns、rows（每行格数与列数相同）、note。正文里单独一行写 [[fig:id]] 或 [[tab:id]]，图表就放在那里；行内写 [[sec:id]]、[[fig:id]]、[[tab:id]] 引用，交付时换成“第 2.1 节”“图 3”“表 1”并可点击跳转。requirements 列出任务书或招标文件提出的要求：id、text、source（出处，如“招标文件 第三章 3.2”）、priority（must 或 should），交付时列出每条要求由哪些章节响应。资料不全、写不出的内容，在 gaps 里逐条写 id、text（缺什么）、source（本该从哪来，如“附件《项目资料.md》”），只写这两样事实，不写打算怎么补；正文或表格的格里在缺的位置写 [[gap:id]]，交付时换成“缺项 1”，文末附缺项清单。meta：lang（zh-CN 或 en）、author、org、date（YYYY-MM-DD）、version、numbering（decimal：1 / 1.1；chapter：第一章 / 1.1；zh：一、/（一）/ 1．/（1）；none：不编号）、figure_numbering（global：图 1、图 2；chapter：图 2-1）、toc（目录，缺省 true）、cover（封面页）、trace_table（文末附要求响应对照表）。kind=outline 表示提纲，允许各节暂时没有正文。也接受只有 {title, sections:[{heading, body}]} 的简单写法。",
               "properties": {
                 "schema": {
                   "const": "mengos.document/1"
@@ -1461,7 +1461,7 @@
             "expect": {
               "type": "string",
               "maxLength": 20000,
-              "description": "expect：期望清单，一行一条（可省略，省略时只做内置核对）。标题含空格时加引号，也可写 id:节id。has 标题 [level=N]；order 标题A 标题B …（按此顺序出现）；length 标题|total min=N max=N [unit=words|chars]（篇幅含子节，words 为字数）；contains 标题|total 短语；figures min=N；tables min=N；pages max=N（页数要排版后才知道，恒为 unknown）；covered [要求id …]（必须项或所列要求都有章节响应）。内置核对总会进行：引用都能解析、图表都已放置、没有空节、没有“待补”“TODO”之类占位（写在 gaps 里的缺项不算，逐条列出）、标题没有手写编号、图片都能显示、必须项都有章节响应。"
+              "description": "expect：期望清单，一行一条（可省略，省略时只做内置核对）。标题含空格时加引号，也可写 id:节id。has 标题 [level=N]；order 标题A 标题B …（按此顺序出现）；length 标题|total min=N max=N [unit=words|chars]（篇幅含子节，words 为字数）；contains 标题|total 短语；figures min=N；tables min=N；pages max=N（页数要排版后才知道，恒为 unknown）；covered [要求id …]（必须项或所列要求都有章节响应）。内置核对总会进行：引用都能解析、图表都已放置、没有空节、没有 TODO、XXX、【待填】、成串下划线之类模板没填的占位（“待定”“待补充”一类的词只提醒，不算失败；写在 gaps 里的缺项逐条列出）、标题没有手写编号、图片都能显示、必须项都有章节响应。"
             }
           }
         },
@@ -1656,7 +1656,7 @@
           "value": "pass"
         }
       },
-      "version": "7d7be264cfd5c30e"
+      "version": "28af3a8c3e2afdda"
     },
     {
       "tool_id": "doc.export",
@@ -1712,7 +1712,7 @@
                 "sections"
               ],
               "additionalProperties": false,
-              "description": "doc：一份长文档的内容（报告、方案、标书、手册、论文等）。title 标题（必填）；sections 按顺序列出各节：heading 节标题（只写标题文字，编号由工具统一加）、level 层级 1–4（缺省 1，每节最多比上一节深一级）、body 正文（Markdown：段落、加粗、列表、表格、引用、代码块）、id（可选，供引用和后续修改时定位）、responds_to（这一节响应的要求 id）。图放进 figures：id、caption、source。数据图（柱状、折线、饼、柱线组合）写 source 为 {chart: 类型和数据}，坐标轴、刻度、数值、图例由本工具画；其他图写 {svg: 静态矢量图（不含脚本、动画与外部链接）} 或 {media_type: image/png|image/jpeg, base64}；表放进 tables：id、caption、columns、rows（每行格数与列数相同）、note。正文里单独一行写 [[fig:id]] 或 [[tab:id]]，图表就放在那里；行内写 [[sec:id]]、[[fig:id]]、[[tab:id]] 引用，交付时换成“第 2.1 节”“图 3”“表 1”并可点击跳转。requirements 列出任务书或招标文件提出的要求：id、text、source（出处，如“招标文件 第三章 3.2”）、priority（must 或 should），交付时列出每条要求由哪些章节响应。资料不全、写不出的内容不要在正文里写“待补充”“待定”：在 gaps 里逐条写 id、text（缺什么）、source（本该从哪来，如“附件《项目资料.md》”），只写这两样事实，不写打算怎么补；正文或表格的格里在缺的位置写 [[gap:id]]，交付时换成“缺项 1”，文末附缺项清单。meta：lang（zh-CN 或 en）、author、org、date（YYYY-MM-DD）、version、numbering（decimal：1 / 1.1；chapter：第一章 / 1.1；zh：一、/（一）/ 1．/（1）；none：不编号）、figure_numbering（global：图 1、图 2；chapter：图 2-1）、toc（目录，缺省 true）、cover（封面页）、trace_table（文末附要求响应对照表）。kind=outline 表示提纲，允许各节暂时没有正文。也接受只有 {title, sections:[{heading, body}]} 的简单写法。",
+              "description": "doc：一份长文档的内容（报告、方案、标书、手册、论文等）。title 标题（必填）；sections 按顺序列出各节：heading 节标题（只写标题文字，编号由工具统一加）、level 层级 1–4（缺省 1，每节最多比上一节深一级）、body 正文（Markdown：段落、加粗、列表、表格、引用、代码块）、id（可选，供引用和后续修改时定位）、responds_to（这一节响应的要求 id）。图放进 figures：id、caption、source。数据图（柱状、折线、饼、柱线组合）写 source 为 {chart: 类型和数据}，坐标轴、刻度、数值、图例由本工具画；其他图写 {svg: 静态矢量图（不含脚本、动画与外部链接）} 或 {media_type: image/png|image/jpeg, base64}；表放进 tables：id、caption、columns、rows（每行格数与列数相同）、note。正文里单独一行写 [[fig:id]] 或 [[tab:id]]，图表就放在那里；行内写 [[sec:id]]、[[fig:id]]、[[tab:id]] 引用，交付时换成“第 2.1 节”“图 3”“表 1”并可点击跳转。requirements 列出任务书或招标文件提出的要求：id、text、source（出处，如“招标文件 第三章 3.2”）、priority（must 或 should），交付时列出每条要求由哪些章节响应。资料不全、写不出的内容，在 gaps 里逐条写 id、text（缺什么）、source（本该从哪来，如“附件《项目资料.md》”），只写这两样事实，不写打算怎么补；正文或表格的格里在缺的位置写 [[gap:id]]，交付时换成“缺项 1”，文末附缺项清单。meta：lang（zh-CN 或 en）、author、org、date（YYYY-MM-DD）、version、numbering（decimal：1 / 1.1；chapter：第一章 / 1.1；zh：一、/（一）/ 1．/（1）；none：不编号）、figure_numbering（global：图 1、图 2；chapter：图 2-1）、toc（目录，缺省 true）、cover（封面页）、trace_table（文末附要求响应对照表）。kind=outline 表示提纲，允许各节暂时没有正文。也接受只有 {title, sections:[{heading, body}]} 的简单写法。",
               "properties": {
                 "schema": {
                   "const": "mengos.document/1"
@@ -2323,7 +2323,7 @@
           "不读入已有的 Word 文件"
         ]
       },
-      "version": "7d7be264cfd5c30e"
+      "version": "28af3a8c3e2afdda"
     }
   ]
 }
