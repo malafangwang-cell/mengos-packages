@@ -106,13 +106,15 @@ FACE_DIGEST = {"type": "array", "description": "名下各面的 [曲面键, 面�
 SCOPE = {"enum": ["global", "local"], "description": "global：作用到整件（抽壳；按 all、vertical 或面名选边的圆角、倒角）；local：其余"}
 WHY_NOT = {"enum": ["unnamed", "declaration", "no_faces", "comment"]}
 FEATURES = {"type": "array", "items": {"type": "object",
-            "required": ["id", "op", "line", "src", "faces", "selectable", "face_digest", "uncertain_faces", "refs",
-                         "referenced_by", "scope"],
+            "required": ["id", "op", "line", "src", "faces", "selectable", "face_digest", "uncertain_faces", "attribution",
+                         "refs", "referenced_by", "scope"],
             "properties": {"id": {"type": "string"}, "op": {"type": "string"}, "line": {"type": "integer"},
                            "src": {"type": "string"}, "faces": {"type": "integer"},
                            "selectable": {"type": "boolean"}, "why_not": WHY_NOT, "face_digest": FACE_DIGEST,
                            "uncertain_faces": {"type": "integer", "minimum": 0,
                                                "description": "名下键里含面积的面（非平面、非圆柱面）个数：这些面的归属不确定"},
+                           "attribution": {"enum": ["certain", "uncertain"],
+                                           "description": "名下面的归属是否认准：uncertain_faces 为 0 时 certain，否则 uncertain"},
                            "refs": {"type": "array", "items": {"type": "string"},
                                     "description": "本行显式引用的特征名（edges=名、pattern 名、mirror 名）；不含隐式依赖，只是下限"},
                            "referenced_by": {"type": "array", "items": {"type": "string"},
@@ -666,9 +668,12 @@ PROVENANCE = {
         "measure.material": "echo",
         "measure.density_g_cm3": "lookup",            # 按材料名查包内密度表
         "measure.mass_g": "lookup",
-        "features[].faces": "measured",               # features 下各面
-        "features[].face_digest": "measured",
-        "features[].uncertain_faces": "measured",     # 工具对自己工作的如实计数（设计线 2026-12-17 定）；按行分流待定
+        # features 下各面：按行分流（设计线 2026-12-17 定甲）。行上写 provenance-by，faces、face_digest 不写、由它定；
+        # 行里其余字段逐个写明，不受分流影响。uncertain_faces 是工具对自己工作的如实计数，整列量出。
+        "features[]": {"x-mengos-provenance-by": {"field": "attribution", "map": {"certain": "measured", "uncertain": "inferred"}}},
+        **{f"features[].{k}": "echo" for k in ("id", "op", "line", "src", "selectable", "why_not", "attribution",
+                                                "refs", "referenced_by", "scope", "group")},
+        "features[].uncertain_faces": "measured",
         "files[].bytes": "measured",
         "part.material": "echo",
         "part.density": "lookup",
@@ -724,8 +729,11 @@ def annotate(schema, table, derived):
     schema = copy.deepcopy(schema)
     for path, src in table.items():
         node = _node(schema, path)
-        assert P not in node, (path, "共用的 schema 片段已带声明")
-        node[P] = src
+        assert P not in node and "x-mengos-provenance-by" not in node, (path, "共用的 schema 片段已带声明")
+        if isinstance(src, dict):          # 按行分流
+            node.update(src)
+        else:
+            node[P] = src
     for path, ptr in derived.items():
         node = _node(schema, path)
         assert node.get(P) in ("measured", "lookup"), path

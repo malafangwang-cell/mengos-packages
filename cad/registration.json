@@ -1,7 +1,7 @@
 {
   "family": "cad",
   "family_version": "2.10.0",
-  "lock_hash": "af3c341096d6882c",
+  "lock_hash": "1b141546ca4596f1",
   "note": "字段严格按 kernel-spec 17 章 TL-6；族名在顶层 family，由引擎下发到各件。cost 的 latency 与 timeout 单位为毫秒，price 为每次调用的平台计价单位。入参写法写在 signature.input_schema 的 description 里；选择金样（TL-12 ⑥）是认证材料，在 selection_cases.json。类型由本包的 mengos-package.json 声明、经安装器入册（TL-25），引擎不含这些名字；verdict 为平台类型。文件产出按 TL-9a。本包按安装包交付，仓库现行结构如需额外字段，报工具侧补入，施工方不改包内文件。",
   "units": [
     {
@@ -293,29 +293,34 @@
                   "selectable",
                   "face_digest",
                   "uncertain_faces",
+                  "attribution",
                   "refs",
                   "referenced_by",
                   "scope"
                 ],
                 "properties": {
                   "id": {
-                    "type": "string"
+                    "type": "string",
+                    "x-mengos-provenance": "echo"
                   },
                   "op": {
-                    "type": "string"
+                    "type": "string",
+                    "x-mengos-provenance": "echo"
                   },
                   "line": {
-                    "type": "integer"
+                    "type": "integer",
+                    "x-mengos-provenance": "echo"
                   },
                   "src": {
-                    "type": "string"
+                    "type": "string",
+                    "x-mengos-provenance": "echo"
                   },
                   "faces": {
-                    "type": "integer",
-                    "x-mengos-provenance": "measured"
+                    "type": "integer"
                   },
                   "selectable": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "x-mengos-provenance": "echo"
                   },
                   "why_not": {
                     "enum": [
@@ -323,7 +328,8 @@
                       "declaration",
                       "no_faces",
                       "comment"
-                    ]
+                    ],
+                    "x-mengos-provenance": "echo"
                   },
                   "face_digest": {
                     "type": "array",
@@ -340,8 +346,7 @@
                       ],
                       "minItems": 2,
                       "maxItems": 2
-                    },
-                    "x-mengos-provenance": "measured"
+                    }
                   },
                   "uncertain_faces": {
                     "type": "integer",
@@ -349,26 +354,37 @@
                     "description": "名下键里含面积的面（非平面、非圆柱面）个数：这些面的归属不确定",
                     "x-mengos-provenance": "measured"
                   },
+                  "attribution": {
+                    "enum": [
+                      "certain",
+                      "uncertain"
+                    ],
+                    "description": "名下面的归属是否认准：uncertain_faces 为 0 时 certain，否则 uncertain",
+                    "x-mengos-provenance": "echo"
+                  },
                   "refs": {
                     "type": "array",
                     "items": {
                       "type": "string"
                     },
-                    "description": "本行显式引用的特征名（edges=名、pattern 名、mirror 名）；不含隐式依赖，只是下限"
+                    "description": "本行显式引用的特征名（edges=名、pattern 名、mirror 名）；不含隐式依赖，只是下限",
+                    "x-mengos-provenance": "echo"
                   },
                   "referenced_by": {
                     "type": "array",
                     "items": {
                       "type": "string"
                     },
-                    "description": "显式引用本特征的行（refs 的反向）；只是下限"
+                    "description": "显式引用本特征的行（refs 的反向）；只是下限",
+                    "x-mengos-provenance": "echo"
                   },
                   "scope": {
                     "enum": [
                       "global",
                       "local"
                     ],
-                    "description": "global：作用到整件（抽壳；按 all、vertical 或面名选边的圆角、倒角）；local：其余"
+                    "description": "global：作用到整件（抽壳；按 all、vertical 或面名选边的圆角、倒角）；local：其余",
+                    "x-mengos-provenance": "echo"
                   },
                   "group": {
                     "type": "object",
@@ -391,7 +407,15 @@
                         "type": "integer",
                         "minimum": 2
                       }
-                    }
+                    },
+                    "x-mengos-provenance": "echo"
+                  }
+                },
+                "x-mengos-provenance-by": {
+                  "field": "attribution",
+                  "map": {
+                    "certain": "measured",
+                    "uncertain": "inferred"
                   }
                 }
               }
@@ -515,14 +539,16 @@
                       "declaration",
                       "no_faces",
                       "comment"
-                    ]
+                    ],
+                    "x-mengos-provenance": "echo"
                   },
                   "scope": {
                     "enum": [
                       "global",
                       "local"
                     ],
-                    "description": "global：作用到整件（抽壳；按 all、vertical 或面名选边的圆角、倒角）；local：其余"
+                    "description": "global：作用到整件（抽壳；按 all、vertical 或面名选边的圆角、倒角）；local：其余",
+                    "x-mengos-provenance": "echo"
                   }
                 }
               }
@@ -614,7 +640,7 @@
           "不标注尺寸与公差（三视图只有图线、中心线与标题栏）"
         ]
       },
-      "version": "af3c341096d6882c"
+      "version": "1b141546ca4596f1"
     },
     {
       "tool_id": "cad.check",
@@ -814,7 +840,7 @@
           "value": "pass"
         }
       },
-      "version": "af3c341096d6882c"
+      "version": "1b141546ca4596f1"
     },
     {
       "tool_id": "cad.export",
@@ -1019,7 +1045,7 @@
           "不做格式间的反向转换（不读入文件）"
         ]
       },
-      "version": "af3c341096d6882c"
+      "version": "1b141546ca4596f1"
     },
     {
       "tool_id": "cad.compare",
@@ -1321,7 +1347,7 @@
           "不比较两个不同零件"
         ]
       },
-      "version": "af3c341096d6882c"
+      "version": "1b141546ca4596f1"
     },
     {
       "tool_id": "cad.assemble",
@@ -2100,7 +2126,7 @@
           "三视图不带序号气泡"
         ]
       },
-      "version": "af3c341096d6882c"
+      "version": "1b141546ca4596f1"
     }
   ],
   "local_patch": {

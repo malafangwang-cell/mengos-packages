@@ -170,7 +170,7 @@ def _refs(f, ids):
 
 
 def _feature_table(res):
-    """特征表：2.5.2 的五个字段照旧，另加 selectable、why_not、face_digest、uncertain_faces、refs、referenced_by、scope、group。"""
+    """特征表：2.5.2 的五个字段照旧，另加 selectable、why_not、face_digest、uncertain_faces、refs、referenced_by、scope、group；2.10.0 加 attribution。"""
     from builder import face_owner, key_is_uncertain, face_key_text, surface_key
     count, digest, uncertain = {}, {}, {}
     for f in res.part.faces():
@@ -187,7 +187,9 @@ def _feature_table(res):
         named = "#" not in f.id
         item = {"id": f.id, "op": f.op, "line": f.line, "src": f.src, "faces": count.get(f.id, 0),
                 "selectable": named, "face_digest": sorted(digest.get(f.id, [])),
-                "uncertain_faces": uncertain.get(f.id, 0), "refs": refs[f.id],
+                "uncertain_faces": uncertain.get(f.id, 0),
+                # 2.10.0：名下面的归属是否认准（设计线 2026-12-17 定甲）；回执里 faces、face_digest 按它分流来源
+                "attribution": "uncertain" if uncertain.get(f.id, 0) else "certain", "refs": refs[f.id],
                 "referenced_by": [g.id for g in res.features if f.id in refs[g.id]], "scope": _scope(f)}
         if not named:
             item["why_not"] = "unnamed"

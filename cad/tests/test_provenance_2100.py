@@ -16,11 +16,13 @@ REG = json.loads((ROOT / "registration.json").read_text(encoding="utf-8"))
 UNITS = {u["tool_id"]: u for u in REG["units"]}
 SOURCES = {"measured", "lookup", "human", "inferred", "echo", "missing"}
 P = "x-mengos-provenance"
+BY = "x-mengos-provenance-by"
 
 
-def provenance(schema, pointer):
-    """引擎的读法：没写来源的按回显；写在父节点上管整棵子树，子节点可以覆盖。"""
-    node, src = schema, schema.get(P, "echo")
+def provenance(schema, pointer, instance=None):
+    """引擎的读法：没写来源的按回显；写在父节点上管整棵子树，子节点可以覆盖。
+    节点带 x-mengos-provenance-by 时按回执里这一层对象的 field 值查 map（给了 instance 才查得到，没给按 by 记下）。"""
+    node, src, inst = schema, schema.get(P, "echo"), instance
     for seg in [s for s in pointer.split("/") if s]:
         if node is None:
             break
@@ -28,8 +30,19 @@ def provenance(schema, pointer):
             node = node["items"]
         else:
             node = (node.get("properties") or {}).get(seg)
-        if node is not None and P in node:
+        if isinstance(inst, list) and seg.isdigit():
+            inst = inst[int(seg)] if int(seg) < len(inst) else None
+        elif isinstance(inst, dict):
+            inst = inst.get(seg)
+        else:
+            inst = None
+        if node is None:
+            break
+        if P in node:
             src = node[P]
+        elif BY in node:
+            by = node[BY]
+            src = by["map"].get(inst.get(by["field"])) if isinstance(inst, dict) else ("by", by["field"])
     return src
 
 
@@ -41,8 +54,9 @@ EXPECTED = {
         "/measure/edges": "measured", "/measure/valid": "measured", "/measure/holes/0/d": "measured",
         "/measure/holes/0/through": "measured", "/measure/watertight": "measured", "/measure/triangles": "measured",
         "/measure/material": "echo", "/measure/density_g_cm3": "lookup", "/measure/mass_g": "lookup",
-        "/features/0/faces": "measured", "/features/0/face_digest/0/1": "measured",
-        "/features/0/uncertain_faces": "measured",
+        "/features/0/faces": ("by", "attribution"), "/features/0/face_digest/0/1": ("by", "attribution"),
+        "/features/0/uncertain_faces": "measured", "/features/0/attribution": "echo", "/features/0/refs/0": "echo",
+        "/features/0/scope": "echo", "/features/0/group/kind": "echo",
         "/features/0/id": "echo", "/features/0/src": "echo", "/features/0/line": "echo",
         "/files/0/bytes": "measured", "/files/0/path": "echo",
         "/part/material": "echo", "/part/density": "lookup", "/part/mass": "lookup",
@@ -93,6 +107,8 @@ def test_only_known_sources_and_derived_from():
         if isinstance(node, dict):
             if P in node:
                 assert node[P] in SOURCES, (path, node[P])
+            if BY in node:
+                assert set(node[BY]["map"].values()) <= SOURCES, path
             if "x-mengos-derived-from" in node:
                 seen.append((path, node["x-mengos-derived-from"], node.get(P)))
             for k, v in node.items():
@@ -167,7 +183,7 @@ def test_real_receipts(tmp_path):
     for tool, out in outs.items():
         sch = UNITS[tool]["signature"]["output_schema"]
         for ptr in _leaves(out):
-            assert provenance(sch, ptr) in SOURCES, (tool, ptr)
+            assert provenance(sch, ptr, out) in SOURCES, (tool, ptr)
     b = UNITS["cad.build"]["signature"]["output_schema"]
     out = outs["cad.build"]
     assert out["measure"]["holes"][0]["d"] == 20 and provenance(b, "/measure/holes/0/d") == "measured"
@@ -175,8 +191,26 @@ def test_real_receipts(tmp_path):
     assert out["features"][0]["uncertain_faces"] >= 0 and provenance(b, "/features/0/uncertain_faces") == "measured"
     assert out["measure"]["material"] == "6061-T6" and provenance(b, "/measure/material") == "echo"
     assert out["files"][0]["bytes"] > 0 and provenance(b, "/files/0/bytes") == "measured"
+    assert out["features"][0]["id"] == "base" and out["features"][0]["attribution"] == "certain"
+    assert provenance(b, "/features/0/faces", out) == "measured"      # 盒子：全是平面、圆柱面
     c = UNITS["cad.check"]["signature"]["output_schema"]
     assert outs["cad.check"]["verdict"] == "pass" and provenance(c, "/verdict") == "measured"
+
+
+def test_uncertain_rows_are_inferred(tmp_path):
+    """名下有拿不准的面（非平面、非圆柱面）的行：faces、face_digest 记推断；uncertain_faces 照旧量出。"""
+    plan = "base: box 40 40 10\nball: sphere d=20 at=(20,20,10)"
+    out = _run("cad.build", {"plan": plan, "formats": []}, tmp_path)
+    b = UNITS["cad.build"]["signature"]["output_schema"]
+    rows = {f["id"]: (i, f) for i, f in enumerate(out["features"])}
+    i, ball = rows["ball"]
+    assert ball["uncertain_faces"] > 0 and ball["attribution"] == "uncertain"
+    assert provenance(b, f"/features/{i}/faces", out) == "inferred"
+    assert provenance(b, f"/features/{i}/face_digest/0/1", out) == "inferred"
+    assert provenance(b, f"/features/{i}/uncertain_faces", out) == "measured"
+    assert provenance(b, f"/features/{i}/src", out) == "echo"
+    for f in out["features"]:
+        assert f["attribution"] == ("uncertain" if f["uncertain_faces"] else "certain")
 
 
 def test_real_assembly_receipt(tmp_path):
@@ -186,7 +220,7 @@ def test_real_assembly_receipt(tmp_path):
     out = _run("cad.assemble", payload, tmp_path)
     sch = UNITS["cad.assemble"]["signature"]["output_schema"]
     for ptr in _leaves(out):
-        assert provenance(sch, ptr) in SOURCES, ptr
+        assert provenance(sch, ptr, out) in SOURCES, ptr
     assert out["checks"]["total"] > 3 and provenance(sch, "/checks/total") == "measured"
     assert out["bom"][1]["qty"] == 6 and provenance(sch, "/bom/1/qty") == "measured"
     assert out["measure"]["mass_g"] and provenance(sch, "/measure/mass_g") == "lookup"
