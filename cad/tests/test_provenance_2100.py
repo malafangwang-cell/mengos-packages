@@ -209,6 +209,10 @@ def test_uncertain_rows_are_inferred(tmp_path):
     assert provenance(b, f"/features/{i}/face_digest/0/1", out) == "inferred"
     assert provenance(b, f"/features/{i}/uncertain_faces", out) == "measured"
     assert provenance(b, f"/features/{i}/src", out) == "echo"
+    j, base = rows["base"]          # 同一份回执里认准的行：faces 量出；uncertain_faces 两种行都量出
+    assert base["attribution"] == "certain"
+    assert provenance(b, f"/features/{j}/faces", out) == "measured"
+    assert provenance(b, f"/features/{j}/uncertain_faces", out) == "measured"
     for f in out["features"]:
         assert f["attribution"] == ("uncertain" if f["uncertain_faces"] else "certain")
 
