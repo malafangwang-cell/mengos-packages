@@ -58,4 +58,4 @@ def test_assemble_descriptions_have_no_bracket_notation():
     assert "下文各行里，“可加”后面列的参数可以不写。" in props["layout"]["description"]
     src = props["source"]["description"]
     assert src.count("通常由上一步工具给出，整块引用即可。") == 1
-    assert reg["family_version"] == "2.10.0"   # 2.9.4 起登记文字变一次就升；2.10.0 加来源声明
+    assert reg["family_version"] == "2.10.1"   # 2.9.4 起登记文字变一次就升；2.10.0 加来源声明；2.10.1 补显式担保范围
