@@ -75,7 +75,7 @@ def test_content_hash_is_current():
 
 
 TL6 = {"tool_id", "version", "signature", "input_example", "executor", "effect", "cost", "capability",
-       "review_coverage", "trust_claim"}
+       "review_coverage", "trust_claim", "verify"}
 
 
 def _ancestors(name):

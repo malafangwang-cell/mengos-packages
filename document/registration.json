@@ -1,7 +1,7 @@
 {
   "family": "document",
-  "family_version": "2.0.0",
-  "lock_hash": "0cf9f3845d0536fc",
+  "family_version": "2.6.0",
+  "lock_hash": "6b6f59860547f6bc",
   "note": "字段严格按 kernel-spec 17 章 TL-6；族名在顶层 family，由引擎下发到各件。cost 的 latency 与 timeout 单位为毫秒，price 为每次调用的平台计价单位。选择金样（TL-12 ⑥）是认证材料，在 selection_cases.json。类型由本包的 mengos-package.json 声明、经安装器入册（TL-25）；verdict 为平台类型。文件产出按 TL-9a：结果对象顶层的 files。本包按安装包交付，仓库现行结构如需额外字段，报工具侧补入，施工方不改包内文件。",
   "units": [
     {
@@ -352,7 +352,7 @@
                                   "categories",
                                   "series"
                                 ],
-                                "description": "chart：一张数据图。type 取 bar（柱状）、line（折线）、pie（饼）、combo（柱线组合）。categories 是横轴的类别（饼图是各项名称），年份、季度、月份要逐期写全。series 是一组或几组数据，每组有 name 和 values；values 只写数，个数与 categories 相同，没有数据的位置写 null。unit 是单位。组合图里每组另写 as（bar 或 line）和各自的 unit。从某一期起是预测时，写 forecast_from 为那一期。图里的数要与正文、表格里的一致。",
+                                "description": "一张数据图。type 取 bar（柱状）、line（折线）、pie（饼）、combo（柱线组合）。categories 是横轴的类别（饼图是各项名称），年份、季度、月份要逐期写全。series 是一组或几组数据，每组有 name 和 values；values 只写数，个数与 categories 相同，没有数据的位置写 null。unit 是单位。组合图里每组另写 as（bar 或 line）和各自的 unit。从某一期起是预测时，写 forecast_from 为那一期。",
                                 "properties": {
                                   "type": {
                                     "enum": [
@@ -629,16 +629,19 @@
                     "type": "string"
                   },
                   "words": {
-                    "type": "integer"
+                    "type": "integer",
+                    "x-mengos-provenance": "measured"
                   },
                   "words_total": {
-                    "type": "integer"
+                    "type": "integer",
+                    "x-mengos-provenance": "measured"
                   }
                 }
               }
             },
             "stats": {
               "type": "object",
+              "x-mengos-provenance": "measured",
               "required": [
                 "sections",
                 "chapters",
@@ -711,13 +714,15 @@
                     }
                   },
                   "covered": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "x-mengos-provenance": "measured"
                   }
                 }
               }
             },
             "warnings": {
               "type": "array",
+              "x-mengos-provenance": "echo",
               "items": {
                 "type": "object",
                 "required": [
@@ -869,11 +874,13 @@
                   },
                   "bytes": {
                     "type": "integer",
-                    "minimum": 1
+                    "minimum": 1,
+                    "x-mengos-provenance": "measured"
                   },
                   "sha256": {
                     "type": "string",
-                    "pattern": "^[0-9a-f]{64}$"
+                    "pattern": "^[0-9a-f]{64}$",
+                    "x-mengos-provenance": "measured"
                   }
                 }
               }
@@ -922,7 +929,7 @@
           },
           {
             "input": "写一份项目可行性研究报告，要有投资构成图和分年度投资图",
-            "output": "……图 1-3 柱线组合、图 1-4 饼图由你给的数据画出，带刻度、数值与图例"
+            "output": "你写好各节正文，给出投资构成和分年度投资的数据 → 图 1-3 投资构成饼图、图 1-4 分年度投资柱线组合图由本工具画出，带数值与图例，组合图另带刻度"
           }
         ],
         "non_goals": [
@@ -933,7 +940,7 @@
           "不做脚注、尾注、参考文献格式与公式排版"
         ]
       },
-      "version": "0cf9f3845d0536fc"
+      "version": "6b6f59860547f6bc"
     },
     {
       "tool_id": "doc.check",
@@ -1198,7 +1205,7 @@
                                   "categories",
                                   "series"
                                 ],
-                                "description": "chart：一张数据图。type 取 bar（柱状）、line（折线）、pie（饼）、combo（柱线组合）。categories 是横轴的类别（饼图是各项名称），年份、季度、月份要逐期写全。series 是一组或几组数据，每组有 name 和 values；values 只写数，个数与 categories 相同，没有数据的位置写 null。unit 是单位。组合图里每组另写 as（bar 或 line）和各自的 unit。从某一期起是预测时，写 forecast_from 为那一期。图里的数要与正文、表格里的一致。",
+                                "description": "一张数据图。type 取 bar（柱状）、line（折线）、pie（饼）、combo（柱线组合）。categories 是横轴的类别（饼图是各项名称），年份、季度、月份要逐期写全。series 是一组或几组数据，每组有 name 和 values；values 只写数，个数与 categories 相同，没有数据的位置写 null。unit 是单位。组合图里每组另写 as（bar 或 line）和各自的 unit。从某一期起是预测时，写 forecast_from 为那一期。",
                                 "properties": {
                                   "type": {
                                     "enum": [
@@ -1396,6 +1403,7 @@
         "output_schema": {
           "type": "object",
           "additionalProperties": false,
+          "x-mengos-provenance": "measured",
           "required": [
             "verdict",
             "covered",
@@ -1426,13 +1434,16 @@
                 ],
                 "properties": {
                   "line": {
-                    "type": "integer"
+                    "type": "integer",
+                    "x-mengos-provenance": "echo"
                   },
                   "src": {
-                    "type": "string"
+                    "type": "string",
+                    "x-mengos-provenance": "echo"
                   },
                   "kind": {
-                    "type": "string"
+                    "type": "string",
+                    "x-mengos-provenance": "echo"
                   },
                   "verdict": {
                     "enum": [
@@ -1441,7 +1452,9 @@
                       "unknown"
                     ]
                   },
-                  "expected": {},
+                  "expected": {
+                    "x-mengos-provenance": "echo"
+                  },
                   "actual": {},
                   "where": {
                     "type": "array",
@@ -1450,20 +1463,24 @@
                     }
                   },
                   "reason": {
-                    "type": "string"
+                    "type": "string",
+                    "x-mengos-provenance": "echo"
                   },
                   "note": {
-                    "type": "string"
+                    "type": "string",
+                    "x-mengos-provenance": "echo"
                   }
                 }
               }
             },
             "doc_sha256": {
               "type": "string",
-              "pattern": "^[0-9a-f]{64}$"
+              "pattern": "^[0-9a-f]{64}$",
+              "x-mengos-provenance": "echo"
             },
             "assumptions": {
               "type": "array",
+              "x-mengos-provenance": "inferred",
               "items": {
                 "type": "string"
               }
@@ -1526,7 +1543,22 @@
           "document_meets_spec"
         ]
       },
-      "version": "0cf9f3845d0536fc"
+      "verify": {
+        "for": [
+          "document"
+        ],
+        "input": {
+          "doc": {
+            "$best": "/doc"
+          }
+        },
+        "predicate": {
+          "pointer": "/verdict",
+          "op": "equals",
+          "value": "pass"
+        }
+      },
+      "version": "6b6f59860547f6bc"
     },
     {
       "tool_id": "doc.export",
@@ -1790,7 +1822,7 @@
                                   "categories",
                                   "series"
                                 ],
-                                "description": "chart：一张数据图。type 取 bar（柱状）、line（折线）、pie（饼）、combo（柱线组合）。categories 是横轴的类别（饼图是各项名称），年份、季度、月份要逐期写全。series 是一组或几组数据，每组有 name 和 values；values 只写数，个数与 categories 相同，没有数据的位置写 null。unit 是单位。组合图里每组另写 as（bar 或 line）和各自的 unit。从某一期起是预测时，写 forecast_from 为那一期。图里的数要与正文、表格里的一致。",
+                                "description": "一张数据图。type 取 bar（柱状）、line（折线）、pie（饼）、combo（柱线组合）。categories 是横轴的类别（饼图是各项名称），年份、季度、月份要逐期写全。series 是一组或几组数据，每组有 name 和 values；values 只写数，个数与 categories 相同，没有数据的位置写 null。unit 是单位。组合图里每组另写 as（bar 或 line）和各自的 unit。从某一期起是预测时，写 forecast_from 为那一期。",
                                 "properties": {
                                   "type": {
                                     "enum": [
@@ -2032,6 +2064,7 @@
             },
             "warnings": {
               "type": "array",
+              "x-mengos-provenance": "echo",
               "items": {
                 "type": "object",
                 "required": [
@@ -2105,11 +2138,13 @@
                   },
                   "bytes": {
                     "type": "integer",
-                    "minimum": 1
+                    "minimum": 1,
+                    "x-mengos-provenance": "measured"
                   },
                   "sha256": {
                     "type": "string",
-                    "pattern": "^[0-9a-f]{64}$"
+                    "pattern": "^[0-9a-f]{64}$",
+                    "x-mengos-provenance": "measured"
                   }
                 }
               }
@@ -2163,7 +2198,7 @@
           "不读入已有的 Word 文件"
         ]
       },
-      "version": "0cf9f3845d0536fc"
+      "version": "6b6f59860547f6bc"
     }
   ]
 }

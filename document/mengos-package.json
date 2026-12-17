@@ -1,6 +1,6 @@
 {
   "package": "document",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "publisher": "mengos",
   "scope": "public",
   "title": "长文档编排",
@@ -9,7 +9,7 @@
     "doc.check": "核对长文档交付要求",
     "doc.export": "导出长文档文件"
   },
-  "content_hash": "31ebd7011e6a418a3c2fdd05d0983030c1c7b06fa784fda4bf853aebba5bfc12",
+  "content_hash": "7e888125ce7b011f1f98b03c790aa7e3ca435832415be3245db240c9dd294ce0",
   "types": [
     {
       "name": "document",
