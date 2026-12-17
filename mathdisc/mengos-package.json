@@ -1,6 +1,6 @@
 {
   "package": "mathdisc",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "publisher": "mengos",
   "scope": "public",
   "title": "数学猜想核验",
@@ -13,7 +13,7 @@
     "mathdisc.solve_closed": "穷举凑出目标整数",
     "mathdisc.discover": "从数据里发现规律"
   },
-  "content_hash": "0f36926ea5548eff908271fc4a9423bc6629f384afea0265182dcf63c21a4634",
+  "content_hash": "039f55ac2fee3c85229bd762dbd40e1972b2bd620bde1c4a4a250309381bcba8",
   "types": [
     {
       "name": "math_relation",

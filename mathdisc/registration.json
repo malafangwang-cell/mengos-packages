@@ -1,7 +1,7 @@
 {
   "family": "mathdisc",
-  "family_version": "1.2.1",
-  "lock_hash": "4359c2cacde1cb10",
+  "family_version": "1.3.0",
+  "lock_hash": "10e9f2d425608713",
   "note": "mathdisc 的七件工具：六件确定性判定（零模型调用，T1）与发现循环 discover（异步、出网调用模型、T3，产物是候选）。代入求值另有计算工具承担，本包不重复登记。",
   "units": [
     {
@@ -103,6 +103,13 @@
         },
         "output_schema": {
           "type": "object",
+          "x-mengos-provenance": "inferred",
+          "x-mengos-provenance-by": {
+            "field": "/evidence/grade",
+            "map": {
+              "proven_symbolic": "measured"
+            }
+          },
           "additionalProperties": false,
           "required": [
             "verdict",
@@ -118,22 +125,59 @@
                 "refuted",
                 "undetermined",
                 "rejected"
+              ],
+              "x-mengos-provenance-by": {
+                "field": "#/evidence/grade",
+                "map": {
+                  "proven_symbolic": "measured"
+                }
+              },
+              "x-mengos-warrants": [
+                "compare",
+                "value"
               ]
             },
             "method_complete": {
-              "type": "boolean"
+              "type": "boolean",
+              "x-mengos-provenance-by": {
+                "field": "#/evidence/grade",
+                "map": {
+                  "proven_symbolic": "measured"
+                }
+              },
+              "x-mengos-warrants": [
+                "value"
+              ]
             },
             "evidence": {
-              "type": "object"
+              "type": "object",
+              "x-mengos-provenance-by": {
+                "field": "grade",
+                "map": {
+                  "proven_symbolic": "measured"
+                }
+              },
+              "x-mengos-warrants": [
+                "value"
+              ],
+              "properties": {
+                "reason": {
+                  "type": "string",
+                  "x-mengos-provenance": "echo"
+                }
+              }
             },
             "versions": {
-              "type": "object"
+              "type": "object",
+              "x-mengos-provenance": "echo"
             },
             "assumptions": {
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "x-mengos-provenance": "inferred",
+              "x-mengos-warrants": []
             },
             "split": {
               "type": "object"
@@ -164,10 +208,12 @@
                   "type": "object"
                 },
                 "outside": {
-                  "type": "string"
+                  "type": "string",
+                  "x-mengos-provenance": "echo"
                 },
                 "note": {
-                  "type": "string"
+                  "type": "string",
+                  "x-mengos-provenance": "echo"
                 }
               }
             }
@@ -179,7 +225,7 @@
           "verdict_eq_established"
         ]
       },
-      "version": "4359c2cacde1cb10"
+      "version": "10e9f2d425608713"
     },
     {
       "tool_id": "mathdisc.formula",
@@ -320,6 +366,7 @@
         },
         "output_schema": {
           "type": "object",
+          "x-mengos-provenance": "inferred",
           "additionalProperties": false,
           "required": [
             "verdict",
@@ -335,22 +382,33 @@
                 "refuted",
                 "undetermined",
                 "rejected"
-              ]
+              ],
+              "x-mengos-provenance": "inferred",
+              "x-mengos-warrants": []
             },
             "method_complete": {
               "type": "boolean"
             },
             "evidence": {
-              "type": "object"
+              "type": "object",
+              "properties": {
+                "reason": {
+                  "type": "string",
+                  "x-mengos-provenance": "echo"
+                }
+              }
             },
             "versions": {
-              "type": "object"
+              "type": "object",
+              "x-mengos-provenance": "echo"
             },
             "assumptions": {
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "x-mengos-provenance": "inferred",
+              "x-mengos-warrants": []
             },
             "split": {
               "type": "object"
@@ -381,10 +439,12 @@
                   "type": "object"
                 },
                 "outside": {
-                  "type": "string"
+                  "type": "string",
+                  "x-mengos-provenance": "echo"
                 },
                 "note": {
-                  "type": "string"
+                  "type": "string",
+                  "x-mengos-provenance": "echo"
                 }
               }
             }
@@ -396,7 +456,7 @@
           "verdict_eq_established"
         ]
       },
-      "version": "4359c2cacde1cb10"
+      "version": "10e9f2d425608713"
     },
     {
       "tool_id": "mathdisc.recurrence",
@@ -502,6 +562,13 @@
         },
         "output_schema": {
           "type": "object",
+          "x-mengos-provenance": "inferred",
+          "x-mengos-provenance-by": {
+            "field": "/evidence/grade",
+            "map": {
+              "exact": "measured"
+            }
+          },
           "additionalProperties": false,
           "required": [
             "verdict",
@@ -517,22 +584,59 @@
                 "refuted",
                 "undetermined",
                 "rejected"
+              ],
+              "x-mengos-provenance-by": {
+                "field": "#/evidence/grade",
+                "map": {
+                  "exact": "measured"
+                }
+              },
+              "x-mengos-warrants": [
+                "compare",
+                "value"
               ]
             },
             "method_complete": {
-              "type": "boolean"
+              "type": "boolean",
+              "x-mengos-provenance-by": {
+                "field": "#/evidence/grade",
+                "map": {
+                  "exact": "measured"
+                }
+              },
+              "x-mengos-warrants": [
+                "value"
+              ]
             },
             "evidence": {
-              "type": "object"
+              "type": "object",
+              "x-mengos-provenance-by": {
+                "field": "grade",
+                "map": {
+                  "exact": "measured"
+                }
+              },
+              "x-mengos-warrants": [
+                "value"
+              ],
+              "properties": {
+                "reason": {
+                  "type": "string",
+                  "x-mengos-provenance": "echo"
+                }
+              }
             },
             "versions": {
-              "type": "object"
+              "type": "object",
+              "x-mengos-provenance": "echo"
             },
             "assumptions": {
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "x-mengos-provenance": "inferred",
+              "x-mengos-warrants": []
             },
             "split": {
               "type": "object"
@@ -563,10 +667,12 @@
                   "type": "object"
                 },
                 "outside": {
-                  "type": "string"
+                  "type": "string",
+                  "x-mengos-provenance": "echo"
                 },
                 "note": {
-                  "type": "string"
+                  "type": "string",
+                  "x-mengos-provenance": "echo"
                 }
               }
             }
@@ -578,7 +684,7 @@
           "verdict_eq_established"
         ]
       },
-      "version": "4359c2cacde1cb10"
+      "version": "10e9f2d425608713"
     },
     {
       "tool_id": "mathdisc.reach",
@@ -665,6 +771,13 @@
         },
         "output_schema": {
           "type": "object",
+          "x-mengos-provenance": "inferred",
+          "x-mengos-provenance-by": {
+            "field": "/evidence/grade",
+            "map": {
+              "exact": "measured"
+            }
+          },
           "additionalProperties": false,
           "required": [
             "verdict",
@@ -680,22 +793,59 @@
                 "refuted",
                 "undetermined",
                 "rejected"
+              ],
+              "x-mengos-provenance-by": {
+                "field": "#/evidence/grade",
+                "map": {
+                  "exact": "measured"
+                }
+              },
+              "x-mengos-warrants": [
+                "compare",
+                "value"
               ]
             },
             "method_complete": {
-              "type": "boolean"
+              "type": "boolean",
+              "x-mengos-provenance-by": {
+                "field": "#/evidence/grade",
+                "map": {
+                  "exact": "measured"
+                }
+              },
+              "x-mengos-warrants": [
+                "value"
+              ]
             },
             "evidence": {
-              "type": "object"
+              "type": "object",
+              "x-mengos-provenance-by": {
+                "field": "grade",
+                "map": {
+                  "exact": "measured"
+                }
+              },
+              "x-mengos-warrants": [
+                "value"
+              ],
+              "properties": {
+                "reason": {
+                  "type": "string",
+                  "x-mengos-provenance": "echo"
+                }
+              }
             },
             "versions": {
-              "type": "object"
+              "type": "object",
+              "x-mengos-provenance": "echo"
             },
             "assumptions": {
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "x-mengos-provenance": "inferred",
+              "x-mengos-warrants": []
             },
             "split": {
               "type": "object"
@@ -726,10 +876,12 @@
                   "type": "object"
                 },
                 "outside": {
-                  "type": "string"
+                  "type": "string",
+                  "x-mengos-provenance": "echo"
                 },
                 "note": {
-                  "type": "string"
+                  "type": "string",
+                  "x-mengos-provenance": "echo"
                 }
               }
             }
@@ -742,7 +894,7 @@
           "verdict_eq_established"
         ]
       },
-      "version": "4359c2cacde1cb10"
+      "version": "10e9f2d425608713"
     },
     {
       "tool_id": "mathdisc.counterexample",
@@ -830,6 +982,13 @@
         },
         "output_schema": {
           "type": "object",
+          "x-mengos-provenance": "inferred",
+          "x-mengos-provenance-by": {
+            "field": "verdict",
+            "map": {
+              "refuted": "measured"
+            }
+          },
           "additionalProperties": false,
           "required": [
             "verdict",
@@ -845,22 +1004,59 @@
                 "refuted",
                 "undetermined",
                 "rejected"
+              ],
+              "x-mengos-provenance-by": {
+                "field": "#/verdict",
+                "map": {
+                  "refuted": "measured"
+                }
+              },
+              "x-mengos-warrants": [
+                "compare",
+                "value"
               ]
             },
             "method_complete": {
-              "type": "boolean"
+              "type": "boolean",
+              "x-mengos-provenance-by": {
+                "field": "#/verdict",
+                "map": {
+                  "refuted": "measured"
+                }
+              },
+              "x-mengos-warrants": [
+                "value"
+              ]
             },
             "evidence": {
-              "type": "object"
+              "type": "object",
+              "x-mengos-provenance-by": {
+                "field": "grade",
+                "map": {
+                  "verified_on_data": "measured"
+                }
+              },
+              "x-mengos-warrants": [
+                "value"
+              ],
+              "properties": {
+                "reason": {
+                  "type": "string",
+                  "x-mengos-provenance": "echo"
+                }
+              }
             },
             "versions": {
-              "type": "object"
+              "type": "object",
+              "x-mengos-provenance": "echo"
             },
             "assumptions": {
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "x-mengos-provenance": "inferred",
+              "x-mengos-warrants": []
             },
             "split": {
               "type": "object"
@@ -891,10 +1087,12 @@
                   "type": "object"
                 },
                 "outside": {
-                  "type": "string"
+                  "type": "string",
+                  "x-mengos-provenance": "echo"
                 },
                 "note": {
-                  "type": "string"
+                  "type": "string",
+                  "x-mengos-provenance": "echo"
                 }
               }
             }
@@ -906,7 +1104,7 @@
           "verdict_eq_refuted"
         ]
       },
-      "version": "4359c2cacde1cb10"
+      "version": "10e9f2d425608713"
     },
     {
       "tool_id": "mathdisc.solve_closed",
@@ -1011,6 +1209,7 @@
         },
         "output_schema": {
           "type": "object",
+          "x-mengos-provenance": "inferred",
           "additionalProperties": false,
           "required": [
             "solvable",
@@ -1019,21 +1218,26 @@
           ],
           "properties": {
             "solvable": {
-              "type": "boolean"
+              "type": "boolean",
+              "x-mengos-provenance": "inferred",
+              "x-mengos-warrants": []
             },
             "expr": {
               "type": [
                 "string",
                 "null"
-              ]
+              ],
+              "x-mengos-provenance": "inferred",
+              "x-mengos-warrants": []
             },
             "proof": {
-              "type": "string"
+              "type": "string",
+              "x-mengos-provenance": "echo"
             }
           }
         }
       },
-      "version": "4359c2cacde1cb10"
+      "version": "10e9f2d425608713"
     },
     {
       "tool_id": "mathdisc.discover",
@@ -1226,6 +1430,7 @@
         },
         "output_schema": {
           "type": "object",
+          "x-mengos-provenance": "inferred",
           "additionalProperties": false,
           "required": [
             "stop_reason",
@@ -1247,7 +1452,9 @@
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "x-mengos-provenance": "inferred",
+              "x-mengos-warrants": []
             },
             "assumptions": {
               "type": "array",
@@ -1269,6 +1476,7 @@
             },
             "cost": {
               "type": "object",
+              "x-mengos-provenance": "echo",
               "properties": {
                 "rounds": {
                   "type": [
@@ -1319,7 +1527,7 @@
           }
         }
       },
-      "version": "4359c2cacde1cb10"
+      "version": "10e9f2d425608713"
     }
   ]
 }

@@ -1,4 +1,9 @@
-# document · 通用长文包 2.6.0
+# document · 通用长文包 2.6.1
+
+> 2.6.1（17 TL-30h 担保范围声明；以 2.6.0 为底；未认证、未入册）：只补显式担保范围，来源声明与判级不变。
+> ① 量出处都写 `"x-mengos-warrants": ["value"]`（与缺省相同；证据门只认写过担保范围的工具为新契约，见 mengosv2 evidence/meaning.ts）：doc.build 的 `stats`、`outline` 下 `words` 与 `words_total`、`trace` 下 `covered`；三件的 `files` 下 `bytes`、`sha256`。
+> ② doc.check：根上照旧写量出（不带担保，TL-30h 禁写在根上）；原继承根上的 `covered`、`gaps`、`checks` 下 `actual`、`where` 改为本节点显式量出并写担保（判级不变）；`verdict`、`checks` 下 `verdict` 两层照旧不写任何关键字（verify 指着 /verdict，认证不认），继承根上的量出，担保走缺省 value。
+> 验收在 `tests/test_warrants_261.py`。lock 28af3a8c3e2afdda → dcf360dba2a1dbe2（不含操作表 a5cc95ef629a6629 → bb990a08c209133c），须重新认证与人签。
 
 > 2.6.0（工具契约 v3 第二期，长文这一半；依据 04-v3工具设计方案 4.2 节与第七节 7.1 表、07-第一期施工方案第 3 步，引擎证据门 provenance.ts 已能读）：
 > ① **回执来源声明** `x-mengos-provenance`（只写在 output_schema 上）。doc.build：`stats` 整棵、`outline` 下 `words` 与 `words_total`、`trace` 下 `covered`、`files` 下 `bytes` 与 `sha256` 为量出；`warnings` 写明回显；其余（title、name、doc_sha256、outline 下 heading、blocks、trace 下 req 与 sections）不写，按回显。doc.check：根上写量出（verdict、covered、checks 下 verdict、actual、where），`checks` 下 line、src、kind、expected、reason、note 与 `doc_sha256` 覆盖为回显，`assumptions` 为推断。doc.export：`files` 下 `bytes`、`sha256` 量出，其余回显。`verdict` 那一层不写声明：mengosv2 认证（certify.ts）与 MF-21 用 strict Ajv 编译 predicate 指针处的子 schema，那里没登记新键。字数等是工具对交付物本身数出来的，不写 `x-mengos-derived-from`（入参不标 x-mengos-data，立法者 11-18 裁定 5）。

@@ -685,6 +685,7 @@ PROVENANCE = {
         "": "measured",                               # verdict、checks 下 verdict、actual
         "covered": "echo", "plan_sha256": "echo",
         **{f"checks[].{k}": "echo" for k in ("line", "src", "kind", "expected", "tol", "reason", "note")},
+        "checks[].actual": "measured",                # 2.10.1：原继承根上，改为本节点显式写，以便同节点写担保范围（判级不变）
     },
     "cad.export": {
         "": "echo",                                   # name、plan_sha256；files 下 path、format、role、media_type
@@ -725,6 +726,14 @@ def _node(schema, path):
     return node
 
 
+# 2.10.1（17 TL-30h 担保范围声明；共同说明第 4 条）：量出、查表处显式写 x-mengos-warrants ["value"]（与缺省相同；
+#   证据门只认写过担保范围的工具为新契约）。担保范围与来源声明写在同一节点（引擎在声明所在节点上读）；
+#   回执根上不写（TL-30h 禁写），所以 cad.check 根上的量出与继承它的 verdict、checks 下 verdict 走缺省 value，verdict 两层不写；
+#   按行分流的 features[] 不写（分流节点上的担保对每一种来源都生效，推断的行不该带 value；缺省已是量出 value、推断不担保）。
+W = "x-mengos-warrants"
+WARRANTS = {"measured": ["value"], "lookup": ["value"]}
+
+
 def annotate(schema, table, derived):
     schema = copy.deepcopy(schema)
     for path, src in table.items():
@@ -734,6 +743,8 @@ def annotate(schema, table, derived):
             node.update(src)
         else:
             node[P] = src
+            if path and src in WARRANTS:
+                node[W] = WARRANTS[src]
     for path, ptr in derived.items():
         node = _node(schema, path)
         assert node.get(P) in ("measured", "lookup"), path
@@ -753,7 +764,7 @@ for u in units:
 
 reg = {
     "family": "cad",
-    "family_version": "2.10.0",
+    "family_version": "2.10.1",
     "lock_hash": "",
     "note": "字段严格按 kernel-spec 17 章 TL-6；族名在顶层 family，由引擎下发到各件。cost 的 latency 与 timeout 单位为毫秒，price 为每次调用的平台计价单位。"
             "入参写法写在 signature.input_schema 的 description 里；选择金样（TL-12 ⑥）是认证材料，在 selection_cases.json。"

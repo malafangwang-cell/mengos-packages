@@ -166,7 +166,11 @@ NAME = {"type": "string", "pattern": "^[^/\\\\.:*?\"<>|\\s]{1,64}$", "descriptio
 # 回显 echo：把入参抄回来，或工具给的提醒、原因（诊断不当证据，04 4.2 第 5 条）。推断 inferred：核对的前提假设。
 # 核验工具的根上写量出、回显字段逐个覆盖，verdict 一层不写：引擎认证与 MF-21 用 strict Ajv 编译 /verdict 处的子 schema，
 # 那里只登记了 x-mengos-ref 等旧键，写上新键会报 unknown keyword。
-MEASURED = {"x-mengos-provenance": "measured"}
+# 2.6.1（17 TL-30h 担保范围声明；共同说明第 4 条）：量出处显式写 x-mengos-warrants ["value"]（与缺省相同；证据门只认写过担保范围的
+#   工具为新契约）。担保范围与来源声明写在同一节点（引擎在声明所在节点上读），回执根上不写（TL-30h 禁写）：doc.check 根上用
+#   ROOT_MEASURED（不带担保），原继承根上的 covered、checks 下 actual、where、gaps 改为本节点显式量出并写担保（判级不变）；verdict 两层不写。
+MEASURED = {"x-mengos-provenance": "measured", "x-mengos-warrants": ["value"]}
+ROOT_MEASURED = {"x-mengos-provenance": "measured"}
 ECHO = {"x-mengos-provenance": "echo"}
 INFERRED = {"x-mengos-provenance": "inferred"}
 
@@ -198,8 +202,8 @@ TRACE = {"type": "array", "items": {"type": "object", "required": ["req", "prior
                                                    "covered": {"type": "boolean", **MEASURED}}}}
 CHECK = {"type": "object", "required": ["line", "src", "kind", "verdict"],
          "properties": {"line": {"type": "integer", **ECHO}, "src": {"type": "string", **ECHO}, "kind": {"type": "string", **ECHO},
-                        "verdict": {"enum": ["pass", "fail", "unknown"]}, "expected": {**ECHO}, "actual": {},
-                        "where": {"type": "array", "items": {"type": "string"}}, "reason": {"type": "string", **ECHO},
+                        "verdict": {"enum": ["pass", "fail", "unknown"]}, "expected": {**ECHO}, "actual": {**MEASURED},
+                        "where": {"type": "array", **MEASURED, "items": {"type": "string"}}, "reason": {"type": "string", **ECHO},
                         "note": {"type": "string", **ECHO}}}
 
 BLOCKS = {"type": "array", "items": {
@@ -301,14 +305,14 @@ units = [
                                "有没有空节、“待补”之类的占位和失效的图表引用。每条给出 pass / fail / unknown 与原因，并给总判定。",
                 "properties": {"doc": DOC, "expect": {"type": "string", "maxLength": 20000, "description": EXPECT_DESC}}},
             "output_schema": {
-                "type": "object", "additionalProperties": False, **MEASURED,
+                "type": "object", "additionalProperties": False, **ROOT_MEASURED,
                 "required": ["verdict", "covered", "checks", "doc_sha256"],
                 "properties": {"verdict": {"enum": ["pass", "fail", "unknown"]},
-                               "covered": {"type": "boolean", "description": "verdict 为 unknown 时为 false（TL-22 覆盖范围外）"},
+                               "covered": {"type": "boolean", **MEASURED, "description": "verdict 为 unknown 时为 false（TL-22 覆盖范围外）"},
                                "checks": {"type": "array", "items": CHECK}, "doc_sha256": {**SHA, **ECHO},
                                "assumptions": {"type": "array", **INFERRED, "items": {"type": "string"}},
                                # 2.6.0：文档声明的缺项（量出：交付物里声明了哪几条；label 是交付时的编号写法）
-                               "gaps": {"type": "array", "items": {
+                               "gaps": {"type": "array", **MEASURED, "items": {
                                    "type": "object", "required": ["id", "label", "text", "source", "sections"],
                                    "properties": {"id": {"type": "string"}, "label": {"type": "string"},
                                                   "text": {"type": "string"}, "source": {"type": "string"},
@@ -414,7 +418,7 @@ for u in units:
 
 reg = {
     "family": "document",
-    "family_version": "2.6.0",
+    "family_version": "2.6.1",
     "lock_hash": "",
     "note": "字段严格按 kernel-spec 17 章 TL-6；族名在顶层 family，由引擎下发到各件。cost 的 latency 与 timeout 单位为毫秒，price 为每次调用的平台计价单位。"
             "选择金样（TL-12 ⑥）是认证材料，在 selection_cases.json。类型由本包的 mengos-package.json 声明、经安装器入册（TL-25）；"
