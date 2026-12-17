@@ -1,4 +1,15 @@
-# mathdisc 1.2.1 · 数学核对与发现工具包
+# mathdisc 1.3.0 · 数学核对与发现工具包
+
+> 1.3.0（工具契约 v3：回执来源声明与担保范围；04-v3工具设计方案 4.2，17 TL-30h；设计线 2026-12-17 13:05“mathdisc 按自标等级”）：七件工具的 output_schema 写 `x-mengos-provenance`、`x-mengos-provenance-by`、`x-mengos-warrants`，证据门按声明判，不再走 receipt-map 的旧兜底（`mathLevel`）。执行体、给模型看的说明一字未改。
+> - identity：根上 `x-mengos-provenance-by {"field": "/evidence/grade", "map": {"proven_symbolic": "measured"}}`（行内 JSON 指针，引擎正在加支持），其余等级落到根上的 `inferred`。
+> - reach、recurrence：根上按 `/evidence/grade` 分流，`exact` ⟹ 量出；其余推断。
+> - counterexample：根上按 `verdict` 分流，`refuted` ⟹ 量出；`rejected`、`undetermined` 推断。
+> - formula、solve_closed、discover：整件推断。
+> - 四件分流的工具在 `evidence` 节点上再写一次同一条件的分流（`grade` 字段；counterexample 用 `verified_on_data`，与 refuted 同一条件），并显式写担保 `["value"]`。
+> - 诊断记回显：`evidence.reason`、`validity.outside`、`validity.note`、solve_closed 的 `proof`；运行库版本 `versions`、discover 的 `cost` 记回显；`assumptions` 推断，显式担保空。
+> - 担保范围：量出处担保 value。verdict（恒等成立或不成立、递推逐项复现、算式等于目标、见证处不是素数）判断应担保 `["compare", "value"]`，不担保 `derive`——这些结论是程序把两边算出来比过的（两式之差化简为零、精确值与目标相等、逐项相等、素性判定为假且给出因子），属“比较”；而 07 JD-35 (5) 规定推出类的结论没有证据担保、一律记推断，写 derive 不起作用。但现引擎在声明所在节点上读担保范围，而 verdict 的来源来自根上的分流，根上又不许写担保范围（TL-30h、warrants-decl.ts），所以 verdict、method_complete 这一版只能走缺省（量出 ⟹ value，推断 ⟹ 不担保），compare 写不上去，送签（要引擎允许分流节点的担保写在根上，或允许叶子上的分流按根取字段）。
+> - 与现兜底的差别（逐处列在 `tests/test_130_provenance.py` 的 CHANGED）：reach、recurrence 的 exact 一路由推断抬到有证；counterexample 的 refuted 一路由推断抬到有证（现兜底“refuted 带见证给有证”那一支在 grade 是串时走不到，counterex.py 总写 grade，所以现在实际是推断）；identity proven_symbolic 一路里 `evidence.reason`、`versions`、`assumptions`（这一路为空）由有证降到推断。引擎认行内指针之前，identity、reach、recurrence 根上的分流取不到，verdict 等落到推断（evidence 子树按自己的 grade 照样量出）。
+> registration 改了（`family_version` 1.3.0），lock 变（4359c2cacde1cb10 → f8e6e8cd088de253），须重新认证与人签。验收在 `tests/test_130_provenance.py`。
 
 > 1.2.1（执行令 2026-11-10 §四 P1/P2）：`mathdisc.discover` 的输入类型改为“或”：`in_types: []`、`in_any: [math_table, math_sequence]`——它收一张数据表或一串数列，有一样即可（与 calc.algebra、cad.export 同一写法）。按旧形状两个类型会被读成“都要”。`mathdisc.formula`（`[math_relation, math_table]`）与 `mathdisc.recurrence`（`[math_relation, math_sequence]`）两样都要，不变。discover 的 `non_goals` 加一句“不做求和、平均这类已知算法的计算，那是 calc 的事”（只在登记资产里，不渲染给模型）。工具代码未改；registration 改了，lock 变（d47f318d18c30c2d → 4359c2cacde1cb10；本包七件共用一个 lock，七件 version 同变），须重新认证。包内测试与金样全过。
 
