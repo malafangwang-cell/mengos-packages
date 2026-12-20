@@ -45,3 +45,4 @@ mengos 工具包源码仓库。每个子目录是一个包：`cad`、`document`�
 这里登记已经定下、但不为它单独出版的改动。升版时照做，做完从这里删去。不在各包目录里登记：包目录里任何文件一改，content_hash 就变，要重新出包。
 
 - **table**：`tests/test_230.py::test_input_schemas_equal_2_2_0_key_by_key` 在现行 main 上就不过（2026-12-20 接 CI 时发现）。它拿 `git show main:table/registration.json` 和当前登记比，只对当前一侧剥掉 2.5.0 的改动；main 早已是同一版，两边一样时反而不等。下一版 table 改成和固定的旧版登记比，或删去这条已过时的对比。在那之前 CI 的 table 一格是红的，改 table 的 PR 看这一条之外的结果。
+- **subcontract-bom**：配现行 table（2.9.0）跑回放用例时有 2 条不过（2026-12-20 接 CI 时发现；之前因为没装 table 的依赖，一直被跳过或报导入错误）：`test_r21_tier_check_one_piece_upright_not_evaluable`（缺上立柱高时期望 fail，现为 pass）、`test_e2_human_who_when_may_be_all_empty`（不声明空列期望 fail，现为 pass）。要么是 table 的 table.check 行为变了，要么是用例过时，下一版 subcontract-bom 或 table 时查清。在那之前 CI 的 subcontract-bom 一格是红的。

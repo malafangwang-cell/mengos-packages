@@ -97,7 +97,19 @@ def check(pkg: str):
             env["PYTHONDONTWRITEBYTECODE"] = "1"
             _run(["uv", "sync", "--frozen", "--quiet"], root, env)
             if (root / "tests").is_dir():
-                _run(["uv", "run", "--frozen", "--with", "pytest", "python", "-m", "pytest", "tests", "-q", "--tb=short",
+                # 规范包的回放用例要用它所配的工具包 (清单 "for"，如 subcontract-bom 配 table) 的源码与依赖：
+                # 源码按包仓布局从 ../<包> 找，依赖从那个包的 uv.lock 导出后一并装进本次运行环境
+                extra = []
+                manifest = json.loads((root / "mengos-package.json").read_text(encoding="utf-8"))
+                for dep in manifest.get("for", []):
+                    if (REPO / dep / "uv.lock").is_file():
+                        req = tmp / f"req-{dep}.txt"
+                        out = subprocess.run(["uv", "export", "--frozen", "--no-hashes", "--no-dev", "--no-emit-project",
+                                              "--project", str(REPO / dep), "-o", str(req), "--quiet"], env=env)
+                        if out.returncode != 0:
+                            raise CheckError(f"导出 {dep} 的依赖失败")
+                        extra += ["--with-requirements", str(req)]
+                _run(["uv", "run", "--frozen", "--with", "pytest", *extra, "python", "-m", "pytest", "tests", "-q", "--tb=short",
                       "-p", "no:cacheprovider"], root, env)
             if (root / "tools" / "run_golden.py").is_file():
                 _run(["uv", "run", "--frozen", "python", "tools/run_golden.py"], root, env)
