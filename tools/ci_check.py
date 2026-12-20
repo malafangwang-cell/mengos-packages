@@ -25,6 +25,9 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 LOCK = json.loads((REPO / "prompts.lock.json").read_text(encoding="utf-8"))
+# 已决定撤下、CI 不再核对的包: 负责人 2026-12-17 14:18 定撤下 pick、count, 连同 subcontract-bom 与它的通用包
+# (mengosv2 docs/alignment/v3/设计/法典修订/修订稿-退出旧兜底-其余工具写来源声明-2026-12-17.md 第 3、129 行)。
+RETIRED = {"subcontract-bom", "subcontract-bom-generic"}
 SKIP_DIRS = {".venv", "__pycache__", ".pytest_cache", "__MACOSX"}   # 与包内 make_package.py 同一口径
 SKIP_FILES = {".DS_Store"}
 
@@ -45,7 +48,8 @@ class CheckError(Exception):
 
 def packages() -> list[str]:
     return sorted(p.name for p in REPO.iterdir()
-                  if p.is_dir() and (p / "mengos-package.json").is_file() and p.name not in LOCK["packages"])
+                  if p.is_dir() and (p / "mengos-package.json").is_file() and p.name not in LOCK["packages"]
+                  and p.name not in RETIRED)
 
 
 def _ignore(_dir, names):
@@ -81,6 +85,8 @@ def _verify(root: Path):
 def check(pkg: str):
     if pkg in LOCK["packages"]:
         raise CheckError(f"{pkg} 带私有提示词，CI 不核对；请在有私有仓库副本的机器上用 tools/pkgbuild.py")
+    if pkg in RETIRED:
+        raise CheckError(f"{pkg} 已决定撤下（负责人 2026-12-17 14:18），CI 不再核对")
     if pkg not in packages():
         raise CheckError(f"{pkg} 不是本仓库的包目录")
     tmp = Path(tempfile.mkdtemp(prefix="mengos-ci-check-"))

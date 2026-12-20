@@ -38,6 +38,7 @@ mengos 工具包源码仓库。每个子目录是一个包：`cad`、`document`�
 `.github/workflows/ci.yml`：PR 和推送到 main 时，对改动到的包跑 `python tools/ci_check.py check <包>`（content_hash、lock_hash 与登记一致；`uv sync --frozen` 后跑 pytest 和金样）。改了 `tools/`、`prompts.lock.json` 或工作流则全部包都跑。本仓库公开，用标准 runner 不计费。
 
 - **带提示词的包（现为 mathdisc）不在 CI 里核对**（负责人 2026-12-20 定：CI 先不读私有仓库），改它时照旧在有私有仓库副本的机器上用 `tools/pkgbuild.py test mathdisc`。
+- **已决定撤下的包不在 CI 里核对**：subcontract-bom 与 subcontract-bom-generic（负责人 2026-12-17 14:18 定撤下 pick、count，连同这两个规范包）。
 - 本地跑法同 CI：`python tools/ci_check.py list` 列包，`python tools/ci_check.py check table` 核一个包。
 
 ## 待办（下一次升版时一起做）
@@ -45,4 +46,3 @@ mengos 工具包源码仓库。每个子目录是一个包：`cad`、`document`�
 这里登记已经定下、但不为它单独出版的改动。升版时照做，做完从这里删去。不在各包目录里登记：包目录里任何文件一改，content_hash 就变，要重新出包。
 
 - **table**：`tests/test_230.py::test_input_schemas_equal_2_2_0_key_by_key` 在现行 main 上就不过（2026-12-20 接 CI 时发现）。它拿 `git show main:table/registration.json` 和当前登记比，只对当前一侧剥掉 2.5.0 的改动；main 早已是同一版，两边一样时反而不等。下一版 table 改成和固定的旧版登记比，或删去这条已过时的对比。在那之前 CI 的 table 一格是红的，改 table 的 PR 看这一条之外的结果。
-- **subcontract-bom**：配现行 table（2.9.0）跑回放用例时有 2 条不过（2026-12-20 接 CI 时发现；之前因为没装 table 的依赖，一直被跳过或报导入错误）：`test_r21_tier_check_one_piece_upright_not_evaluable`（缺上立柱高时期望 fail，现为 pass）、`test_e2_human_who_when_may_be_all_empty`（不声明空列期望 fail，现为 pass）。要么是 table 的 table.check 行为变了，要么是用例过时，下一版 subcontract-bom 或 table 时查清。在那之前 CI 的 subcontract-bom 一格是红的。
