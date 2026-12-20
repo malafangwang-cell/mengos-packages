@@ -25,6 +25,64 @@ RECEIPT = {
     },
 }
 
+# 1.3.0（工具契约 v3：回执来源声明与担保范围；04-v3工具设计方案 4.2，17 TL-30h；设计线 2026-12-17 13:05 归类答复“mathdisc 按自标等级”）。
+#   六种来源本包用到四种：measured（量出）、inferred（推断）、echo（回显）；没有查表、人补、缺项。
+#   - identity：根上按 /evidence/grade 分流（行内 JSON 指针，引擎正在加支持），proven_symbolic ⟹ 量出，其余落到根上的推断；
+#   - reach、recurrence：同样按 /evidence/grade 分流，exact ⟹ 量出（相对旧兜底是抬级，送签）；
+#   - counterexample：按 verdict 分流，refuted ⟹ 量出；
+#   - formula、solve_closed、discover：推断。
+#   诊断（evidence 的 reason、validity 的 outside、note，solve_closed 的 proof）记回显；versions 是运行库版本，记回显；assumptions 记推断。
+#   担保范围（x-mengos-warrants）只能与来源声明写在同一节点（引擎在声明所在节点上读），且不能写在根上（TL-30h、warrants-decl.ts）。
+#   显式担保写在 evidence 节点上（同一条件的分流：evidence 自己的 grade 字段），担保 value；assumptions 等推断处显式写空。
+# 1.3.0 修订（设计线 2026-12-17 13:48；未发版，仍为 1.3.0）：verdict、method_complete 叶子上写分流，field 以 "#/" 开头从回执根取值
+#   （mengosv2 引擎 provenance v1.7.0 支持），map 同根上的；叶子照常写担保：verdict ["compare", "value"]，method_complete ["value"]。
+#   根上原有的分流保留（split、validity 等其余字段靠它，删了判级要变）；叶子的 map 与根上同条件，判级不变，只多了显式担保。
+PROV, BY, WAR = "x-mengos-provenance", "x-mengos-provenance-by", "x-mengos-warrants"
+VERDICT_WARRANTS = ["compare", "value"]   # 判断：恒等、递推复现、算式等于目标、见证处不是素数（理由见 README 1.3.0 一节）
+COMPLETE_WARRANTS = ["value"]
+
+
+def receipt(root_by=None, evidence_by=None, leaf_by=None):
+    """按 RECEIPT 生成一件工具的回执 schema 并写上来源声明。root_by、evidence_by、leaf_by 为 (字段, {值: 来源})；都不给 ⟹ 整件推断。
+    leaf_by 写在 verdict、method_complete 叶子上，字段以 "#/" 开头（从回执根取值）。"""
+    r = json.loads(json.dumps(RECEIPT))
+    out = {"type": r.pop("type"), PROV: "inferred"}
+    if root_by is not None:
+        out[BY] = {"field": root_by[0], "map": root_by[1]}
+    out.update(r)
+    pr = out["properties"]
+    ev = {"type": "object"}
+    if evidence_by is not None:
+        ev.update({BY: {"field": evidence_by[0], "map": evidence_by[1]}, WAR: ["value"]})
+    ev["properties"] = {"reason": {"type": "string", PROV: "echo"}}
+    pr["evidence"] = ev
+    pr["versions"] = {"type": "object", PROV: "echo"}
+    pr["assumptions"] = {**pr["assumptions"], PROV: "inferred", WAR: []}
+    if root_by is None:
+        pr["verdict"] = {**pr["verdict"], PROV: "inferred", WAR: []}
+    if leaf_by is not None:
+        by = {"field": leaf_by[0], "map": leaf_by[1]}
+        pr["verdict"] = {**pr["verdict"], BY: by, WAR: VERDICT_WARRANTS}
+        pr["method_complete"] = {**pr["method_complete"], BY: dict(by), WAR: COMPLETE_WARRANTS}
+    va = pr["validity"]["properties"]
+    va["outside"] = {**va["outside"], PROV: "echo"}
+    va["note"] = {**va["note"], PROV: "echo"}
+    return out
+
+
+GRADE_PROVEN = ("/evidence/grade", {"proven_symbolic": "measured"})
+GRADE_EXACT = ("/evidence/grade", {"exact": "measured"})
+LEAF_PROVEN = ("#/evidence/grade", {"proven_symbolic": "measured"})
+LEAF_EXACT = ("#/evidence/grade", {"exact": "measured"})
+IDENTITY_RECEIPT = receipt(GRADE_PROVEN, ("grade", {"proven_symbolic": "measured"}), LEAF_PROVEN)
+REACH_RECEIPT = receipt(GRADE_EXACT, ("grade", {"exact": "measured"}), LEAF_EXACT)
+RECURRENCE_RECEIPT = receipt(GRADE_EXACT, ("grade", {"exact": "measured"}), LEAF_EXACT)
+# counterexample：verdict refuted ⟺ evidence.grade verified_on_data（counterex.py 只在 refuted 时写这一档；rejected、undetermined 写 none），
+#   evidence 节点看不到上层的 verdict，用同一条件的 grade 分流
+COUNTEREXAMPLE_RECEIPT = receipt(("verdict", {"refuted": "measured"}), ("grade", {"verified_on_data": "measured"}),
+                                 ("#/verdict", {"refuted": "measured"}))
+FORMULA_RECEIPT = receipt()
+
 COST = {"latency": 500, "price": 0, "timeout": 30000}
 
 
@@ -54,7 +112,7 @@ UNITS = [
               "rhs": {"type": "string", "minLength": 1, "maxLength": 2000, "description": "rhs：右边的表达式，写法同 lhs。"},
               "digits": {"type": "integer", "minimum": 16, "maximum": 2000, "description": "digits：数值比对的十进制位数，缺省 50。"},
               "try_symbolic": {"type": "boolean", "description": "try_symbolic：先做符号判定，缺省 true。"}}},
-         RECEIPT, {"lhs": "(a+b)**2", "rhs": "a**2+2*a*b+b**2"},
+         IDENTITY_RECEIPT, {"lhs": "(a+b)**2", "rhs": "a**2+2*a*b+b**2"},
          {"verdicts": ["established", "refuted", "undetermined"], "digits": [16, 2000],
           "proof_grades": ["proven_symbolic", "verified@N"], "zero_model_calls": True},
          [{"input": "核验 (a+b)² 与 a²+2ab+b² 是否相等", "output": "established，proven_symbolic（多项式范围内符号判定）"},
@@ -74,7 +132,7 @@ UNITS = [
               "holdout_ratio": {"type": "number", "minimum": 0.1, "maximum": 0.5, "description": "holdout_ratio：末尾留作盲测的行所占比例，缺省 0.25。"},
               "k_max": {"type": "integer", "minimum": 0, "maximum": 8, "description": "k_max：参数个数上限；超出时回执为 rejected。"},
               "seed": {"type": "integer", "description": "seed：拟合的随机种子，缺省 0；同输入同种子同结果。"}}},
-         RECEIPT, {"form": "c1*x**c2", "columns": {"x": [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4], "y": [0.354, 1.002, 1.844, 2.842, 3.972, 5.218, 6.566, 8.007]}},
+         FORMULA_RECEIPT, {"form": "c1*x**c2", "columns": {"x": [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4], "y": [0.354, 1.002, 1.844, 2.842, 3.972, 5.218, 6.566, 8.007]}},
          {"verdicts": ["established", "refuted", "rejected", "undetermined"], "rows": [4, 2000], "variables": [1, 8],
           "proof_grades": ["verified_on_data"], "deterministic_given_seed": True},
          [{"input": "这组行星数据符不符合 T = c1·a^c2", "output": "established，c2≈1.5，适用范围：拟合用的 a 的取值区间与保留行区间；区间外是外推，可信度随距离下降"},
@@ -92,7 +150,7 @@ UNITS = [
                         "description": "known：已知项 a[1], a[2], …，都是整数（下标从 1 起）。前若干项作种子，个数等于 relation 回看的最大步数。"},
               "holdout": {"type": "array", "maxItems": 50, "items": {"type": "integer"},
                           "description": "holdout：紧接已知项之后的保留项（整数），用来盲测。"}}},
-         RECEIPT, {"relation": "a[n-1]*n", "known": [1, 2, 6, 24, 120], "holdout": [720, 5040]},
+         RECURRENCE_RECEIPT, {"relation": "a[n-1]*n", "known": [1, 2, 6, 24, 120], "holdout": [720, 5040]},
          {"verdicts": ["established", "refuted"], "exact_arithmetic": True, "proof_grades": ["exact"]},
          [{"input": "1, 2, 6, 24, 120 是不是满足 a[n] = n·a[n-1]", "output": "established，保留项 720、5040 也对上，适用范围：已核验到第 7 项"},
           {"input": "1, 2, 4, 8 之后是 15、32，a[n] = 2a[n-1] 成立吗", "output": "refuted，第 5 项不符"},
@@ -106,7 +164,7 @@ UNITS = [
               "expr": {"type": "string", "minLength": 1, "maxLength": 1000,
                        "description": "expr：由整数、+ - * /、**（整数指数）、括号写成的算式，也可以用 factorial(n) 与完全平方数的 sqrt；例 8/(3-8/3)。"},
               "target": {"description": "target：目标值，整数或 'p/q' 形式的分数。", "oneOf": [{"type": "integer"}, {"type": "string", "pattern": "^-?[0-9]+(/[0-9]+)?$"}]}}},
-         RECEIPT, {"expr": "8/(3-8/3)", "target": 24},
+         REACH_RECEIPT, {"expr": "8/(3-8/3)", "target": 24},
          {"verdicts": ["established", "refuted"], "exact_arithmetic": True},
          [{"input": "8/(3-8/3) 是不是等于 24", "output": "established，值为 24"},
           {"input": "3×8 等于 25 吗", "output": "refuted，值为 24"},
@@ -121,7 +179,7 @@ UNITS = [
                              "description": "conjecture：猜想，写成 isprime(<整数表达式>)，意为“对所有取值，括号里都是素数”。整数表达式由整数、变量、+ - * **、能整除的 /、factorial 写成。例：isprime(2**(2**n)+1)。"},
               "witness": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "integer"},
                           "description": "witness：候选反例，变量名到整数的取值，例 {\"n\": 5}。"}}},
-         RECEIPT, {"conjecture": "isprime(2**(2**n)+1)", "witness": {"n": 5}},
+         COUNTEREXAMPLE_RECEIPT, {"conjecture": "isprime(2**(2**n)+1)", "witness": {"n": 5}},
          {"verdicts": ["refuted", "rejected"], "predicates": ["isprime"]},
          [{"input": "n=5 是不是“2^(2^n)+1 都是素数”的反例", "output": "refuted，因数含 641"},
           {"input": "n=0 是不是同一猜想的反例", "output": "rejected，3 是素数，这个取值不构成反例"},
@@ -135,8 +193,9 @@ UNITS = [
               "numbers": {"type": "array", "minItems": 1, "maxItems": 6, "items": {"type": "integer"}, "description": "numbers：参与运算的整数，每个恰用一次，至多 6 个。"},
               "ops": {"type": "array", "minItems": 1, "uniqueItems": True, "items": {"enum": ["+", "-", "*", "/"]}, "description": "ops：可用的运算符，缺省四则全用。"},
               "target": {"type": "integer", "description": "target：目标整数。"}}},
-         {"type": "object", "additionalProperties": False, "required": ["solvable", "expr", "proof"],
-          "properties": {"solvable": {"type": "boolean"}, "expr": {"type": ["string", "null"]}, "proof": {"type": "string"}}},
+         {"type": "object", PROV: "inferred", "additionalProperties": False, "required": ["solvable", "expr", "proof"],
+          "properties": {"solvable": {"type": "boolean", PROV: "inferred", WAR: []}, "expr": {"type": ["string", "null"], PROV: "inferred", WAR: []},
+                         "proof": {"type": "string", PROV: "echo"}}},   # 1.3.0：推断；proof 是说明文字，回显
          {"numbers": [3, 3, 8, 8], "target": 24},
          {"max_numbers": 6, "ops": ["+", "-", "*", "/"], "exhaustive": True, "zero_model_calls": True},
          [{"input": "用 3、3、8、8 算出 24", "output": "solvable，8/(3-8/3)"},
@@ -146,14 +205,14 @@ UNITS = [
 ]
 
 DISCOVER_RECEIPT = {
-    "type": "object", "additionalProperties": False,
+    "type": "object", PROV: "inferred", "additionalProperties": False,   # 1.3.0：发现循环交出的是候选，整件推断；cost 回显
     "required": ["stop_reason", "relations", "assumptions", "cost", "relation_receipts"],
     "properties": {
         "stop_reason": {"enum": ["solved", "exhausted", "budget", "undetermined"]},
-        "relations": {"type": "array", "items": {"type": "string"}},
+        "relations": {"type": "array", "items": {"type": "string"}, PROV: "inferred", WAR: []},
         "assumptions": {"type": "array", "items": {"type": "object", "required": ["statement", "source"],
                                                    "properties": {"statement": {"type": "string"}, "source": {"type": "string"}}}},
-        "cost": {"type": "object", "properties": {"rounds": {"type": ["integer", "null"]}, "rho_calls": {"type": ["integer", "null"]}}},
+        "cost": {"type": "object", PROV: "echo", "properties": {"rounds": {"type": ["integer", "null"]}, "rho_calls": {"type": ["integer", "null"]}}},
         "relation_receipts": {"type": "array", "items": {
             "type": "object", "required": ["expr", "verdict", "evidence", "assumptions"],
             "properties": {"expr": {"type": "string"}, "verdict": {"type": "string"}, "evidence": {"type": "object"},
@@ -193,7 +252,7 @@ TYPES_NOTE = {"math_relation": "表达式、公式、递推式或猜想的文字
               "math_sequence": "整数数列", "math_witness": "变量到整数的取值", "math_solution": "封闭求解的结果"}
 
 if __name__ == "__main__":
-    reg = {"family": "mathdisc", "family_version": "1.2.1", "lock_hash": "",
+    reg = {"family": "mathdisc", "family_version": "1.3.0", "lock_hash": "",
            "note": "mathdisc 的七件工具：六件确定性判定（零模型调用，T1）与发现循环 discover（异步、出网调用模型、T3，产物是候选）。代入求值另有计算工具承担，本包不重复登记。",
            "units": UNITS}
     for u in reg["units"]:

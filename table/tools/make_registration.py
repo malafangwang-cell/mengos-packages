@@ -429,9 +429,15 @@ PROV = "x-mengos-provenance"
 MEASURED, ECHO, INFERRED, MISSING = "measured", "echo", "inferred", "missing"
 
 
+# 2.9.1（17 TL-30h 担保范围声明；共同说明第 4 条）：量出处显式写 x-mengos-warrants ["value"]（与缺省相同，证据门只认写过担保范围的工具为新契约）。
+#   担保范围与来源声明写在同一节点（引擎在声明所在节点上读），不写在回执根上（TL-30h 禁写）；table.check 的 verdict 两层不写（认证不认）。
+WAR = "x-mengos-warrants"
+WARRANTS = {MEASURED: ["value"]}
+
+
 def prov(src, schema, **extra):
-    """给一段 schema 加来源声明（不改原对象）。extra 用于 x-mengos-derived-from 等同层关键字。"""
-    out = {**schema, PROV: src}
+    """给一段 schema 加来源声明（不改原对象）。extra 用于 x-mengos-derived-from 等同层关键字。量出处同时写担保范围（2.9.1）。"""
+    out = {**schema, PROV: src, **({WAR: WARRANTS[src]} if src in WARRANTS else {})}
     for k, v in extra.items():
         out["x-mengos-" + k.replace("_", "-")] = v
     return out
@@ -613,18 +619,18 @@ CHECK = {
                            "items": {"type": "object", "required": ["line", "src", "kind", "verdict"], "additionalProperties": False, "properties": {
                     "line": prov(ECHO, {"type": "integer"}), "src": prov(ECHO, {"type": "string"}), "kind": prov(ECHO, {"type": "string"}),
                     "verdict": {"enum": ["pass", "fail", "unknown"]},
-                    "where": {"type": "array", "items": {"type": "string"}},
+                    "where": prov(MEASURED, {"type": "array", "items": {"type": "string"}}),   # 2.9.1：显式量出并写担保（原继承根上）
                     # 2.6.0：按格核对（cell、text）的条目另带（mengosv2 17 TL-21a report.checks 契约）——牵涉的格、恒真、读出量、作者提示
                     "hint": prov(ECHO, {"type": "string"}), "restates": prov(ECHO, {"type": "boolean"}),
                     # 2.6.2（17 TL-21a 条目契约加可选 na）：被核的对象没有数据行，这条这次不适用；verdict 照常给
-                    "na": {"type": "boolean"},
+                    "na": prov(MEASURED, {"type": "boolean"}),   # 2.9.1：显式量出并写担保（原继承根上）
                     "cells": prov(ECHO, {"type": "object", "properties": {"target": POS, "reads": {"type": "array", "items": POS}}}),
                     "inputs": prov(ECHO, {"type": "array", "items": POS})}}},
                 "table_sha256": prov(ECHO, SHA),
                 "summary": prov(ECHO, {"type": "string", "description": "一句话：几条核对项未满足、共几处，核不了、这次不适用的各几条；或适用的核对项都已满足"}),
                 "assumptions": prov(INFERRED, {"type": "array", "items": {"type": "string"}}),
                 # 2.5.3 起：逐条未过项（一句一条，进引擎的残差；mengosv2 17 TL-21a report.pointer）
-                "failed": {"type": "array", "items": {"type": "string"}, "description": CARD_S2_FAILED},
+                "failed": prov(MEASURED, {"type": "array", "items": {"type": "string"}, "description": CARD_S2_FAILED}),   # 2.9.1：显式量出并写担保
                 "files": prov(ECHO, FILES),   # path、role 等回显；bytes、sha256 在 FILES 里另标量出
             },
         },
