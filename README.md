@@ -33,8 +33,15 @@ mengos 工具包源码仓库。每个子目录是一个包：`cad`、`document`�
 - **缺提示词必须报错**：没设 `MENGOS_PACKAGE_PROMPTS_DIR`、私有仓库里缺文件、sha256 不符、工作区里残留提示词副本，脚本都会报错退出（退出码 2）。不会跳过，也不会放占位提示词。
 - **不要在工作区直接跑包内的 `lock.py` 或 `tools/make_package.py`**：包内 `lock.py` 遇到缺文件时按空内容计算，会静默写出错误的 lock hash。这一处留待下一版修复。
 
+## CI（2026-12-20 起）
+
+`.github/workflows/ci.yml`：PR 和推送到 main 时，对改动到的包跑 `python tools/ci_check.py check <包>`（content_hash、lock_hash 与登记一致；`uv sync --frozen` 后跑 pytest 和金样）。改了 `tools/`、`prompts.lock.json` 或工作流则全部包都跑。本仓库公开，用标准 runner 不计费。
+
+- **带提示词的包（现为 mathdisc）不在 CI 里核对**（负责人 2026-12-20 定：CI 先不读私有仓库），改它时照旧在有私有仓库副本的机器上用 `tools/pkgbuild.py test mathdisc`。
+- 本地跑法同 CI：`python tools/ci_check.py list` 列包，`python tools/ci_check.py check table` 核一个包。
+
 ## 待办（下一次升版时一起做）
 
 这里登记已经定下、但不为它单独出版的改动。升版时照做，做完从这里删去。不在各包目录里登记：包目录里任何文件一改，content_hash 就变，要重新出包。
 
-（暂无。document 2.6.0 已照做立法者 2026-11-19 补裁 C2 的两处并从这里删去。）
+- **table**：`tests/test_230.py::test_input_schemas_equal_2_2_0_key_by_key` 在现行 main 上就不过（2026-12-20 接 CI 时发现）。它拿 `git show main:table/registration.json` 和当前登记比，只对当前一侧剥掉 2.5.0 的改动；main 早已是同一版，两边一样时反而不等。下一版 table 改成和固定的旧版登记比，或删去这条已过时的对比。在那之前 CI 的 table 一格是红的，改 table 的 PR 看这一条之外的结果。
