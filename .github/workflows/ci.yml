@@ -1,0 +1,90 @@
+# 工具包 CI · 版本: packages-ci/v1.0.0
+# 负责人 2026-12-20 定: 工具仓库 (公开, 标准 runner 不计费) 加 CI, 先不读私有提示词仓库 mengos-package-prompts。
+# 每个改动到的包跑 tools/ci_check.py check <包>: content_hash / lock_hash 与登记一致, uv sync --frozen 后 pytest tests 与金样。
+# 带提示词的包 (prompts.lock.json 里登记的, 现为 mathdisc) 不在 CI 里核对, 仍按 README 在有私有仓库副本的机器上用 tools/pkgbuild.py。
+# 改了 tools/、prompts.lock.json 或本文件 ⟹ 全部包都跑; workflow_dispatch 也全跑。
+# 草稿 PR 照跑 (每个包只有几分钟, 不分快检全量)。
+name: 工具包 CI
+
+"on":
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  plan:
+    name: 选出要核对的包
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      packages: ${{ steps.pick.outputs.packages }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 按改动路径选包
+        id: pick
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          all="$(python3 tools/ci_check.py list)"
+          base=""
+          if [ "$EVENT_NAME" = "pull_request" ]; then base="$BASE_SHA"
+          elif [ "$EVENT_NAME" = "push" ] && [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then base="$BEFORE"
+          fi
+          if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "没有对比基线 ($EVENT_NAME): 全部包都跑"; echo "packages=$all" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          changed="$(git -c core.quotePath=false diff --name-only "$base" HEAD)"
+          echo "改动文件:"; printf '  %s\n' $changed
+          if printf '%s\n' "$changed" | grep -qE '^(tools/|prompts\.lock\.json$|\.github/)'; then
+            echo "改了共用脚本或工作流: 全部包都跑"; echo "packages=$all" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          picked="$(CHANGED="$changed" ALL="$all" python3 -c 'import json, os; all_ = json.loads(os.environ["ALL"]); tops = {l.split("/", 1)[0] for l in os.environ["CHANGED"].splitlines() if "/" in l}; print(json.dumps(sorted(p for p in all_ if p in tops)))')"
+          echo "要核对的包: $picked"
+          echo "packages=$picked" >> "$GITHUB_OUTPUT"
+
+  check:
+    name: 核对 ${{ matrix.package }}
+    needs: plan
+    if: ${{ needs.plan.outputs.packages != '[]' && needs.plan.outputs.packages != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.plan.outputs.packages) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # 有的包测试用 git show main:… 对比上一版, 要有本地分支 main
+      - name: 本地分支 main
+        run: git rev-parse --verify --quiet refs/heads/main || git branch main origin/main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: ${{ matrix.package }}/uv.lock
+
+      - name: 核对 ${{ matrix.package }} (hash、pytest、金样)
+        run: python tools/ci_check.py check "${{ matrix.package }}"
