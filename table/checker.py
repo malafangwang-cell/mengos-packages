@@ -34,6 +34,24 @@
       每一格要么有值，要么这一行的理由列里有一句“<名>空：<理由>”。只核一列时名不限（2.8.2）；核几列时名要是列名或这一行的名（几列可合写“列A、列B空：……”）；
       写了 because= 时理由要合其中一种样子（“…”代表任意字）。只核有没有、合不合样子，不核说得对不对。
       没过时每格一句，见 RESULT_MISSING。
+
+2.11.0（一条管一组表、一组行，和五种新的核对）：
+  · 表名写成结尾带 * 的（b*）：管 id 以它开头的每一张表（没有 id 的按表名）。sheet=、against=、from=、except= 都能这样写；except= 也能和它一起用。
+      unique 各表合起来查重，别的逐张核；对上的表缺了点名的列算没过。against=、from= 里带 * 的，不把目标表自己算进去。
+      回执这一条带 matched，写对上了哪几张；一张都没对上时标 na，summary 里有一句。
+  · cell、text 的行名里写一个“…”：左边那张表里合样子的每一行各核一遍，右边行名里的“…”换成同一段字。一行都没对上时同上。
+  · rows 可以写 sheet=*，逐张核（没有行的表也核）。
+  · range … int：都是整数；空格不核，整列都空时这条不适用。
+  · filled 列 [min=N]：这一列有值的格不少于 N 个（不写是 1）。
+  · numbered 列 [from=N]：从 N 起（不写是 1）一行加一，一张表一编；空格算没过。
+  · oneof 列 值 值 …：只取这几个值；空格不核。
+  · row 列 = 算式 [tol=T]：每一行拿同一行别的列算一遍，和这一格比；列写标题或 key（标题带斜杠的写 key）。
+      要用的格空着的那一行不核；一行都核不了时这条不适用。各行的格写的就是这个算式时标 restates（同 cell）。
+  · order … only：正好这些列，不许多。
+  · sheet_order 表 表 … [only]：这几张表都在，先后照写的；带 * 的一段里头谁先谁后不管，前后另外点了名的表不算在里头；only 是不许有别的表。
+
+2.11.3（写法乙的条件：锁住的表不许从手写的表取数）：
+  · unread 表 [表 …]：别的表都不从这几张表取数——格公式、列公式里没有引它们的，派生表也不从它们来。这几张表自己怎么引都行。
 """
 from __future__ import annotations
 
@@ -47,7 +65,8 @@ from model import NUMERIC, LocateFail, Table, aggregate, cell_label, dec_str, lo
 from render import display
 
 MAX_LINES = 300
-KINDS = ("columns", "order", "rows", "unique", "nonempty", "range", "total", "sorted", "match", "sum_equal", "optional", "sheets", "result")
+KINDS = ("columns", "order", "rows", "unique", "nonempty", "range", "total", "sorted", "match", "sum_equal", "optional", "sheets", "result",
+         "filled", "numbered", "oneof", "row", "sheet_order", "unread")
 PARAMS = ("min", "max", "sheet", "tol", "sum", "avg", "count", "key", "against", "from", "by", "where", "except", "reason", "because")
 MAX_PROBLEMS = 200
 PLACEHOLDER = re.compile(r"待补|待定|待填|TODO|TBD|XXX|？？|\?\?|…{2,}|\.{6,}", re.IGNORECASE)
@@ -172,6 +191,8 @@ def _parse(src: str, line: int):
     kind, quoted = toks[0]
     if quoted or kind not in KINDS:
         raise ExpectError(f"不认识的核对项：{kind}", line, "可用：" + "、".join(KINDS))
+    if kind == "row":
+        return _parse_row(src, line)
     names, params, flags = [], {}, []
     for text, q in toks[1:]:
         if not q and "=" in text and text.split("=", 1)[0] in PARAMS:
@@ -181,11 +202,157 @@ def _parse(src: str, line: int):
             params[k] = v
         elif not q and kind == "sorted" and text in ("asc", "desc"):
             flags.append(text)
+        elif not q and names and text == FLAGS.get(kind):      # 列名就叫 int、only 的加引号
+            flags.append(text)
         elif not q and kind == "total" and "=" in text and text.split("=", 1)[0] in ("min", "max"):
             params[text.split("=", 1)[0]] = text.split("=", 1)[1]
         else:
             names.append(text)
     return kind, names, params, flags
+
+
+_NAMES_SHEETS = ("sheet_order", "unread")      # 后面依次写的是表名，不是列名；不收 sheet=
+FLAGS = {"range": "int", "order": "only", "sheet_order": "only"}
+ROW_USAGE = "写成：row 列 = 算式 [tol=误差]，算式里写同一行别的列，例如 row 金额 = 数量 * 单价"
+
+
+def _parse_row(src, line):
+    """row 列 = 算式 [tol=] [sheet=] [except=]：参数写在行首或行尾，中间整段是算式。"""
+    params = {}
+
+    def put(m):
+        if m[1] in params:
+            raise ExpectError(f"参数 {m[1]} 写了两次", line)
+        params[m[1]] = m[2]
+    s = src
+    while m := re.match(r"(sheet)=(\S+)\s+", s):
+        put(m)
+        s = s[m.end():]
+    s = s[len("row"):]
+    while m := re.search(r"\s(sheet|except|tol)=(\S+)\s*$", s):
+        put(m)
+        s = s[:m.start()]
+    left, _, expr = s.partition("=")
+    names = [x for x, _q in _tokens(left, line)]
+    if len(names) != 1 or not expr.strip():
+        raise ExpectError("row 的写法不对", line, ROW_USAGE)
+    return "row", names, params, [expr.strip()]
+
+
+# ── 2.11.0：表名结尾带 *，管一组表 ──
+MATCHED_KEY = "matched"              # 回执：这一条实际对上了哪几张表（哪几行）
+UNCHECKED_KEY = "unchecked"          # 回执：对上了却没核到的表（行），和没有对上哪一张表（哪一行）的写法
+UNMATCHED_KEY = "_unmatched"         # 没有对上哪一张表（哪一行）的几个写法（只给 summary 用；回执里不带）
+MAX_MATCHED = 200
+
+
+def _is_glob(spec):
+    return spec is not None and len(spec) > 1 and spec.endswith("*")
+
+
+def _has_glob(spec):
+    return any(_is_glob(x.strip()) for x in (spec or "").split(","))
+
+
+def _glob(t, spec, skip=()):
+    head = _norm_text(spec[:-1])
+    return [sh for sh in t.sheets if id(sh) not in skip and _norm_text(sh.id or sh.name).startswith(head)]
+
+
+def _listed(t, spec, params, tgt=None):
+    """表[,表] → (对上的表, 没有的那张的名字或 None)。带 * 的展开，不收 except= 点名的，也不收目标表自己。"""
+    out, skip = [], _excepted(t, params) | ({id(tgt)} if tgt is not None else set())
+    for x in (y.strip() for y in spec.split(",") if y.strip()):
+        got = _glob(t, x, skip) if _is_glob(x) else [_find_sheet(t, x)[0]]
+        if got == [None]:
+            return out, x
+        out += [sh for sh in got if sh not in out]
+    return out, None
+
+
+def _idle(t, spec, params, tgt=None):
+    """表[,表] 里带 * 而一张表都没对上的那几个写法。"""
+    skip = _excepted(t, params) | ({id(tgt)} if tgt is not None else set())
+    return [x for x in (y.strip() for y in spec.split(",")) if _is_glob(x) and not _glob(t, x, skip)]
+
+
+def _left(res, names, lost=()):
+    """记下没核到的：names 是对上了却没核的表（行），lost 是一张都没对上的写法（summary 里另有一句）。"""
+    left = list(dict.fromkeys([*res.get(UNCHECKED_KEY, []), *names, *lost]))
+    return {**res, **({UNCHECKED_KEY: left[:MAX_MATCHED]} if left else {}), **({UNMATCHED_KEY: list(lost)} if lost else {})}
+
+
+def _nothing(base, *specs):
+    """一张表（一行）都没对上：这次不适用，matched 是空的，summary 里有一句。"""
+    return _left({**base, "verdict": "pass", "na": True, MATCHED_KEY: [], "reason": "、".join(f"“{x}”" for x in specs) + "没有对上"}, (), specs)
+
+
+def _merge(base, parts):
+    """同一条在几张表（几行）上各核一遍的结果并成一条。parts：[(说法, 结果)]；不适用的不计，全都不适用时整条不适用。"""
+    live = [(n, r) for n, r in parts if not r.get("na")]
+    out = _left({**base, "verdict": "pass"}, [x for n, r in parts for x in ([n] if r.get("na") else r.get(UNCHECKED_KEY, []))])
+    if not live:
+        return {**out, "na": True}
+    out["by"] = {n: r["verdict"] for n, r in live}
+    if all(r.get("restates") for _n, r in live):
+        out["restates"] = True
+    at = [p for _n, r in live for c in [r.get("cells") or {}] for p in ([c["target"]] if c.get("target") else []) + c.get("reads", [])]
+    if at:
+        out["cells"] = {"reads": list({(p["sheet"], p["row"], p["col"]): p for p in at}.values())[:MAX_RESULT_CELLS]}
+    bad = [(n, r) for n, r in live if r["verdict"] == "fail"]
+    if not bad:
+        return {**out, "verdict": "unknown" if any(r["verdict"] == "unknown" for _n, r in live) else "pass"}
+    where, texts, count = [], [], 0
+    for n, r in bad:
+        w = [f"{n}/{x}" for x in r["where"]] if r.get("reason") == NO_COLUMNS else r.get("where") or [n]
+        where += w
+        texts += r.get(RESULT_ROWS_KEY) or w
+        act = r.get("actual")
+        count += max(len(w), act if r.get("where") and isinstance(act, int) and not isinstance(act, bool) else 0)
+    out.update(verdict="fail", where=where[:MAX_WHERE], actual=count, reason="；".join(dict.fromkeys(r["reason"] for _n, r in bad if r.get("reason"))) or None,
+               problems=[p for _n, r in bad for p in r.get("problems", [])][:MAX_PROBLEMS])
+    if any(r.get(RESULT_ROWS_KEY) for _n, r in bad):
+        out[RESULT_ROWS_KEY] = texts
+    missing = [r[MISSING_SHEET_KEY] for _n, r in bad if MISSING_SHEET_KEY in r]
+    if missing:
+        out[MISSING_SHEET_KEY] = missing[0]
+    return out
+
+
+def _group(t, line, src, kind, names, params, flags, base):
+    """sheet=b*：unique 合起来查重，别的逐张核。"""
+    hit = _glob(t, params["sheet"], _excepted(t, params))
+    if not hit:
+        return _nothing(base, params["sheet"])
+    base = {**base, MATCHED_KEY: [sh.name for sh in hit][:MAX_MATCHED]}
+    if kind in (*_NA_CONTENT, "match", "sum_equal"):           # 核内容的，没有行的表不计
+        base = _left(base, [sh.name for sh in hit if not sh.rows])
+        hit = [sh for sh in hit if sh.rows]
+        if not hit:
+            return {**base, "verdict": "pass", "na": True}
+    if kind == "unique":
+        if not names:
+            raise ExpectError(f"{kind} 后面要写列名", line)
+        lost = [f"{sh.name}/{n}" for sh in hit for n in _cols(sh, names)[1]]
+        if lost:
+            return {**base, "verdict": "fail", "where": lost, "reason": NO_COLUMNS}
+        idx_of = [(sh, [sh.columns.index(c) for c in _cols(sh, names)[0]]) for sh in hit]
+        void = [sh.name for sh, ix in idx_of if all(_blank(r[j]) for r in sh.rows for j in ix)]       # 键整列空着的，没有可比的
+        res = _unique(_left(base, void), [(sh, ri, r) for sh in hit for ri, r in enumerate(sh.rows)], idx_of, t.lang, skip_empty=True)
+        return {**res, "na": True} if len(void) == len(hit) else res
+    parts = []
+    for sh in hit:
+        p = {**params, "sheet": sh.id or sh.name}
+        if not any(_has_glob(p.get(k)) for k in ("against", "from")):
+            p.pop("except", None)
+        r = _one(t, line, src, kind, names, p, flags)
+        if _not_applicable(t, kind, names, p, flags) or (kind == "range" and r["verdict"] == "unknown"):      # 整列都空：这张表没有可核的
+            r["na"] = True
+        parts.append((sh.name, r))
+    pairs = [r[REASONED_KEY] for _, r in parts if REASONED_KEY in r]
+    if pairs:
+        base = {**base, REASONED_KEY: ({k: v for ok, _ in reversed(pairs) for k, v in ok.items()}, [x for _, bad in pairs for x in bad])}
+    return _merge(base, parts)
 
 
 def _sheet_of(t, params, line):
@@ -264,11 +431,12 @@ def _optional(t, expect):
         sheet = params.get("sheet", current)
         if sheet is None:
             sheet = t.sheets[0].id or t.sheets[0].name
+        group = _glob(t, sheet) if _is_glob(sheet) else ()
         out.setdefault(sheet, set()).update(names)
         for sh in t.sheets:
             for n in names:
                 c = sh.find(n)
-                if c is not None and (sheet == "*" or sheet in (sh.name, sh.id)):
+                if c is not None and (sheet == "*" or sheet in (sh.name, sh.id) or sh in group):
                     out.setdefault(sh.name, set()).add(c.key)
     return out
 
@@ -289,7 +457,7 @@ def run_checks(t: Table, expect):
                 continue
             src, hint = split_hint(src)     # r20（补一 D3）：行尾“# 提示：……”是作者写的提示，不是核对项的一部分
             if src.startswith("cell ") or src.startswith("text "):
-                c = _cell_check(t, no, src, hint)
+                c = _cell_rows(t, no, src, hint) or _cell_check(t, no, src, hint)
                 sheets_of[id(c)] = _cell_sheets(t, c, src)
                 checks.append(c)
                 continue
@@ -302,14 +470,14 @@ def run_checks(t: Table, expect):
             p = _parse(src, no)
             if p is None:
                 continue
-            if current is not None and "sheet" not in p[2]:
+            if current is not None and "sheet" not in p[2] and p[0] not in _NAMES_SHEETS:
                 p[2]["sheet"] = current
             c = _one(t, no, src, *p)
-            if _not_applicable(t, *p):
+            if _not_applicable(t, *p) and not (p[0] in _NEW_CONTENT and c["verdict"] == "fail"):      # 2.11.0 的几种，表里没有点名的列照样是没过
                 c["na"] = True
             if hint is not None:
                 c["hint"] = hint
-            sheets_of[id(c)] = _param_sheets(t, p[2])
+            sheets_of[id(c)] = _param_sheets(t, p[2]) if p[0] not in _NAMES_SHEETS else []
             checks.append(c)
     return arrange(t, checks, sheets_of), assumptions
 
@@ -322,17 +490,20 @@ def run_checks(t: Table, expect):
 # 2.6.8（09 LP-16a、17 TL-21a 补句，立法者 2026-12-02「同意」）：整本类核对项（sheet=*）以每张表为对象逐张判适用——没有数据行的表，
 #   这条对它不适用，不计入该条的结论（见 _whole_book）；核对范围里的表（有这几列的表）全都没有数据行时，整条标 na。
 #   不因一张按要求只留表头的空表，使整条成为 unknown。
-_NA_CONTENT = ("nonempty", "unique", "range", "total", "sorted", "sheets", "result")   # 2.7.6：sheets 的名单表没有数据行 ⟹ 不适用
+_NEW_CONTENT = ("filled", "numbered", "oneof", "row")
+_NA_CONTENT = ("nonempty", "unique", "range", "total", "sorted", "sheets", "result", *_NEW_CONTENT)   # 2.7.6：sheets 的名单表没有数据行 ⟹ 不适用
 
 
 def _not_applicable(t, kind, names, params, flags):
+    if _is_glob(params.get("sheet")):
+        return False                  # 一组表的，_group 已经逐张判过
     if kind in ("match", "sum_equal"):
         tgt, _ = _find_sheet(t, params["sheet"]) if "sheet" in params else (None, None)
         if tgt is None:
             return False
         src_key = "against" if kind == "match" else "from"
-        others = [_find_sheet(t, x.strip())[0] for x in params.get(src_key, "").split(",") if x.strip()]
-        if not others or any(o is None for o in others):
+        others, lost = _listed(t, params.get(src_key, ""), params, tgt)
+        if not others or lost is not None:
             return False
         return not tgt.rows or all(not o.rows for o in others)
     if kind not in _NA_CONTENT:
@@ -352,8 +523,14 @@ def _one(t, line, src, kind, names, params, flags):
     base = {"line": line, "src": src, "kind": kind}
     if kind == "optional":
         return {**base, "verdict": "pass", "reason": "这些列按规定可以整列为空：" + "、".join(names)}
-    if "except" in params and params.get("sheet") != "*":
-        raise ExpectError("except= 只和 sheet=* 一起用", line)
+    if "except" in params and params.get("sheet") != "*" and kind != "sheet_order" and not any(_has_glob(params.get(k)) for k in ("sheet", "against", "from")):
+        raise ExpectError("except= 只和带 * 的表名一起用", line)
+    if kind == "sheet_order":
+        return _sheet_order(t, line, names, params, flags, base)
+    if kind == "unread":
+        return _unread(t, line, names, params, base)
+    if _is_glob(params.get("sheet")):
+        return _group(t, line, src, kind, names, params, flags, base)
     if kind == "result":
         return _result(t, line, names, params, base)
     if params.get("sheet") == "*":
@@ -366,6 +543,8 @@ def _one(t, line, src, kind, names, params, flags):
     lang = t.lang
     if kind == "sheets":
         return _listed_sheets(t, line, sh, names, base)
+    if kind == "row":
+        return _row(t, line, sh, names[0], flags[0], params, base)
     if kind == "rows":
         if names:
             raise ExpectError("rows 只写 min= / max=", line)
@@ -385,12 +564,18 @@ def _one(t, line, src, kind, names, params, flags):
         cols, missing = _cols(sh, names)
     if kind == "columns":
         return {**base, "verdict": "fail" if missing else "pass",
-                **({"where": missing, "reason": "表里没有这些列"} if missing else {})}
+                **({"where": missing, "reason": NO_COLUMNS} if missing else {})}
+    if kind == "oneof":                    # 第一个是列名，后面都是值
+        cols, missing = _cols(sh, names[:1])
     if missing:
-        return {**base, "verdict": "fail", "where": missing, "reason": "表里没有这些列"}
+        return {**base, "verdict": "fail", "where": missing, "reason": NO_COLUMNS}
     idx = [sh.columns.index(c) for c in cols]
     if kind == "order":
         ok = idx == sorted(idx)
+        more = [c.title for c in sh.columns if c not in cols] if "only" in flags else []
+        if more:
+            return {**base, "verdict": "fail", "where": more, "actual": len(more), "reason": "多了这些列",
+                    RESULT_ROWS_KEY: [ORDER_MORE.format(names="、".join(more))] + ([] if ok else [ORDER_WRONG])}
         return {**base, "verdict": "pass" if ok else "fail",
                 **({} if ok else {"actual": [sh.columns[j].title for j in sorted(idx)]})}
     if kind == "unique":
@@ -401,6 +586,8 @@ def _one(t, line, src, kind, names, params, flags):
                 **({"where": [_cell(sh, ri, j) for ri, j in empty][:MAX_WHERE], "actual": len(empty),
                     "problems": [_prob(sh, ri, f"nonempty {sh.columns[j].title}", None, "不为空", sh.columns[j])
                                  for ri, j in empty][:MAX_PROBLEMS]} if empty else {})}
+    if kind == "oneof":
+        return _oneof(sh, line, cols[0], names[1:], base)
     if len(cols) != 1:
         raise ExpectError(f"{kind} 只核对一列", line)
     c, j = cols[0], idx[0]
@@ -408,17 +595,34 @@ def _one(t, line, src, kind, names, params, flags):
     if kind == "range":
         if c.type not in NUMERIC:
             return {**base, "verdict": "fail", "reason": f"“{c.title}”不是数值列"}
-        if "min" not in params and "max" not in params:
+        whole = "int" in flags
+        if "min" not in params and "max" not in params and not whole:
             raise ExpectError("range 至少写 min= 或 max=", line)
         scale = Decimal(100) if c.type == "percent" else Decimal(1)
         lo = _dec(params["min"], line, "min") / scale if "min" in params else None
         hi = _dec(params["max"], line, "max") / scale if "max" in params else None
         bad = [_cell(sh, ri, j) for ri, v in enumerate(vals)
-               if v is not None and ((lo is not None and v < lo) or (hi is not None and v > hi))]
+               if v is not None and ((lo is not None and v < lo) or (hi is not None and v > hi)
+                                      or (whole and v * scale != (v * scale).to_integral_value()))]
+        if whole and not any(v is not None for v in vals):
+            return {**base, "verdict": "pass", "na": True, "reason": "这一列没有数值"}
         if not any(v is not None for v in vals):
             return {**base, "verdict": "unknown", "reason": "这一列没有数值"}
         return {**base, "verdict": "fail" if bad else "pass",
-                **({"where": bad[:MAX_WHERE], "actual": len(bad), "reason": "这些格子超出范围"} if bad else {})}
+                **({"where": bad[:MAX_WHERE], "actual": len(bad), "reason": "这些格子超出范围，或者不是整数" if whole else "这些格子超出范围"} if bad else {})}
+    if kind == "filled":
+        if not vals:
+            return {**base, "verdict": "pass", "na": True}
+        need = int(_dec(params.get("min", "1"), line, "min"))
+        n = sum(not _blank(v) for v in vals)
+        return {**base, "verdict": "pass" if n >= need else "fail", "actual": n, "expected": {"min": need},
+                **({} if n >= need else {RESULT_ROWS_KEY: [FILLED_SHORT.format(sheet=sh.name, col=c.title, k=need - n)]})}
+    if kind == "numbered":
+        first = int(_dec(params.get("from", "1"), line, "from"))
+        bad = [ri for ri, v in enumerate(vals) if _as_num(v) != first + ri]
+        return {**base, "verdict": "fail" if bad else "pass",
+                **({"where": [_cell(sh, ri, j) for ri in bad][:MAX_WHERE], "actual": len(bad), "reason": "这些格子没有连着编",
+                    "problems": [_prob(sh, ri, base["src"], None if vals[ri] is None else display(c, vals[ri]), str(first + ri), c) for ri in bad][:MAX_PROBLEMS]} if bad else {})}
     if kind == "total":
         fns = [k for k in ("sum", "avg", "min", "max", "count") if k in params]
         if len(fns) != 1:
@@ -455,6 +659,7 @@ def _one(t, line, src, kind, names, params, flags):
 #   原样重交 8 轮以上。新句说出整句的格式。新句待架构组审、负责人逐字签
 RESULT_MISSING = "{row} 的 {col} 还没有结果：没有值，{reason}里也没有一句“{col}空：<理由>”{because}"
 RESULT_BECAUSE = "，理由要写成{shown}的样子"
+REASONED_KEY = "_reasoned"   # 2.11.1：没有值的格，理由合要求的与不合的（只给 reasoned_cells 用；回执里不带）
 RESULT_ROWS_KEY = "_result_rows"   # 没过的格的句子（只给 failed_items 用；回执里不带）
 RESULT_USAGE = "写成：result 列A 列B … reason=理由列 [because=理由一,理由二]"
 _SENT_SPLIT = re.compile(r"[；;。\n]+")
@@ -474,13 +679,13 @@ def _because_res(spec):
 
 
 def _reasoned(text, heads, because):
-    """理由列 text 里有没有一句“<名>空：<理由>”、理由合 because。heads 为 None ⟹ 名不限；否则名要在 heads 里（几列合写时其中之一）。
+    """理由列 text 里第一句合要求的“<名>空：<理由>”里的理由（原字）；没有 ⟹ None。理由要合 because。heads 为 None ⟹ 名不限；否则名要在 heads 里（几列合写时其中之一）。
     2.8.2（工-13，架构组 12-10 15:10）：只核一列时名不限——域包里“格名”可以是列名、行的项名，或照上游那一格写的上游的名。"""
     if _blank(text):
-        return False
+        return None
     want = None if heads is None else {_norm_text(h) for h in heads if h}
-    for sent in _SENT_SPLIT.split(str(text)):
-        sent = _norm_text(sent)
+    for raw in _SENT_SPLIT.split(str(text)):
+        sent = _norm_text(raw)
         if "空:" not in sent and "空：" not in sent:
             continue
         head, _, why = sent.replace("空:", "空：").partition("空：")
@@ -492,8 +697,8 @@ def _reasoned(text, heads, because):
         if not why:
             continue
         if because is None or any(r.fullmatch(why) for _, r in because):
-            return True
-    return False
+            return re.split(r"空\s*[:：]", raw, maxsplit=1)[-1].strip()
+    return None
 
 
 def _result(t, line, names, params, base):
@@ -519,10 +724,11 @@ def _result(t, line, names, params, base):
             return {**base, "verdict": "fail", "reason": err, MISSING_SHEET_KEY: params["sheet"]}
         cs, missing = _cols(sh, allnames)
         if missing:
-            return {**base, "verdict": "fail", "where": missing, "reason": "表里没有这些列"}
+            return {**base, "verdict": "fail", "where": missing, "reason": NO_COLUMNS}
         targets = [(sh, cs)]
     shown = "或".join(f"“{p}”" for p, _ in because) if because else ""
-    where, probs, texts, at = [], [], [], []
+    where, probs, texts, at, reasoned, missed = [], [], [], [], {}, []
+    base = {**base, REASONED_KEY: (reasoned, missed)}
     for sh, cs in targets:
         rc, cols = cs[0], cs[1:]
         rj = sh.columns.index(rc)
@@ -530,8 +736,13 @@ def _result(t, line, names, params, base):
             for c in cols:
                 j = sh.columns.index(c)
                 heads = None if len(cols) == 1 else (c.title, row_name(t, sh, ri))
-                if not _blank(r[j]) or _reasoned(r[rj], heads, because):
+                if not _blank(r[j]):
                     continue
+                why = _reasoned(r[rj], heads, because)
+                if why is not None:
+                    reasoned.setdefault((sh._index, ri, j), why)
+                    continue
+                missed.append((sh._index, ri, j))
                 where.append(_cell(sh, ri, j))
                 for k in ((sh._index, ri, j), (sh._index, ri, rj)):
                     if k not in at:
@@ -548,13 +759,188 @@ def _result(t, line, names, params, base):
             "cells": {"reads": [_pos(t, t.book[k[0]], k[1], k[2]) for k in at[:MAX_RESULT_CELLS]]}}
 
 
+# ── 2.11.0：五种新的核对 ──
+NO_COLUMNS = "表里没有这些列"
+# 没过时给模型的话。新句待负责人逐字签
+ORDER_MORE = "多了列 {names}"
+ORDER_WRONG = "列的先后不对"
+FILLED_SHORT = "{sheet} 的 {col} 还差 {k} 格有值"
+SHEETS_MORE = "多了表 {names}"
+SHEETS_WRONG = "先后不对的表 {names}"
+UNREAD_WRONG = "从{names}取了数的 {where}"          # 2.11.3，待签
+
+
+def _as_num(v):
+    if v is None or isinstance(v, (Decimal, bool)):
+        return v if isinstance(v, Decimal) else None
+    try:
+        d = Decimal(str(v).replace(",", "").strip())
+    except InvalidOperation:
+        return None
+    return d if d.is_finite() else None
+
+
+def _oneof(sh, line, c, values, base):
+    if not values:
+        raise ExpectError("oneof 后面写一列和它可以取的值", line, "例如：oneof 状态 在用 停用")
+    j, want, nums = sh.columns.index(c), {_norm_text(x) for x in values}, {_as_num(x) for x in values} - {None}
+    if c.type == "percent":
+        nums = set()                       # 百分比列照显示的样子比
+    if all(_blank(r[j]) for r in sh.rows):
+        return {**base, "verdict": "pass", "na": True, "reason": "这一列没有值"}
+    bad = [ri for ri, r in enumerate(sh.rows) if not _blank(r[j]) and _norm_text(display(c, r[j])) not in want
+           and not (isinstance(r[j], Decimal) and r[j] in nums)]
+    return {**base, "verdict": "fail" if bad else "pass",
+            **({"where": [_cell(sh, ri, j) for ri in bad][:MAX_WHERE], "actual": len(bad), "reason": "这些格子不是点名的几个值",
+                "problems": [_prob(sh, ri, base["src"], display(c, sh.rows[ri][j]), "、".join(values), c) for ri in bad][:MAX_PROBLEMS]} if bad else {})}
+
+
+def _canon_at(node, sh, ri):
+    """同 _canon；写成列名的，换成这一行那一格的位置。"""
+    if isinstance(node, tuple):
+        if node and node[0] == "col":
+            return ("loc", sh._index, ri, next(i for i, c in enumerate(sh.columns) if c.key == node[1]))
+        if node and node[0] in ("pref", "cref") and isinstance(node[1], tuple):
+            return ("loc",) + tuple(node[1][1:])
+        return tuple(_canon_at(x, sh, ri) for x in node)
+    if isinstance(node, list):
+        return tuple(_canon_at(x, sh, ri) for x in node)
+    return node
+
+
+def _row(t, line, sh, name, expr, params, base):
+    """row 列 = 算式：每一行拿同一行别的列算一遍。用到的格空着的、算得出而这一格空着的，那一行不核，记进 unchecked。"""
+    lost = []
+
+    def resolve(n):
+        c = sh.find(n)
+        if c is None:
+            lost.append(n)
+        return c.key if c is not None else n
+    c = sh.find(name)
+    if c is None:
+        lost.append(name)
+    try:
+        node = F.parse(expr, resolve)
+    except F.FormulaError as e:
+        raise ExpectError(f"row 的算式认不出：{e}", line, ROW_USAGE) from None
+    if lost:
+        return {**base, "verdict": "fail", "where": list(dict.fromkeys(lost)), "reason": NO_COLUMNS}
+    used = F.row_refs(node)
+    if F.refs(node) - set(used) or not used:
+        raise ExpectError("row 的算式只写同一行的列，至少一列", line, ROW_USAGE)
+    at = {x.key: i for i, x in enumerate(sh.columns)}
+    kinds = {}
+    for k in used:                          # 写成字的数（全列都是）照数算
+        x, vals = sh.columns[at[k]], [r[at[k]] for r in sh.rows if not _blank(r[at[k]])]
+        kinds[k] = "num" if x.kind == "text" and vals and all(_as_num(v) is not None for v in vals) else x.kind
+    j = at[c.key]
+    ready = [ri for ri, r in enumerate(sh.rows) if not any(_blank(r[at[k]]) for k in used)]
+    whose = lambda ris: [f"{sh.name}/{row_name(t, sh, ri)}" for ri in ris]                        # noqa: E731
+    if not ready:
+        return {**_left(base, whose(range(len(sh.rows)))), "verdict": "pass", "na": True, "reason": "没有一行的数是齐的"}
+    try:
+        kind = F.kind_of(node, kinds)
+    except F.FormulaError as e:
+        return {**base, "verdict": "fail", "where": [sh.columns[at[k]].title for k in at if k in used], "reason": f"算式算不了：{e}"}
+    if kind not in ("num", "textlit", "text"):
+        raise ExpectError("row 的算式要算出一个数，或者一段字", line, ROW_USAGE)
+    tol = _dec(params.get("tol", "0"), line, "tol") / (100 if c.type == "percent" else 1)
+    bad, same, live = [], True, []
+    for ri in ready:
+        r = sh.rows[ri]
+        env = {k: _as_num(r[at[k]]) if kinds[k] == "num" else r[at[k]] for k in used}
+        try:
+            want = F.evaluate(node, env)
+        except (F.DivZero, ArithmeticError):
+            if not _blank(r[j]):
+                live.append(ri)
+                bad.append((ri, "除数为零"))
+            continue
+        want = None if _blank(want) else want
+        if want is not None and _blank(r[j]):
+            continue
+        live.append(ri)
+        if want is None:                    # 算式自己给了空：这一格也要空着
+            ok = _blank(r[j])
+        elif isinstance(want, Decimal):
+            got = _as_num(r[j])
+            ok = got is not None and abs(quantize(got, None) - quantize(want, None)) <= tol
+        else:
+            ok = _norm_text(display(c, r[j])) == _norm_text(want)
+        if not ok:
+            bad.append((ri, "空着" if want is None else dec_str(quantize(want, None)) if isinstance(want, Decimal) else str(want)))
+        own = c.node if c.formula is not None else sh.expr_nodes.get((ri, j))
+        same = same and own is not None and _canon_at(own, sh, ri) == _canon_at(node, sh, ri)
+    base = _left(base, whose(ri for ri in range(len(sh.rows)) if ri not in set(live)))
+    if not live:
+        return {**base, "verdict": "pass", "na": True, "reason": "没有一行的数是齐的"}
+    if not bad:
+        return {**base, "verdict": "pass", "actual": len(live), **({"restates": True} if same else {})}
+    return {**base, "verdict": "fail", "where": [_cell(sh, ri, j) for ri, _w in bad][:MAX_WHERE], "actual": len(bad), "reason": "这些格子和算式对不上",
+            "problems": [_prob(sh, ri, base["src"], display(c, sh.rows[ri][j]), w, c) for ri, w in bad][:MAX_PROBLEMS],
+            "cells": {"reads": [_pos(t, sh, ri, x) for ri, _w in bad for x in (j, *sorted(at[k] for k in used))][:MAX_RESULT_CELLS]}}
+
+
+def _sheet_order(t, line, names, params, flags, base):
+    """sheet_order 表 表 … [only]：点名的表都在，先后照写的；带 * 的有几张算几张，一张都没有的写进 unchecked。"""
+    if not names or set(params) - {"except"}:
+        raise ExpectError("sheet_order 后面依次写表名或表的 id", line, "例如：sheet_order 汇总 明细* 说明")
+    named = [_find_sheet(t, n)[0] for n in names if not _is_glob(n)]
+    skip = _excepted(t, params) | {id(sh) for sh in named if sh is not None}
+    want, lost = [], []
+    for n in names:
+        got = _glob(t, n, skip) if _is_glob(n) else [_find_sheet(t, n)[0]]
+        lost += [n] if got == [None] else []
+        want += [sh for sh in got if sh is not None and sh not in want]
+    idle = [n for n in names if _is_glob(n) and not _glob(t, n, skip)]
+    if not want and not lost:
+        return _nothing(base, *idle)
+    base = {**_left(base, (), idle), MATCHED_KEY: [sh.name for sh in want][:MAX_MATCHED]}
+    now = [sh for sh in t.sheets if sh in want]
+    wrong = [a.name for a, b in zip(now, want) if a is not b]
+    more = [sh.name for sh in t.sheets if sh not in want] if "only" in flags else []
+    texts = [f.format(**{k: FAIL_WHERE_SEP.join(x)}) for f, k, x in ((FAIL_MISSING_SHEET, "sheet", lost), (SHEETS_WRONG, "names", wrong), (SHEETS_MORE, "names", more)) if x]
+    if not texts:
+        return {**base, "verdict": "pass"}
+    where = lost + wrong + more
+    return {**base, "verdict": "fail", "where": where[:MAX_WHERE], "actual": len(where), "reason": "；".join(texts), RESULT_ROWS_KEY: texts}
+
+
+def _unread(t, line, names, params, base):
+    """unread 表 [表 …]：别的表的格公式、列公式、派生都不从点名的表取数；点名的表不在工作簿里就没有可取的。"""
+    if not names or params:
+        raise ExpectError("unread 后面依次写表名或表的 id", line, "例如：unread 说明")
+    hit = [sh for sh in t.sheets for n in names if (sh in _glob(t, n) if _is_glob(n) else sh is _find_sheet(t, n)[0])]
+    if not hit:
+        return _nothing(base, *names)
+    shut, ids = {sh._index for sh in hit}, {sh.id for sh in hit if sh.id}
+    where, cells = [], []
+    for sh in t.sheets:
+        if sh._index in shut:
+            continue
+        if ids & set((sh.derive or {}).get("from", ())):
+            where.append(sh.name)
+        where += [f"{sh.name}/{c.title}" for c in sh.columns if c.node is not None and ids & F.sheet_refs(c.node)]
+        for (ri, j), (_src, node) in sorted(sh.exprs.items()):
+            if node is not None and (ids & F.sheet_refs(node) or any(l[1] in shut for l in F.cell_refs(node))):
+                where.append(cell_label(t, sh, ri, j))
+                cells.append(_pos(t, sh, ri, j))
+    base = {**base, MATCHED_KEY: list(dict.fromkeys(sh.name for sh in hit))[:MAX_MATCHED]}
+    if not where:
+        return {**base, "verdict": "pass"}
+    said = UNREAD_WRONG.format(names="、".join(base[MATCHED_KEY]), where=FAIL_WHERE_SEP.join(where[:MAX_WHERE]))
+    return {**base, "verdict": "fail", "where": where[:MAX_WHERE], "actual": len(where), "reason": said, RESULT_ROWS_KEY: [said],
+            **({"cells": {"reads": cells[:MAX_RESULT_CELLS]}} if cells else {})}
+
+
 def _listed_sheets(t, line, sh, names, base):
     """2.7.6（工-13 引-8）：sheets 列 sheet=名单表——名单表这一列里写的每个表名，工作簿里都有这张表。"""
     if len(names) != 1:
         raise ExpectError("sheets 写名单表里写表名的那一列：sheets 列 sheet=名单表", line)
     c = sh.find(names[0])
     if c is None:
-        return {**base, "verdict": "fail", "where": names, "reason": "表里没有这些列"}
+        return {**base, "verdict": "fail", "where": names, "reason": NO_COLUMNS}
     j = sh.columns.index(c)
     have = {_norm_text(x.name) for x in t.sheets} | {_norm_text(x.id) for x in t.sheets if x.id}
     listed = []
@@ -598,8 +984,10 @@ def _unique(base, rows, idx_of, lang, skip_empty=False):
 
 def _excepted(t, params):
     """2.7.6（工-13 引-8）：except=表[,表] 点名的表（按表名或 id）。"""
-    want = {_norm_text(x) for x in (params or {}).get("except", "").split(",") if x.strip()}
-    return {id(sh) for sh in t.sheets if _norm_text(sh.name) in want or (sh.id and _norm_text(sh.id) in want)}
+    names = [x.strip() for x in (params or {}).get("except", "").split(",") if x.strip()]
+    want = {_norm_text(x) for x in names}
+    return {id(sh) for sh in t.sheets if _norm_text(sh.name) in want or (sh.id and _norm_text(sh.id) in want)} | {
+        id(sh) for x in names if _is_glob(x) for sh in _glob(t, x)}
 
 
 def _whole_book_scope(t, names, params=None):
@@ -611,8 +999,12 @@ def _whole_book_scope(t, names, params=None):
 
 def _whole_book(t, line, src, kind, names, params, flags, base):
     """sheet=* ：nonempty、range 逐表核（有这几列的表）；unique 把各表合起来查重。"""
+    if kind == "rows":                     # 2.11.0：逐张核行数，没有行的表也核
+        skip = _excepted(t, params)
+        p = {k: v for k, v in params.items() if k != "except"}
+        return _merge(base, [(sh.name, _one(t, line, src, kind, names, {**p, "sheet": sh.id or sh.name}, flags)) for sh in t.sheets if id(sh) not in skip])
     if kind not in ("nonempty", "range", "unique"):
-        raise ExpectError(f"sheet=* 只用于 nonempty、range、unique", line)
+        raise ExpectError("sheet=* 只用于 nonempty、range、unique、rows、result、optional", line)
     if not names:
         raise ExpectError(f"{kind} 后面要写列名", line)
     targets = _whole_book_scope(t, names, params)
@@ -652,12 +1044,14 @@ def _cross(t, line, src, kind, names, params, base):
     src_key = "against" if kind == "match" else "from"
     if src_key not in params:
         raise ExpectError(f"{kind} 要写 {src_key}=表[,表]", line)
-    others = []
-    for x in params[src_key].split(","):
-        o, err = _find_sheet(t, x.strip())
-        if o is None:
-            return {**base, "verdict": "fail", "reason": err, MISSING_SHEET_KEY: x.strip()}
-        others.append(o)
+    others, lost = _listed(t, params[src_key], params, tgt)
+    if lost is not None:
+        return {**base, "verdict": "fail", "reason": _find_sheet(t, lost)[1], MISSING_SHEET_KEY: lost}
+    if _has_glob(params[src_key]):
+        idle = _idle(t, params[src_key], params, tgt)
+        if not others:
+            return _nothing(base, *idle)
+        base = {**_left(base, [o.name for o in others if not o.rows], idle), MATCHED_KEY: [o.name for o in others][:MAX_MATCHED]}
     col_name = names[0]
     tc = tgt.find(col_name)
     if tc is None:
@@ -742,6 +1136,7 @@ SUMMARY_UNMET = "{n} 条核对项未满足，共 {m} 处"
 SUMMARY_UNKNOWN = "{k} 条核对项核不了"
 SUMMARY_NA = "{j} 条这次不适用"
 SUMMARY_ALL_MET = "适用的核对项都已满足"
+SUMMARY_UNMATCHED = "“{spec}”没有对上哪一张表（或哪一行），{n} 条核对项用到它，这一部分没有核"      # 2.11.0，新句待负责人逐字签
 SUMMARY_SEP = "；"
 
 
@@ -755,7 +1150,7 @@ def _unmet(c):
 def _unmet_count(c):
     """这条未满足的处数，与 failed 的 F2 同一口径：带 where 的取 max(where 项数, 整数 actual)，其余 1 处。"""
     where = c.get("where")
-    if c.get("kind") in ("cell", "text") or c.get(MISSING_SHEET_KEY) is not None or c.get("kind") == "rows" \
+    if c.get("kind") in ("cell", "text", "rows") and "by" not in c or c.get(MISSING_SHEET_KEY) is not None \
             or not isinstance(where, list) or not where:
         return 1
     act = c.get("actual")
@@ -777,6 +1172,8 @@ def summary(checks):
         parts.append(SUMMARY_ALL_MET)
     if j:
         parts.append(SUMMARY_NA.format(j=j))
+    lost = [x for c in checks for x in c.get(UNMATCHED_KEY, ())]
+    parts += [SUMMARY_UNMATCHED.format(spec=x, n=lost.count(x)) for x in dict.fromkeys(lost)]
     return SUMMARY_SEP.join(parts)
 
 
@@ -822,10 +1219,66 @@ def _locate_msg(lf, parts):
     return f"表 {parts[0]} 里没有名为“{parts[1]}”的行：新增一行、名字写“{parts[1]}”，已有这一项而名字不同的把名字改成它（行的名字写在这一行的前三列里）"
 
 
+EACH = "…"
+MAX_EACH = 500
+
+
+def _bound(t, addr):
+    """2.11.0：按一组行核时，行名里的“…”换成这一行对上的那段字。"""
+    parts = addr.split("/")
+    if getattr(t, "bound", None) is None or len(parts) != 3 or EACH not in parts[1]:
+        return addr
+    return (parts[0], parts[1].replace(EACH, t.bound), parts[2])
+
+
+def rows_like(t, left):
+    """左边的行名写了“…”的：那张表里合样子的每一行 → [(表, 行序号, “…”对上的字)]；没有写、或者真有一行就叫这个名字的，是 None。"""
+    parts = left.split("/")
+    if len(parts) != 3 or EACH not in parts[1]:
+        return None
+    sh, rn = _sheet_named(t, parts[0]), squash(parts[1]).replace("...", EACH)
+    if sh is None or any(isinstance(v, str) and squash(v) == squash(parts[1]) for r in sh.rows for v in r[:3]):
+        return None
+    if rn.count(EACH) != 1:
+        return None
+    a, b = rn.split(EACH)
+    out = []
+    for ri, r in enumerate(sh.rows):
+        for v in (squash(x) for x in r[:3] if isinstance(x, str)):
+            if v.startswith(a) and v.endswith(b) and len(v) > len(a) + len(b):
+                out.append((sh, ri, v[len(a):len(v) - len(b)]))
+                break
+    return out
+
+
+def _cell_rows(t, line, src, hint):
+    """cell、text 的行名里写了“…”：合样子的每一行各核一遍，并成一条。"""
+    left = src[5:].split("=", 1)[0].strip()
+    rows = rows_like(t, left)
+    if rows is None:
+        return None
+    base = {"line": line, "src": src, "kind": src[:4], **({"hint": hint} if hint is not None else {})}
+    if not rows:
+        return _nothing(base, "/".join(left.split("/")[:2]))
+    if len(rows) > MAX_EACH:
+        raise ExpectError(f"行名里的“…”对上了 {len(rows)} 行，一条最多管 {MAX_EACH} 行", line, "同一行几列之间的关系用 row，几张表之间按键比用 match")
+    parts = []
+    for sh, ri, text in rows:
+        t.bound = text
+        try:
+            r = _cell_check0(t, line, src)
+        finally:
+            t.bound = None
+        name = f"{sh.name}/{row_name(t, sh, ri)}"
+        parts.append((name, {**r, "where": [f"{name}/{left.split('/')[2]}"], "reason": r.get("message")}))
+    return _merge({**base, MATCHED_KEY: [n for n, _r in parts][:MAX_MATCHED]}, parts)
+
+
 def _locate(t, addr):
     """表/行/列 → (值, None, 位置) 或 (None, 说明, 位置或 None)。r19：认法是 model.locate（与格公式同一段代码，A1）；
     说到表里的格一律用 cell_label 的“表名/行名/列名”（A6）。"""
-    parts = addr.split("/")
+    addr = _bound(t, addr)
+    parts = addr.split("/") if isinstance(addr, str) else addr
     try:
         sh, ri, j = locate(t, addr)
     except LocateFail as lf:
@@ -877,7 +1330,7 @@ def _eval_expr(t, expr, reads=None, nodes=None, empty=None):
 
     def resolve_path(addr):
         try:
-            sh, ri, j = locate(t, addr)
+            sh, ri, j = locate(t, _bound(t, addr))
         except LocateFail as lf:
             raise F.RefError(lf.kind, addr, lf) from None
         return ("cell", sh._index, ri, j)
@@ -1146,7 +1599,14 @@ LISTED_MISSING_KEY = "_listed_missing"
 
 # 2.6.5（mengosv2 17 TL-4c、TL-21a 条目契约，立法者 2026-12-01）：output 的 checks 条目只含要求、位置、结论与适用性。
 #   reason、expected、actual、problems、message、self、tol、note 等诊断字段只进 check-report.json（table_tool 写）。
-CONTRACT_KEYS = ("line", "src", "kind", "verdict", "na", "hint", "cells", "restates", "inputs", "where")
+CONTRACT_KEYS = ("line", "src", "kind", "verdict", "na", "hint", "cells", "restates", "inputs", "where", MATCHED_KEY, UNCHECKED_KEY)
+
+
+def reasoned_cells(checks):
+    """2.11.1：没有值、而理由列已照核对要求写明原因的格 {(表序号, 行序号, 列序号): 理由}。同一格有哪一条核对说理由不合要求的，不算。"""
+    pairs = [c[REASONED_KEY] for c in checks if REASONED_KEY in c]
+    bad = {x for _, no in pairs for x in no}
+    return {x: why for ok, _ in reversed(pairs) for x, why in ok.items() if x not in bad}
 
 
 def contract_checks(checks):
@@ -1156,7 +1616,7 @@ def contract_checks(checks):
 
 def public_checks(checks):
     """回执里的 checks：去掉只给 failed_items 用的内部记号，条目与 2.6.3 逐字相同。"""
-    internal = (MISSING_SHEET_KEY, ORDER_KEY, NO_ROWS_SHEET_KEY, LISTED_MISSING_KEY, RESULT_ROWS_KEY)
+    internal = (MISSING_SHEET_KEY, ORDER_KEY, NO_ROWS_SHEET_KEY, LISTED_MISSING_KEY, RESULT_ROWS_KEY, UNMATCHED_KEY, REASONED_KEY)
     return [{k: v for k, v in c.items() if k not in internal} if any(k in c for k in internal) else c for c in checks]
 
 
@@ -1188,7 +1648,7 @@ def _whole_fail_text(c):
         s += FAIL_DETAIL.format(detail=d)
     elif c.get(LISTED_MISSING_KEY):
         s += FAIL_DETAIL.format(detail=FAIL_MISSING_SHEET.format(sheet=FAIL_WHERE_SEP.join(c[LISTED_MISSING_KEY])))
-    elif c.get("kind") == "rows" and isinstance(c.get("actual"), int) and isinstance(c.get("expected"), dict):
+    elif c.get("kind") == "rows" and "by" not in c and isinstance(c.get("actual"), int) and isinstance(c.get("expected"), dict):
         n, exp = c["actual"], c["expected"]
         if exp.get("min") is not None and n < exp["min"]:
             s += FAIL_DETAIL.format(detail=FAIL_ROWS_SHORT.format(k=exp["min"] - n))
@@ -1272,11 +1732,14 @@ def _param_sheets(t, params):
     names = []
     if params.get("sheet") == "*":
         return list(t.sheets)
-    names.append(params.get("sheet"))
+    if _is_glob(params.get("sheet")):
+        out = _glob(t, params["sheet"], _excepted(t, params))
+    else:
+        out, names = [], [params.get("sheet")]
     for k in ("against", "from"):
         if params.get(k):
-            names += params[k].split(",")
-    out = []
+            names += [x for x in params[k].split(",") if not _is_glob(x.strip())]
+            out += [sh for x in params[k].split(",") if _is_glob(x.strip()) for sh in _glob(t, x.strip(), _excepted(t, params)) if sh not in out]
     for n in names:
         sh = t.sheets[0] if n is None else _find_sheet(t, n.strip())[0]
         if sh is not None and sh not in out:
@@ -1311,7 +1774,7 @@ def arrange(t, checks, sheets_of=None):
     marks = []
     for c in checks:
         exp, shs = c.get("expected"), sheets_of.get(id(c)) or []
-        if c.get("kind") == "rows" and c["verdict"] == "fail" and c.get("actual") == 0 and len(shs) == 1 \
+        if c.get("kind") == "rows" and "by" not in c and c["verdict"] == "fail" and c.get("actual") == 0 and len(shs) == 1 \
                 and isinstance(exp, dict) and (exp.get("min") or 0) >= 1:
             c[NO_ROWS_SHEET_KEY] = shs[0].name
             marks.append(c)
@@ -1351,10 +1814,10 @@ def failed_items(checks):
     # 工-09：按 arrange 排好的次序（没有行的源表在前、上游在前、由它引起的下游在后）；没排过的照原次序
     checks = sorted(checks, key=lambda c: c.get(ORDER_KEY, len(checks)))
     whole = [(_no_rows_text(c) if NO_ROWS_SHEET_KEY in c else _whole_fail_text(c)) + _caused_note(c) for c in checks
-             if c.get("kind") not in ("cell", "text") and c["verdict"] == "fail" and not c.get("na")]
+             if (c.get("kind") not in ("cell", "text") or "by" in c) and c["verdict"] == "fail" and not c.get("na")]
     groups, order = {}, []
     for c in checks:
-        if c.get("kind") not in ("cell", "text") or c["verdict"] != "fail" or c.get("na"):
+        if c.get("kind") not in ("cell", "text") or "by" in c or c["verdict"] != "fail" or c.get("na"):
             continue
         left = c["src"][5:].split("=", 1)[0].strip()
         key = "/".join(left.split("/")[:2])

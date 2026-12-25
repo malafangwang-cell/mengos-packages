@@ -57,12 +57,17 @@ EXPECT = {
         "/failed": "measured", "/files/*/bytes": "measured", "/files/*/sha256": "measured", "/assumptions": "inferred",
     },
     "table.export": {"/files/*/bytes": "measured", "/files/*/sha256": "measured"},
+    "table.fill": {                                                              # 2.10.0
+        "/sheets/*/rows": "measured", "/sheets/*/parts": "measured", "/book/sheets/*/parts": "measured", "/stats": "measured", "/tally": "measured", "/unused": "measured",
+        "/blanks": "missing", "/roots_why": "missing", "/files/*/bytes": "measured", "/files/*/sha256": "measured",
+    },
 }
 # 7.2 表里点名为回显的，单列出来钉住（防止日后被父节点的声明带走）
 ECHO_NAMED = {
-    "table.build": ["/title", "/name", "/table_sha256", "/sheets/*/name", "/sheets/*/totals/*/column", "/sheets/*/totals/*/fn"],
+    "table.build": ["/notices", "/title", "/name", "/table_sha256", "/sheets/*/name", "/sheets/*/totals/*/column", "/sheets/*/totals/*/fn"],
     "table.check": ["/table_sha256", "/checks/*/src", "/checks/*/hint", "/summary"],
     "table.export": ["/name", "/table_sha256"],
+    "table.fill": ["/title", "/plan/package", "/sheets/*/id", "/sheets/*/name", "/witness", "/not_applied"],
 }
 
 
@@ -128,6 +133,7 @@ def _runs(tmp_path):
         ("table.check", {"table": t, "expect": "rows min=1\nnonempty *"}),
         ("table.check", {"table": BOOK, "expect": "nonempty * sheet=*\nrows min=5 sheet=乙"}),
         ("table.export", {"table": t, "formats": ["xlsx", "csv", "md", "json"]}),
+        ("table.fill", json.loads((ROOT / "samples" / "fill" / "example.json").read_text(encoding="utf-8"))),
     ]
     for i, (tid, payload) in enumerate(cases):
         w = tmp_path / f"{i}"
@@ -149,6 +155,7 @@ def test_every_leaf_of_real_receipts(tmp_path):
     assert seen["table.build"] >= {"measured", "echo", "inferred", "missing"}, seen
     assert seen["table.check"] >= {"measured", "echo"}, seen
     assert seen["table.export"] == {"measured", "echo"}, seen
+    assert seen["table.fill"] == {"measured", "echo", "missing"}, seen
 
 
 def test_failed_check_where_and_failed_are_measured(tmp_path):

@@ -295,7 +295,9 @@ def test_sheet_id_is_required_always_outside_the_branches():
     sheets = BUILD["properties"]["table"]["properties"]["sheets"]
     assert sheets["items"]["required"] == ["id"]
     assert BUILD["then"] == {"required": ["base"]} and BUILD["if"] == {"required": ["base"]}
-    assert "id" not in json.dumps(BUILD["else"]["properties"]["table"]["properties"]["sheets"]["items"]["required"])
+    old = BUILD["else"]["properties"]["table"]      # 2.11.15：没写 filled 的照旧
+    assert old["if"] == {"required": ["filled"]} and old["then"] == {}
+    assert "id" not in json.dumps(old["else"]["properties"]["sheets"]["items"]["required"])
     assert "required" not in BUILD and "required" not in BUILD["properties"]["table"]
 
 
@@ -349,14 +351,21 @@ ADDED_FIELDS_210 = {"style", "date_format", "thousands", "header_style", "rules"
                     # 2.2.0（G7–G11、G17）
                     "numbering", "outline_from", "group", "subtotals", "merge_rows", "derive", "sheet_order", "$id", "identifier",
                     # 2.4.0（未填项位置声明 §六 A2）：列的 required
-                    "required"}
+                    "required",
+                    # 2.11.8：表最上一层的 notice；2.11.9：每张表的 banner
+                    "notice", "banner",
+                    # 2.11.11：打开时先停在哪一张
+                    "open",
+                    # 2.11.15：引来的整本填表结果
+                    "filled"}
 ADDED_FN_210 = ["formula", "none"]
 
 
 def _strip_210(node):
     """去掉 2.1.0 新增的可选字段、枚举值、行里的 $style 保留键，与新增的说明句。2.5.0 起先换回 oneOf 两支、去 $count（strip250）。"""
     from strip250 import strip_250
-    from diag import strip_277
+    from diag import strip_277, strip_212
+    node = strip_212(node)            # 2.12.0：格里放图加的几处先去掉
     node = strip_250(strip_277(node))   # 2.7.7（工-13 引-15）：表 id 规则先换回
     import importlib.util
     spec = importlib.util.spec_from_file_location("mr", ROOT / "tools" / "make_registration.py")
@@ -410,6 +419,9 @@ def test_whole_mode_schema_equals_1_0_1_schema_plus_sheet_id():
     s = _strip(_strip_210(copy.deepcopy(BUILD)))
     s.pop("if"), s.pop("then")
     els = s.pop("else")
+    t = els["properties"]["table"]
+    assert t["then"] == {} and set(t) == {"if", "then", "else"}      # 2.11.15：没写 filled 的走 else，和从前一样
+    els["properties"]["table"] = t["else"]
     s["properties"].pop("base")
     _overlay(s, els)
     s["required"] = s.pop("required")
@@ -605,8 +617,8 @@ def test_check_and_export_input_schemas_have_no_contribution_vocabulary():
 
 def test_check_and_export_input_schemas_equal_1_0_1_plus_2_1_0_additions():
     """2.1.0 只加可选字段、枚举值与说明句；去掉它们，核对与导出的入参 schema 与 1.0.1 逐键相同。"""
-    assert sha(canonical_json(_strip_210(CHECK)).encode()) == V101_CHECK_SHA256
-    assert sha(canonical_json(_strip_210(EXPORT)).encode()) == V101_EXPORT_SHA256
+    assert sha(canonical_json(_strip_210(diag.strip_2118(CHECK))).encode()) == V101_CHECK_SHA256
+    assert sha(canonical_json(_strip_210(diag.strip_2118(EXPORT))).encode()) == V101_EXPORT_SHA256
 
 
 def test_check_and_export_accept_old_table_objects_without_sheet_id(tmp_path):

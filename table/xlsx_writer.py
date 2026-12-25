@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import io
+import struct
 import unicodedata
 from decimal import Decimal
 
@@ -15,7 +16,7 @@ import xlsxwriter
 from xlsxwriter.utility import xl_col_to_name, xl_rowcol_to_cell
 
 import formula as F
-from model import DATE_FORMATS, MARK_LEGEND, NUMERIC, SUBTOTAL_CODE, Table, aggregate_decimals, dec_str, hex_of, static_style
+from model import DATE_FORMATS, NO_SOURCE_NOTE, NUMERIC, SUBTOTAL_CODE, Table, aggregate_decimals, dec_str, first_sheet, hex_of, no_source_cells, static_style
 from render import display, formula_text, header, rule_text, totals_row
 
 EPOCH = _dt.datetime(2000, 1, 1)
@@ -90,44 +91,153 @@ def _row_decimals(c):
     return c.decimals + 2 if c.type == "percent" else c.decimals
 
 
-def _guard(sh, keys, cell_of):
-    """“有空就空”的 Excel 写法：数值、日期列用 COUNT(…)=n，文字列用 LEN(…)>0。"""
-    kinds = {c.key: c.kind for c in sh.columns}
+def _guard(kinds, keys, cell_of):
+    """“有空就空”的 Excel 写法：数值、日期列用 COUNT(…)=n，文字列用 LEN(…)>0。kinds：列名或格的定位 → 种类。"""
     nums = [cell_of(k) for k in keys if kinds[k] in ("num", "date")]
     txt = [cell_of(k) for k in keys if kinds[k] not in ("num", "date")]
     parts = ([f"COUNT({','.join(nums)})={len(nums)}"] if nums else []) + [f"LEN({x})>0" for x in txt]
     return parts[0] if len(parts) == 1 else f"AND({','.join(parts)})" if parts else None
 
 
-def _formula_excel(sh, c, cell_of, agg_of, guard_needed):
-    kinds = {x.key: x.kind for x in sh.columns}
-    expr = F.to_excel(c.node, cell_of, kinds, agg_of)
-    d = _row_decimals(c)
-    if d is not None:
-        expr = f"ROUND({expr},{d})"
-    if "/" in expr:
-        expr = f'IFERROR({expr},"")'
-    if guard_needed:
-        keys = [x.key for x in sh.columns if x.key in F.row_refs(c.node)]
-        g = _guard(sh, keys, cell_of)
+def _has_all(node, kinds, cell_of, excel, order):
+    """要用的格都有数，写成一个 Excel 条件；没有要用的格是 None。式里有 if 的，只要走到的那一支里的格有数：
+    IF(总要用的都有数, IF(式里的条件, 那一支要的都有数, 另一支要的都有数), FALSE)。总要用的先看，条件里就不会碰到空格。"""
+    def ask(need, seen=()):                                                   # seen：走到这里以前已经看过的格，不再问一遍
+        always, forks = need
+        got, seen = _guard(kinds, order([x for x in always if x not in seen]), cell_of), {*seen, *always}
+        for n, a, b in forks:
+            a, b = ask(a, seen) or "TRUE", ask(b, seen) or "TRUE"
+            cond = excel(n[2][0])
+            x = a if a == b else f"IFERROR(IF({cond},{a},{b}),FALSE)" if "/" in cond else f"IF({cond},{a},{b})"      # 条件里除以零：算不出来，和有空一样
+            got = x if got is None else got if x == "TRUE" else f"IF({got},{x},FALSE)"
+            if len(got) >= F.MAX_EXCEL:
+                raise F.TooLong
+        return None if got == "TRUE" else got
+    return ask(F.needed(node))
+
+
+def _fit(make, *guards):
+    """make() 是算式本身，guards 是外面那一层的几种写法，照次序取头一种放得下的；都放不下是 None，那一格写算好的数。"""
+    for guard in guards:
+        try:
+            expr, g = make(), guard()
+        except F.TooLong:
+            continue
         if g:
             expr = f'IF({g},{expr},"")'
-    return expr
+        if len(expr) < F.MAX_EXCEL:
+            return expr
+    return None
 
 
-def _marked_style(t, sh, ri, j, st):
-    """r19（B3）：导出时标黄的格——在这一格原有样式上把底色换成黄。"""
-    mk = getattr(t, "export_marks", None)
-    if not mk or (sh._index, ri, j) not in mk:
-        return st
-    return {**(st or {}), "fill": "黄"}
+def _formula_excel(sh, c, cell_of, agg_of, filled):
+    """列公式写到一行里。引到的格不管出表时空不空都外包一层：人在 Excel 里清掉一格，这一格就空，不把空当 0。filled：这一行引到的格现在都有数。"""
+    kinds = {x.key: x.kind for x in sh.columns}
+    order = lambda ks: [x.key for x in sh.columns if x.key in ks]      # noqa: E731
+
+    def make():
+        expr = F.to_excel(c.node, cell_of, kinds, agg_of)
+        d = _row_decimals(c)
+        if d is not None:
+            expr = f"ROUND({expr},{d})"
+        return f'IFERROR({expr},"")' if "/" in expr else expr
+    return _fit(make, lambda: _has_all(c.node, kinds, cell_of, lambda n: F.to_excel(n, cell_of, kinds, agg_of), order),
+                *([lambda: _guard(kinds, order(F.row_refs(c.node)), cell_of)] if filled else []))
 
 
-def _legend(ws, t, sh, row, fmt):
-    """r19（B3）：这张表有标黄的格时，表的最后一行写“标黄数字：未严格审计”（不进合计、不算数据行）。"""
-    mk = getattr(t, "export_marks", None)
-    if mk and any(m[0] == sh._index for m in mk):
-        ws.write_string(row, 0, MARK_LEGEND, fmt("cell", None, "left"))
+FIXED = "这一格是算好的数，不跟着别的格变"          # 2.11.7，待签：公式放不下的那一格，写在批注里，不占格子
+
+
+PICTURE_BOX = (240, 150)        # 一格里的图最大的像素宽、高（保持长宽比，不放大）
+PICTURE_MARGIN = 8              # 图离格子四边的留白（像素），页面和 Excel 一样
+PICTURE_CHARS = 36              # 图的列宽（字符），比上面的框略宽
+
+
+def _png_size(data):
+    """PNG 的像素宽高和横纵 dpi（xlsxwriter 按 dpi 折算大小，这里要一起算进去）。"""
+    w, h = struct.unpack(">II", data[16:24])
+    dpi, at = (96.0, 96.0), 8
+    while at + 12 <= len(data):
+        n, kind = struct.unpack(">I4s", data[at:at + 8])
+        if kind == b"pHYs" and n == 9:
+            x, y, unit = struct.unpack(">IIB", data[at + 8:at + 17])
+            if unit == 1 and x and y:
+                dpi = (x * 0.0254, y * 0.0254)
+        if kind == b"IDAT":
+            break
+        at += 12 + n
+    return w, h, dpi
+
+
+def _picture_of(t, c, v):
+    """图的列里这一格指的那张图（带着字节的）；没有字节的返回 None，格里照写“图 N”。"""
+    if c.type != "picture" or v is None:
+        return None
+    return next((p for p in t.pictures if p["id"] == v and p.get("data")), None)
+
+
+def _column_pixels(c):
+    """图的列在 Excel 里多宽（像素）。"""
+    return int((c.width if c.width is not None else PICTURE_CHARS) * 7 + 5)
+
+
+def _scale(p, c):
+    """图放进这一列：不超过最大宽高、两边各留 PICTURE_MARGIN，按原比例缩，不放大。返回两个缩放比和画出来的宽高（像素）。"""
+    w, h, (dx, dy) = _png_size(p["data"])
+    box = min(PICTURE_BOX[0], max(16, _column_pixels(c) - 2 * PICTURE_MARGIN))
+    k = min(1.0, box / max(1, w), PICTURE_BOX[1] / max(1, h))
+    return k * dx / 96, k * dy / 96, w * k, h * k
+
+
+def _caption_points(p, c):
+    """图注写在图下面：按这一列的字宽折行，每行 15 磅；没有图注为 0。"""
+    cap = p.get("caption")
+    per_line = max(2, int(c.width if c.width is not None else PICTURE_CHARS) - 3)
+    return 15 * -(-_width(cap) // per_line) if cap else 0
+
+
+def _row_points(t, sh, ri):
+    """这一行有图时要多高（磅）：留白、图、图注（没有图注的下面留同样的白）；没有图返回 None，行高照旧。"""
+    got = []
+    for j, c in enumerate(sh.columns):
+        if (p := _picture_of(t, c, sh.rows[ri][j])):
+            cap = _caption_points(p, c)
+            got.append((PICTURE_MARGIN + _scale(p, c)[3]) * 0.75 + (cap + 3 if cap else PICTURE_MARGIN * 0.75))
+    return round(min(409, max(got)), 1) if got else None
+
+
+def _put_picture(ws, r, j, c, p, f):
+    """图注是这一格的字（靠下），图浮在它上面；左右照这一列的对齐。"""
+    if p.get("caption"):
+        ws.write_string(r, j, p["caption"], f)
+    else:
+        ws.write_blank(r, j, None, f)
+    xs, ys, w, _h = _scale(p, c)
+    free = max(0, _column_pixels(c) - w)
+    x = {"center": free / 2, "right": free - PICTURE_MARGIN}.get(c.align, PICTURE_MARGIN)
+    ws.insert_image(r, j, p["path"], {"image_data": io.BytesIO(p["data"]), "x_scale": xs, "y_scale": ys, "x_offset": round(max(0, x)),
+                                      "y_offset": PICTURE_MARGIN, "object_position": 1, "description": p.get("caption") or p["label"]})
+
+
+def _write_calc(ws, r, j, c, expr, v, f):
+    if expr is None:
+        _write_value(ws, r, j, c, v, f)
+        if v is not None:
+            ws.write_comment(r, j, FIXED)
+    else:
+        ws.write_formula(r, j, "=" + expr, f, _cache(v))
+
+
+def _cell_style(sh, ri, j, styled, marks):
+    """这一格的样式；没有出处的数（marks）在它上面把底色换成浅黄。"""
+    st = static_style(sh, ri, j) if styled else None
+    return {**(st or {}), "fill": "浅黄"} if (ri, j) in marks else st
+
+
+def _no_source_note(ws, marks, row, fmt):
+    """这张表有没有出处的数时，表的最后一行写和页面上同样的那句（不进合计、不算数据行）。"""
+    if marks:
+        ws.write_string(row, 0, NO_SOURCE_NOTE.format(n=len(marks)), fmt("cell", None, "left"))
 
 
 def _cache(v):
@@ -168,50 +278,62 @@ def to_xlsx(t: Table) -> bytes:
                 p.update({"bold": True})
             if kind == "head":
                 p.update({"bold": True, "bg_color": "#F2F2EF", "bottom": 1, "text_wrap": True})
+            if kind == "pic":
+                p.update({"text_wrap": True, "valign": "bottom", **({"indent": 1} if align in ("left", "right") else {})})
+            if kind == "note":
+                p["text_wrap"] = True
+            if kind == "heads":
+                p.update({"text_wrap": True, "bold": True, "valign": "top"})
+            if kind == "banner":
+                p.update({"text_wrap": True, "bold": True, "valign": "top", "bg_color": "#FFF2CC"})
             if st:
                 p.update(_style_props(st))
             cache[k] = wb.add_format(p)
         return cache[k]
 
     used = set()
+    first = first_sheet(t)
     plans = {id(sh): _plan(sh) for sh in t.sheets}
     for sh in t.sheets:
         used.add(sh.name.lower())
         ws = wb.add_worksheet(sh.name)
+        if sh is first:
+            ws.activate()
         ncol, nrow = len(sh.columns), len(sh.rows)
         plan = plans[id(sh)]
         if plan["lines"] is not None:
             _write_layout_sheet(wb, ws, t, sh, plans, fmt, f_head, lang)
             continue
         nums = [_num_format(c, [r[j] for r in sh.rows]) for j, c in enumerate(sh.columns)]
-        hs = sh.header_style
+        hs, top = sh.header_style, _top(sh)
         for j, c in enumerate(sh.columns):
-            ws.write_string(0, j, header(c, lang), fmt("head", None, None, hs) if hs else f_head)
+            ws.write_string(top, j, header(c, lang), fmt("head", None, None, hs) if hs else f_head)
         col_of = {c.key: j for j, c in enumerate(sh.columns)}
         styled = any(sh.displays) or any(c.style for c in sh.columns)
+        marks = no_source_cells(sh)
 
         def agg_of(name, k, _i=None, _key=None):
             if name in ("xagg", "sumif", "countif"):
                 return _xsheet(t, plans, k, _key)
             col = xl_col_to_name(col_of[k])
-            last = f"${col}${nrow + 1}" if name == "total" else f"${col}{_i + 1}"
-            return f"SUM(${col}$2:{last})"
-        guards = {}
-        for j, c in enumerate(sh.columns):
-            if c.formula is not None:
-                ks = [col_of[k] for k in F.row_refs(c.node)]
-                guards[j] = any(r[k] is None for r in sh.rows for k in ks)
-        for i, r in enumerate(sh.rows, start=1):
+            last = f"${col}${nrow + top + 1}" if name == "total" else f"${col}{_i + 1}"
+            return f"SUM(${col}${top + 2}:{last})"
+        for ri, r in enumerate(sh.rows):
+            i = ri + top + 1                      # Excel 里的行号，0 起
+            if (tall := _row_points(t, sh, ri)):
+                ws.set_row(i, tall)
             for j, (c, v) in enumerate(zip(sh.columns, r)):
-                f = fmt("cell", nums[j], c.align, _marked_style(t, sh, i - 1, j, static_style(sh, i - 1, j) if styled else None))
-                if c.formula is not None:
+                f = fmt("cell", nums[j], c.align, _cell_style(sh, ri, j, styled, marks))
+                if (pic := _picture_of(t, c, v)):
+                    _put_picture(ws, i, j, c, pic, fmt("pic", None, c.align, _cell_style(sh, ri, j, styled, marks)))
+                elif c.formula is not None:
                     expr = _formula_excel(sh, c, lambda k, _i=i: xl_rowcol_to_cell(_i, col_of[k]),
-                                          lambda name, k, key=None, _i=i: agg_of(name, k, _i, key), guards[j])
-                    ws.write_formula(i, j, "=" + expr, f, _cache(v))
-                elif (i - 1, j) in sh.exprs and sh.exprs[(i - 1, j)][1] is not None:
-                    ws.write_formula(i, j, "=" + _expr_excel(t, sh, plans, i - 1, j), f, _cache(v))
-                elif (i - 1) in sh.derive_src and c.key in sh.derive_src[i - 1]:
-                    _write_derived(ws, t, plans, sh, i - 1, j, i, f, v)
+                                          lambda name, k, key=None, _i=i: agg_of(name, k, _i, key), all(r[col_of[k]] is not None for k in F.row_refs(c.node)))
+                    _write_calc(ws, i, j, c, expr, v, f)
+                elif (ri, j) in sh.exprs and sh.exprs[(ri, j)][1] is not None:
+                    _write_calc(ws, i, j, c, _expr_excel(t, sh, plans, ri, j), v, f)
+                elif ri in sh.derive_src and c.key in sh.derive_src[ri]:
+                    _write_derived(ws, t, plans, sh, ri, j, i, f, v)
                 elif v is None:
                     ws.write_blank(i, j, None, f)
                 elif c.type in NUMERIC:
@@ -221,17 +343,17 @@ def to_xlsx(t: Table) -> bytes:
                 elif c.type == "bool":
                     ws.write_boolean(i, j, v, f)
                 else:
-                    ws.write_string(i, j, v, f)
+                    ws.write_string(i, j, c.labels.get(v, v) if c.labels else v, f)
         tr = totals_row(sh, lang)
         ov = sh.styles() if (sh.row_styles or styled) else {"totals": {}}
         if tr is not None:
             tot = {k: (fn, v) for k, fn, v in sh.totals}
-            row = nrow + 1
+            row = nrow + top + 1
             for j, c in enumerate(sh.columns):
                 tst = ov["totals"].get(j)
                 if c.key in tot:
                     fn, v = tot[c.key]
-                    rng = f"{xl_col_to_name(j)}2:{xl_col_to_name(j)}{nrow + 1}" if nrow else None
+                    rng = f"{xl_col_to_name(j)}{top + 2}:{xl_col_to_name(j)}{nrow + top + 1}" if nrow else None
                     num = "#,##0" if fn == "count" else nums[j]
                     if fn == "avg" and c.type == "integer" and v is not None and v != v.to_integral_value():
                         num = "#,##0." + "0" * max(1, -v.normalize().as_tuple().exponent)
@@ -252,34 +374,71 @@ def to_xlsx(t: Table) -> bytes:
                     ws.write_string(row, j, tr[j], fmt("total", None, "left", tst))
                 else:
                     ws.write_blank(row, j, None, fmt("total", None, None, tst))
-        _legend(ws, t, sh, nrow + 1 + (1 if tr is not None else 0), fmt)
+        _no_source_note(ws, marks, nrow + top + 1 + (1 if tr is not None else 0), fmt)
         if nrow and sh.rules:
-            _rules(wb, ws, sh, col_of, nrow)
-        for j, c in enumerate(sh.columns):
-            if c.width is not None:
-                w = c.width
-            else:
-                texts = [header(c, lang)] + [display(c, r[j], lang) for r in sh.rows[:1000]]
-                w = max(6, min(60, max(_width(x) for x in texts) + 2))
-            ws.set_column(j, j, w)
-        ws.freeze_panes(1, sh.freeze_cols)
+            _rules(wb, ws, t, sh, col_of, nrow, [(top + 1, top + nrow)] if top else None)
+        _finish(ws, sh, lang, fmt)
         if nrow:
-            ws.autofilter(0, 0, nrow, ncol - 1)
-    _notes(wb, t, used, lang, f_head, fmt("cell", None, "left"))
+            ws.autofilter(top, 0, top + nrow, ncol - 1)
+    _notes(wb, t, used, lang, f_head, fmt("cell", None, "left"), fmt("note", None, "left") if t.notice else None)
     wb.close()
     return buf.getvalue()
 
 
+BANNER_WIDTH = 100                 # 表格上方的字横跨几列：凑够这么宽就停，别伸到屏幕外头
+
+
+def _top(sh):
+    """2.11.9：表格上方有字（banner）的表，第一行是它，表头和数据都往下挪一行；没有的不挪。"""
+    return 1 if sh.banner else 0
+
+
+def _widths(sh, lang):
+    out = []
+    for j, c in enumerate(sh.columns):
+        if c.width is not None:
+            out.append(c.width)
+        elif c.type == "picture":
+            out.append(PICTURE_CHARS)
+        else:
+            texts = [header(c, lang)] + [display(c, r[j], lang) for r in sh.rows[:1000]]
+            out.append(max(6, min(60, max(_width(x) for x in texts) + 2)))
+    return out
+
+
+def _across(ws, row, text, widths, f, options=None):
+    """一整行只写一句话：横跨前几列，放不下就换行，行高照行数给。"""
+    span, total = 0, 0
+    while span < len(widths) and total < BANNER_WIDTH:
+        total += widths[span]
+        span += 1
+    lines = sum(max(1, -(-(_width(x) + 2) // max(1, int(total) - 2))) for x in text.split("\n"))
+    ws.set_row(row, min(400, 18 * lines), None, options or {})
+    if span > 1:
+        ws.merge_range(row, 0, row, span - 1, "", f)
+    ws.write_string(row, 0, text, f)
+
+
+def _finish(ws, sh, lang, fmt):
+    """列宽、冻结表头；有 banner 的写在最上面一行，跟着表头一起冻结。"""
+    widths = _widths(sh, lang)
+    for j, w in enumerate(widths):
+        ws.set_column(j, j, w)
+    if sh.banner:
+        _across(ws, 0, sh.banner, widths, fmt("banner", None, "left"))
+    ws.freeze_panes(_top(sh) + 1, sh.freeze_cols)
+
+
 def _plan(sh):
-    """每张表的数据行在 Excel 里的行号（0 起，表头是 0）。有分组、合并时另给显示次序 lines：[(行号, 条目)]。"""
+    """每张表的数据行在 Excel 里的行号（0 起；表头是 0，有 banner 的是 1）。有分组、合并时另给显示次序 lines：[(行号, 条目)]。"""
     if not sh.has_layout():
-        return {"pos": {ri: ri + 1 for ri in range(len(sh.rows))}, "lines": None, "last": len(sh.rows)}
+        return {"pos": {ri: ri + _top(sh) + 1 for ri in range(len(sh.rows))}, "lines": None, "last": _top(sh) + len(sh.rows)}
     pos, lines = {}, []
-    for k, e in enumerate(sh.layout, start=1):
+    for k, e in enumerate(sh.layout, start=_top(sh) + 1):
         if e["kind"] == "data":
             pos[e["ri"]] = k
         lines.append((k, e))
-    return {"pos": pos, "lines": lines, "last": len(lines)}
+    return {"pos": pos, "lines": lines, "last": _top(sh) + len(lines)}
 
 
 def _segments(rows):
@@ -325,7 +484,7 @@ def _xsheet(t, plans, node, key):
 
 
 def _expr_excel(t, sh, plans, ri, j):
-    """格公式（G17）：每格写它自己的公式。本表别行的格写 G2，别表的格写 '01立柱'!G2；引用的格有空时外包 IF(COUNT…)。"""
+    """格公式（G17）：每格写它自己的公式。本表别行的格写 G2，别表的格写 '01立柱'!G2；外包一层：走到的那一支里引用的格都有数才算，有空就空（_has_all）。写不下是 None。"""
     src, node = sh.exprs[(ri, j)]
     pos = plans[id(sh)]["pos"]
     col_of = {c.key: k for k, c in enumerate(sh.columns)}
@@ -341,14 +500,15 @@ def _expr_excel(t, sh, plans, ri, j):
     class K(dict):
         def __missing__(self, k):
             return t.book[k[1]].columns[k[3]].kind
-    expr = F.to_excel(node, cell_of, K(kinds))
+    excel = lambda n: F.to_excel(n, cell_of, K(kinds))      # noqa: E731
     if node[0] == "pref" and sh.columns[j].kind == "text":
+        expr = excel(node)
         return f'IF({expr}="","",{expr})'        # 2.8.4：文字列里只写一个引用 ⟹ 照抄那一格，空的照样空（不用 COUNT：它只数数）
-    cells = [x for x in F.cell_refs(node)] + [k for k in F.row_refs(node)]
-    vals = [t.book[x[1]].rows[x[2]][x[3]] if isinstance(x, tuple) else sh.rows[ri][col_of[x]] for x in cells]
-    if any(v is None for v in vals):
-        expr = f'IF(COUNT({",".join(cell_of(x) for x in cells)})={len(cells)},{expr},"")'
-    return expr
+    cells = [*F.cell_refs(node), *sorted(F.row_refs(node), key=col_of.get)]
+    filled = all((t.book[x[1]].rows[x[2]][x[3]] if isinstance(x, tuple) else sh.rows[ri][col_of[x]]) is not None for x in cells)
+    order = lambda xs: [x for x in xs if isinstance(x, tuple)] + sorted({x for x in xs if not isinstance(x, tuple)}, key=col_of.get)      # noqa: E731
+    return _fit(lambda: excel(node), lambda: _has_all(node, K(kinds), cell_of, excel, order),
+                *([lambda: _guard(K(kinds), cells, cell_of)] if filled else []))
 
 
 def _write_derived(ws, t, plans, sh, ri, j, row, f, v):
@@ -373,15 +533,11 @@ def _write_layout_sheet(wb, ws, t, sh, plans, fmt, f_head, lang):
     nums = [_num_format(c, [r[j] for r in sh.rows]) for j, c in enumerate(sh.columns)]
     hs = sh.header_style
     for j, c in enumerate(sh.columns):
-        ws.write_string(0, j, header(c, lang), fmt("head", None, None, hs) if hs else f_head)
+        ws.write_string(_top(sh), j, header(c, lang), fmt("head", None, None, hs) if hs else f_head)
     col_of = {c.key: j for j, c in enumerate(sh.columns)}
     styled = any(sh.displays) or any(c.style for c in sh.columns)
+    marks = no_source_cells(sh)
     data_segs = _segments(pos.values())
-    guards = {}
-    for j, c in enumerate(sh.columns):
-        if c.formula is not None:
-            ks = [col_of[k] for k in F.row_refs(c.node)]
-            guards[j] = any(r[k] is None for r in sh.rows for k in ks)
     ws.outline_settings(True, False, True, False)
     eff_rows = {}
     for r, e in lines:
@@ -394,27 +550,32 @@ def _write_layout_sheet(wb, ws, t, sh, plans, fmt, f_head, lang):
         if kind == "data":
             ri = e["ri"]
             level = 2 if "detail" in e else 1 if (e.get("group") is not None and not e.get("head")) else 0
-            ws.set_row(r, None, None, {"level": level, "hidden": "detail" in e})
+            ws.set_row(r, _row_points(t, sh, ri), None, {"level": level, "hidden": "detail" in e})
             for j, c in enumerate(sh.columns):
                 v = sh.rows[ri][j]
-                f = fmt("cell", nums[j], c.align, _marked_style(t, sh, ri, j, static_style(sh, ri, j) if styled else None))
+                f = fmt("cell", nums[j], c.align, _cell_style(sh, ri, j, styled, marks))
 
                 def agg_of(name, k, key=None, _r=r):
                     if name in ("xagg", "sumif", "countif"):
                         return _xsheet(t, plans, k, key)
                     segs = data_segs if name == "total" else [(a, min(b, _r)) for a, b in data_segs if a <= _r]
                     return "SUM(" + ",".join(_col_ranges("", col_of[k], segs)) + ")"     # cumsum：本行及以上的数据行
-                if c.formula is not None:
-                    expr = _formula_excel(sh, c, lambda k, _r=r: xl_rowcol_to_cell(_r, col_of[k]), agg_of, guards[j])
-                    ws.write_formula(r, j, "=" + expr, f, _cache(v))
+                if (pic := _picture_of(t, c, v)):
+                    _put_picture(ws, r, j, c, pic, fmt("pic", None, c.align, _cell_style(sh, ri, j, styled, marks)))
+                elif c.formula is not None:
+                    expr = _formula_excel(sh, c, lambda k, _r=r: xl_rowcol_to_cell(_r, col_of[k]), agg_of, all(sh.rows[ri][col_of[k]] is not None for k in F.row_refs(c.node)))
+                    _write_calc(ws, r, j, c, expr, v, f)
                 elif (ri, j) in sh.exprs and sh.exprs[(ri, j)][1] is not None:
-                    ws.write_formula(r, j, "=" + _expr_excel(t, sh, plans, ri, j), f, _cache(v))
+                    _write_calc(ws, r, j, c, _expr_excel(t, sh, plans, ri, j), v, f)
                 elif ri in sh.derive_src and c.key in sh.derive_src[ri]:
                     _write_derived(ws, t, plans, sh, ri, j, r, f, v)
                 else:
                     _write_value(ws, r, j, c, v, f)
             continue
         kst = sh.row_styles.get(kind) if kind in ("subtotal", "group") else None
+        if kind == "group" and sh.group["by"] == "heads":
+            _across(ws, r, e["label"], _widths(sh, lang), fmt("heads", None, "left", kst), {"level": 0})
+            continue
         if kind == "group":
             ws.set_row(r, None, None, {"level": 0})
             cells = layout_cells(sh, e, lang)
@@ -434,9 +595,9 @@ def _write_layout_sheet(wb, ws, t, sh, plans, fmt, f_head, lang):
                 f = fmt("cell", nums[j], c.align, None)
                 how = sh.merge_rows["agg"].get(c.key)
                 if how == "formula":
-                    expr = _formula_excel(sh, c, lambda k, _r=r: xl_rowcol_to_cell(_r, col_of[k]), None, any(
-                        e["values"][col_of[k]] is None for k in F.row_refs(c.node)))
-                    ws.write_formula(r, j, "=" + expr, f, _cache(v))
+                    expr = _formula_excel(sh, c, lambda k, _r=r: xl_rowcol_to_cell(_r, col_of[k]), None, all(
+                        e["values"][col_of[k]] is not None for k in F.row_refs(c.node)))
+                    _write_calc(ws, r, j, c, expr, v, f)
                 elif how == "sum":
                     ws.write_formula(r, j, "=SUM(" + ",".join(xl_rowcol_to_cell(x, j) for x in detail_rows) + ")", f, _cache(v))
                 else:
@@ -457,8 +618,8 @@ def _write_layout_sheet(wb, ws, t, sh, plans, fmt, f_head, lang):
                     ws.write_blank(r, j, None, f)
                 else:
                     expr = _formula_excel(sh, c, lambda k, _r=r: xl_rowcol_to_cell(_r, col_of[k]), None,
-                                          any(e["values"][col_of[k]] is None for k in keys))
-                    ws.write_formula(r, j, "=" + expr, f, _cache(v))
+                                          all(e["values"][col_of[k]] is not None for k in keys))
+                    _write_calc(ws, r, j, c, expr, v, f)
             elif fn and segs:
                 ws.write_formula(r, j, "=" + _subtotal(fn, j, segs, c, sh, e), f, _cache(v))
             elif cells[j] and not fn:
@@ -490,18 +651,11 @@ def _write_layout_sheet(wb, ws, t, sh, plans, fmt, f_head, lang):
                 ws.write_string(row, j, tr[j], fmt("total", None, "left", tst))
             else:
                 ws.write_blank(row, j, None, fmt("total", None, None, tst))
-    _legend(ws, t, sh, last + 1 + (1 if tr is not None else 0), fmt)
+    _no_source_note(ws, marks, last + 1 + (1 if tr is not None else 0), fmt)
     if sh.rows and sh.rules:
-        _rules(wb, ws, sh, col_of, len(sh.rows), _segments(pos.values()))
-    for j, c in enumerate(sh.columns):
-        if c.width is not None:
-            w = c.width
-        else:
-            texts = [header(c, lang)] + [display(c, r[j], lang) for r in sh.rows[:1000]]
-            w = max(6, min(60, max(_width(x) for x in texts) + 2))
-        ws.set_column(j, j, w)
-    ws.freeze_panes(1, sh.freeze_cols)
-    ws.autofilter(0, 0, last, len(sh.columns) - 1)
+        _rules(wb, ws, t, sh, col_of, len(sh.rows), _segments(pos.values()))
+    _finish(ws, sh, lang, fmt)
+    ws.autofilter(_top(sh), 0, last, len(sh.columns) - 1)
 
 
 def _subtotal(fn, j, segs, c, sh, e):
@@ -525,7 +679,7 @@ def _write_value(ws, r, j, c, v, f):
     elif isinstance(v, bool):
         ws.write_boolean(r, j, v, f)
     else:
-        ws.write_string(r, j, v, f)
+        ws.write_string(r, j, c.labels.get(v, v) if c.labels else v, f)
 
 
 def _total_formula(ws, sh, c, row, j, v, f, tot, col_of):
@@ -535,8 +689,7 @@ def _total_formula(ws, sh, c, row, j, v, f, tot, col_of):
         ws.write_blank(row, j, None, f)
         return
     cell_of = lambda k: xl_rowcol_to_cell(row, col_of[k])
-    need = any(tot[k][1] is None for k in keys)
-    ws.write_formula(row, j, "=" + _formula_excel(sh, c, cell_of, None, need), f, _cache(v))
+    _write_calc(ws, row, j, c, _formula_excel(sh, c, cell_of, None, all(tot[k][1] is not None for k in keys)), v, f)
 
 
 def _ranges(cols, nrow, segs=None):
@@ -553,7 +706,10 @@ def _ranges(cols, nrow, segs=None):
     return out
 
 
-def _rules(wb, ws, sh, col_of, nrow, segs=None):
+RULE_TOO_LONG = "（太长，Excel 放不下，这一条没有写进来，颜色不会照它变）"
+
+
+def _rules(wb, ws, t, sh, col_of, nrow, segs=None):
     """G1：规则按次序写成条件格式（XlsxWriter 按添加次序定优先级，先加的优先），范围只含数据行。
     C2 退路：不写恒真规则；条件规则压过单元格的静态格式，与 Excel、LibreOffice 的默认相同。"""
     kinds = {c.key: c.kind for c in sh.columns}
@@ -566,7 +722,7 @@ def _rules(wb, ws, sh, col_of, nrow, segs=None):
             rngs = ",".join(f"${col}${a + 1}:${col}${b + 1}" for a, b in segs)
             return f"SUM({rngs})" if name == "total" else f"SUM(${col}${top}:${col}{top})"
         return f"SUM(${col}$2:${col}${nrow + 1})" if name == "total" else f"SUM(${col}$2:${col}2)"
-    for r in sh.rules:
+    for i, r in enumerate(sh.rules, start=1):
         if r["kind"] == "scale":
             key, a, b = r["scale"]
             rngs = _ranges([col_of[key]], nrow, segs)
@@ -577,19 +733,28 @@ def _rules(wb, ws, sh, col_of, nrow, segs=None):
             continue
         cols = list(range(len(sh.columns))) if r["apply"] == "row" else sorted(col_of[k] for k in r["apply"])
         rngs = _ranges(cols, nrow, segs)
-        cond = F.to_excel(r["node"], cell_of, kinds, agg_of)
-        keys = [c.key for c in sh.columns if c.key in F.row_refs(r["node"])]
-        g = _guard(sh, keys, cell_of)
-        crit = f"AND({g},{cond})" if g else cond
+        try:
+            cond = F.to_excel(r["node"], cell_of, kinds, agg_of)
+            keys = [c.key for c in sh.columns if c.key in F.row_refs(r["node"])]
+            g = _guard(kinds, keys, cell_of)
+            crit = f"AND({g},{cond})" if g else cond
+            if len(crit) >= F.MAX_EXCEL:
+                raise F.TooLong
+        except F.TooLong:                                                     # 写不进 Excel 的一条：不写，别让整份打不开；2.11.8 起说出来
+            t.rules_dropped.add((sh.name, i))
+            t.warnings.append({"where": f"{sh.name} 规则 {i}", "code": "rule_too_long", "message": f"“{sh.name}”的规则 {i} 太长，Excel 放不下，没有写进 Excel"})
+            continue
         opts = {"type": "formula", "criteria": "=" + crit, "format": wb.add_format(_style_props(r["style"]))}
         if len(rngs) > 1:
             opts["multi_range"] = " ".join(rngs)
         ws.conditional_format(rngs[0], opts)
 
 
-def _notes(wb, t, used, lang, f_head, f_text):
+def _notes(wb, t, used, lang, f_head, f_text, f_notice=None):
     lines = []
     zh = lang != "en"
+    if t.notice:                                  # 2.11.8：总标题只写在这张表的表头，这句话紧挨在它下面
+        lines.append(("说明" if zh else "Note", t.notice))
     if t.subtitle:
         lines.append(("副标题" if zh else "Subtitle", t.subtitle))
     for k, label in (("org", "单位" if zh else "Organization"), ("author", "作者" if zh else "Author"),
@@ -603,7 +768,8 @@ def _notes(wb, t, used, lang, f_head, f_text):
             if c.formula:
                 lines.append((sh.name, f"{c.title} = {formula_text(sh, c)}"))
         for i, r in enumerate(sh.rules, start=1):
-            lines.append((sh.name, f"规则 {i}：{rule_text(sh, r)}" + (f"（{r['label']}）" if r.get("label") else "")))
+            lines.append((sh.name, f"规则 {i}：{rule_text(sh, r)}" + (f"（{r['label']}）" if r.get("label") else "")
+                          + (RULE_TOO_LONG if (sh.name, i) in t.rules_dropped else "")))
         if sh.rules:
             lines.append((sh.name, "规则按次序：先命中的先得，逐属性（底色、字色、加粗、斜体各算各的）；规则压过格、行、列上设的静态样式，"
                                    "与 Excel 一致。在 Excel 里手改被规则罩住的格的颜色看不出效果，要到“条件格式 → 管理规则”里改。"
@@ -626,6 +792,6 @@ def _notes(wb, t, used, lang, f_head, f_text):
     ws.write_string(0, 1, t.title, f_head)
     for i, (a, b) in enumerate(lines, start=1):
         ws.write_string(i, 0, a, f_text)
-        ws.write_string(i, 1, b, f_text)
+        ws.write_string(i, 1, b, f_notice if t.notice and i == 1 else f_text)
     ws.set_column(0, 0, max(8, min(32, max(_width(a) for a, _ in lines) + 2)))
     ws.set_column(1, 1, 80)

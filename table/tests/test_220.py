@@ -45,7 +45,7 @@ def _reachable(schema, path=""):
         yield from _reachable(schema["items"], f"{path}[]")
 
 
-@pytest.mark.parametrize("tid", sorted(UNITS))
+@pytest.mark.parametrize("tid", sorted(set(UNITS) - {"table.fill"}))     # 2.10.0：table.fill 不收表的内容，没有 rows
 def test_x_mengos_expr_is_declared_on_every_rows_and_only_where_the_engine_can_see_it(tid):
     s = UNITS[tid]["signature"]["input_schema"]
     reach = dict(_reachable(s))
@@ -176,7 +176,7 @@ def test_group_reorder_keeps_cell_references_on_the_right_rows(tmp_path):
     assert [row[2] for row in v["sheets"][0]["rows"]] == ["10", "21", "20"]
     ws = openpyxl.load_workbook(io.BytesIO(files(r, w)["xlsx"])).active
     # 版面：1 表头，2 组头甲，3 桌，4 柜，5 组头乙，6 椅
-    assert ws["C4"].value == "=C6+1" and ws["C6"].value == "=C3*2"
+    assert ws["C4"].value == '=IF(COUNT(C6)=1,C6+1,"")' and ws["C6"].value == '=IF(COUNT(C3)=1,C3*2,"")'
 
 
 def test_ref_no_match_warns_instead_of_silently_zero(tmp_path):

@@ -1,9 +1,10 @@
-"""r20（本地实验）：功能清单《表格引用与 COMPARE》补一 D1（黄底收窄）、D3（自检类核对项的话、核对项带提示）、D4（恒真核对项的记号）的单元验收。"""
+"""r20（本地实验）：功能清单《表格引用与 COMPARE》补一 D1（黄底）、D3（自检类核对项的话、核对项带提示）、D4（恒真核对项的记号）的单元验收。"""
 import io
 
 import diag  # 2.6.5：诊断与解释到产出文件里取（tests/diag.py）
 import table_tool
 from checker import split_hint
+from model import NO_SOURCE_NOTE
 
 FACTS = {"id": "facts", "name": "排布事实", "columns": [{"title": "项名", "type": "text"}, {"title": "取数/算式", "type": "text"},
                                                     {"title": "值", "type": "number", "required": True, "count": True}]}
@@ -35,91 +36,24 @@ def _export(table, expect, tmp_path):
     for ws in wb.worksheets:
         for row in ws.iter_rows():
             for c in row:
-                if c.fill is not None and c.fill.fgColor is not None and str(c.fill.fgColor.rgb).upper().endswith("FFFF00"):
+                if c.fill is not None and c.fill.fgColor is not None and str(c.fill.fgColor.rgb).upper().endswith("FFF2CC"):
                     marked.setdefault(ws.title, set()).add((c.row, c.column))
     return wb, marked
 
 
-# 排布事实：总长、列距是读出量（有出处）；列数是格公式；层段数没有出处；备用数没有任何核对项碰到
-ROWS = [
-    {"$id": "r1", "项名": "总长", "取数/算式": "主视图", "值": 9000},
-    {"$id": "r2", "项名": "列距", "取数/算式": "主视图", "值": 3000},
-    {"$id": "r3", "项名": "列数", "取数/算式": "总长 ÷ 列距", "值": {"$expr": "排布事实/总长/值 / 排布事实/列距/值"}},
-    {"$id": "r4", "项名": "层段数", "取数/算式": "主视图", "值": {"$unaudited": 9}},
-    {"$id": "r5", "项名": "备用数", "取数/算式": "图上", "值": 5},
-    {"$id": "r6", "项名": "列数加一", "取数/算式": "", "值": {"$expr": "排布事实/列数/值 + 1"}},
-    {"$id": "r7", "项名": "备用数加一", "取数/算式": "", "值": {"$expr": "排布事实/备用数/值 + 1"}},
-]
-
-
-def _cells(marked, row_ids):
-    """排布事实里第几行（数据行从工作簿第 2 行起）的值格（第 3 列）是否标黄。"""
-    return {rid: (i + 2, 3) in marked.get("排布事实", set()) for i, rid in enumerate(row_ids)}
-
-
 # ---------------------------------------------------------------- D1
-def test_d1_1_text_cells_never_yellow(tmp_path):
-    t = {"title": "T", "sheets": [_facts(ROWS)]}
-    for expect in (None, "cell 排布事实/列数/值 = 排布事实/总长/值 / 排布事实/列距/值", "cell 排布事实/备用数/值 = 6"):
-        _, marked = _export(t, expect, tmp_path)
-        assert all(col == 3 for (_, col) in marked.get("排布事实", set())), (expect, marked)
-
-
-def test_d1_2_three_rules_not_yellow_3_others_yellow(tmp_path):
-    t = {"title": "T", "sheets": [_facts(ROWS)]}
-    expect = ("cell 排布事实/列数/值 = 排布事实/总长/值 / 排布事实/列距/值\ncell 排布事实/层段数/值 = 3 * 3\n"
-              "cell 排布事实/列数加一/值 = 排布事实/总长/值 / 排布事实/列距/值 + 1")
-    _, marked = _export(t, expect, tmp_path)
-    got = _cells(marked, [r["$id"] for r in ROWS])
-    assert got["r3"] is False        # 规则 1：核到且通过（列数）
-    assert got["r4"] is False        # 规则 1：核到且通过，即便没有出处（层段数）
-    assert got["r1"] is False and got["r2"] is False     # 规则 2：有出处、被通过的核对项读到（总长、列距）
-    assert got["r6"] is False        # 规则 3：格公式，用到的格都不带标记（列数加一）
-    assert got["r5"] is True         # 有出处但没有任何核对项碰到（备用数）
-    assert got["r7"] is True         # 格公式引用了黄格（备用数加一）
-
-
-def test_d1_3_unsourced_number_yellow(tmp_path):
-    t = {"title": "T", "sheets": [_facts(ROWS)]}
-    _, marked = _export(t, "cell 排布事实/列数/值 = 排布事实/总长/值 / 排布事实/列距/值", tmp_path)
-    got = _cells(marked, [r["$id"] for r in ROWS])
-    assert got["r4"] is True         # 直接写的数（没有出处）、没有核对项核到
-    # 没有出处的数被通过的核对项读到也不算（规则 2 要“有出处”）
-    t2 = {"title": "T", "sheets": [_facts([{"$id": "a", "项名": "甲", "值": {"$unaudited": 4}}, {"$id": "b", "项名": "乙", "值": 8}])]}
-    _, m2 = _export(t2, "cell 排布事实/乙/值 = 排布事实/甲/值 * 2", tmp_path)
-    assert (2, 3) in m2["排布事实"] and (3, 3) not in m2["排布事实"]
-
-
-def test_d1_4_covered_but_failing_not_yellow(tmp_path):
-    t = {"title": "T", "sheets": [_facts(ROWS)]}
-    _, marked = _export(t, "cell 排布事实/备用数/值 = 6", tmp_path)
-    assert _cells(marked, [r["$id"] for r in ROWS])["r5"] is False
-
-
-def test_d1_reads_of_failing_check_do_not_count(tmp_path):
-    t = {"title": "T", "sheets": [_facts([{"$id": "a", "项名": "甲", "值": 4}, {"$id": "b", "项名": "乙", "值": 9}])]}
-    _, marked = _export(t, "cell 排布事实/乙/值 = 排布事实/甲/值 * 2", tmp_path)
-    assert (2, 3) in marked["排布事实"]      # 甲只被一条没过的核对项读到：标黄
-
-
-def test_d1_restating_check_does_not_vouch_for_inputs(tmp_path):
-    # 恒真的核对项（就是列数的格公式）通过，不算“读到”总长、列距
-    t = {"title": "T", "sheets": [_facts(ROWS[:3])]}
-    _, marked = _export(t, "cell 排布事实/列数/值 = 排布事实/总长/值 / 排布事实/列距/值", tmp_path)
-    assert (2, 3) in marked["排布事实"] and (3, 3) in marked["排布事实"] and (4, 3) not in marked["排布事实"]
-
-
-def test_d1_no_checks_only_unsourced_and_derived(tmp_path):
-    t = {"title": "T", "sheets": [_facts(ROWS)]}
-    _, marked = _export(t, None, tmp_path)
-    assert marked == {"排布事实": {(5, 3)}}   # 只有层段数（没有出处）；没有格公式引用它
-
-
-def test_d1_legend_row_unchanged(tmp_path):
-    t = {"title": "T", "sheets": [_facts(ROWS)]}
-    wb, marked = _export(t, "cell 排布事实/列数/值 = 排布事实/总长/值 / 排布事实/列距/值", tmp_path)
-    ws = wb["排布事实"]
-    assert ws.cell(ws.max_row, 1).value == "标黄数字：未严格审计"
+# 2.11.19：负责人 2026-12-24 定“只留一种黄”：只标引擎报来没有出处的数，不再看核对项，也不标由它算出来的格；字和底色随之换。
+# 原来 D1 的几条（核到的不标、没被核到的标、由黄格算出的标、恒真的不算核到）随那条规矩一起撤掉，换成下面这一条。
+def test_d1_yellow_means_no_source_whatever_the_checks_say(tmp_path):
+    t = {"title": "T", "sheets": [_facts([
+        {"$id": "a", "项名": "横梁", "取数/算式": "读出：图上数到的", "值": {"$unaudited": 999}},
+        {"$id": "b", "项名": "立柱", "取数/算式": "读出：读数工具数到 15 处", "值": 15},
+        {"$id": "c", "项名": "合起来", "取数/算式": "", "值": {"$expr": "排布事实/横梁/值 + 排布事实/立柱/值"}}])]}
+    for expect in (None, "cell 排布事实/横梁/值 = 999", "cell 排布事实/横梁/值 = 1", "cell 排布事实/合起来/值 = 1014"):
+        wb, marked = _export(t, expect, tmp_path)
+        assert marked == {"排布事实": {(2, 3)}}, expect          # 从前核到了 999 就不标，反而标没核到的 15
+        ws = wb["排布事实"]
+        assert ws.cell(ws.max_row, 1).value == NO_SOURCE_NOTE.format(n=1)
 
 
 # ---------------------------------------------------------------- D3

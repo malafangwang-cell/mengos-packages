@@ -261,5 +261,59 @@
     ],
     "required_type": "cad_file",
     "expect_selected": false
+  },
+  {
+    "tool_id": "table.fill",
+    "task": "照域包的出表清单，用这张图读出来的数把整本清单的各行填好",
+    "ops": [
+      "generate"
+    ],
+    "required_type": "table_plan",
+    "expect_selected": true
+  },
+  {
+    "tool_id": "table.fill",
+    "task": "图上改了两处尺寸，按出表清单重新填一遍材料单的各行",
+    "ops": [
+      "generate"
+    ],
+    "required_type": "table_plan",
+    "expect_selected": true
+  },
+  {
+    "tool_id": "table.fill",
+    "task": "按下料清单的写法，把件表里的每个件填成一行",
+    "ops": [
+      "generate"
+    ],
+    "required_type": "table_plan",
+    "expect_selected": true
+  },
+  {
+    "tool_id": "table.fill",
+    "task": "把 20 种常用钢材的密度和参考价格列成 Excel 表",
+    "ops": [
+      "generate"
+    ],
+    "required_type": "table",
+    "expect_selected": false
+  },
+  {
+    "tool_id": "table.fill",
+    "task": "核对报价表的合计",
+    "ops": [
+      "check"
+    ],
+    "required_type": "verdict",
+    "expect_selected": false
+  },
+  {
+    "tool_id": "table.fill",
+    "task": "把这张表导出成 CSV",
+    "ops": [
+      "convert"
+    ],
+    "required_type": "table",
+    "expect_selected": false
   }
 ]

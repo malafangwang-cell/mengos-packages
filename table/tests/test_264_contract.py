@@ -120,9 +120,9 @@ def test_pos_unfilled_cell_expr_not_computed(tmp_path):
     assert any(x.endswith("没有算出值") and "需求数量" in x for x in out["unfilled"]), out["unfilled"]
 
 
-def test_pos_unfilled_plain_missing_and_empty_sheet_unchanged(tmp_path):
+def test_pos_unfilled_plain_missing_and_sheet_without_rows_unchanged(tmp_path):
     t = _cg([{"$id": "r1", "零件": "螺栓", "用量": 3}])
-    t["sheets"].append({"id": "zz", "name": "总表", "columns": [{"title": "物品"}], "rows": []})
+    t["sheets"].append({"id": "zz", "name": "总表", "columns": [{"title": "物品"}]})          # 漏写 rows（2.9.2：明写空数组的见 test_292_notices.py）
     out = build(t, tmp_path)
     assert "采购/螺栓/需求数量 未填" in out["unfilled"]
     assert any(x.startswith("表 zz") and x.endswith("没有数据行") for x in out["unfilled"])

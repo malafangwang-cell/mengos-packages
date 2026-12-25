@@ -6,7 +6,7 @@ import io
 import json
 from decimal import Decimal
 
-from model import DATE_FORMATS, NUMERIC, Table, dec_str, hex_of, quantize
+from model import DATE_FORMATS, NO_SOURCE_NOTE, NUMERIC, Table, dec_str, hex_of, no_source_cells, quantize
 
 FN_LABEL = {"zh-CN": {"sum": "合计", "avg": "平均", "min": "最小", "max": "最大", "count": "计数", "formula": "按公式", "none": "留空"},
             "en": {"sum": "Total", "avg": "Average", "min": "Min", "max": "Max", "count": "Count", "formula": "By formula", "none": "Blank"}}
@@ -45,6 +45,8 @@ def display(col, v, lang="zh-CN", is_count=False) -> str:
     if isinstance(v, bool):
         return ("是" if v else "否") if lang != "en" else ("Yes" if v else "No")
     if isinstance(v, str):
+        if col.labels:
+            return col.labels.get(v, v)        # 图的列：格里是图的 id，看到的是“图 N”
         if col.type == "date" and col.date_format:
             y, m, d = (int(x) for x in v.split("-"))
             return DATE_FORMATS[col.date_format][1].format(y=y, m=m, d=d)
@@ -234,6 +236,12 @@ def to_view(t: Table) -> dict:
         _view_local(t, sh, s, lang)
         if sh.caption:
             s["caption"] = sh.caption
+        if sh.banner:
+            s["banner"] = sh.banner
+        if ns := no_source_cells(sh):
+            s["no_source"] = {"cells": [list(x) for x in sorted(ns)], "note": NO_SOURCE_NOTE.format(n=len(ns))}
+        if sh.open:
+            s["open"] = True
         if sh.note:
             s["note"] = sh.note
         if sh.freeze_cols:
@@ -243,8 +251,12 @@ def to_view(t: Table) -> dict:
          "table_sha256": t.sha}
     if t.subtitle:
         v["subtitle"] = t.subtitle
+    if t.notice:
+        v["notice"] = t.notice
     if t.meta:
         v["meta"] = dict(t.meta)
+    if t.pictures:
+        v["pictures"] = [{"label": p["label"], **{k: p[k] for k in ("caption", "path") if p.get(k)}} for p in t.pictures]
     if t.sources:
         v["sources"] = list(t.sources)
     if t.assumptions:
@@ -344,6 +356,8 @@ def _view_structure(sh, s, lang):
     out = []
     for e in sh.layout:
         o = {"k": LAYOUT_KIND[e["kind"]]}
+        if e["kind"] == "group" and sh.group["by"] == "heads":
+            o["wide"] = 1                     # 2.11.9：一段上方的一句话，横跨整行
         if e.get("group") is not None:
             o["g"] = e["group"]
         if e["kind"] == "data":
@@ -405,6 +419,8 @@ def _md_cell(s: str) -> str:
 def to_markdown(t: Table) -> str:
     lang = t.lang
     out = [f"# {_md_cell(t.title)}", ""]
+    if t.notice:
+        out += [f"> {_md_cell(t.notice)}", ""]
     if t.subtitle:
         out += [t.subtitle, ""]
     meta = [t.meta.get(k) for k in ("org", "author", "date", "version") if t.meta.get(k)]
@@ -414,6 +430,8 @@ def to_markdown(t: Table) -> str:
     for sh in t.sheets:
         if many:
             out += [f"## {_md_cell(sh.name)}", ""]
+        if sh.banner:
+            out += [f"> {_md_cell(sh.banner)}", ""]
         if sh.caption:
             out += [f"**{_md_cell(sh.caption)}**", ""]
         out.append("| " + " | ".join(_md_cell(header(c, lang)) for c in sh.columns) + " |")
@@ -457,6 +475,8 @@ def csv_value(col, v) -> str:
     if isinstance(v, bool):
         return "TRUE" if v else "FALSE"
     if isinstance(v, str):
+        if col.labels:
+            v = col.labels.get(v, v)
         # 以 = + - @ 开头的文字在表格软件里会被当成公式执行，前面加一个单引号（CSV 注入防护）
         return "'" + v if v[:1] in ("=", "+", "-", "@", "\t", "\r") else v
     if col.type == "percent":

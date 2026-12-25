@@ -25,9 +25,9 @@ def cell(r, ri=0, key="值"):
 
 
 def test_count_attribute_in_schema_all_tools():
-    for u in UNITS.values():
+    for tid, u in UNITS.items():
         s = json.dumps(u["signature"]["input_schema"], ensure_ascii=False)
-        assert '"count": {"type": "boolean"}' in s
+        assert ('"count": {"type": "boolean"}' in s) == (tid != "table.fill")     # 2.10.0：table.fill 不收表的内容
 
 
 def test_plain_value_in_count_column_goes_to_unfilled_not_table(tmp_path):

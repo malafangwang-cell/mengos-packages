@@ -38,7 +38,7 @@ def test_simple_formula_and_totals(tmp_path):
          "rows": [["甲", 2, 10.5], ["乙", 3, 4]], "totals": ["金额"]}
     out, files = _build(tmp_path, t)
     ws = openpyxl.load_workbook(tmp_path / files["table.excel"]["path"]).active
-    assert ws["D2"].value == "=B2*C2"
+    assert ws["D2"].value == '=IF(COUNT(B2,C2)=2,B2*C2,"")'
     assert ws["D4"].value == "=SUM(D2:D3)"
     cv = openpyxl.load_workbook(tmp_path / files["table.excel"]["path"], data_only=True).active
     assert cv["D2"].value == 21 and cv["D4"].value == 33

@@ -15,7 +15,11 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP, localcontext
 import formula as F
 
 SCHEMA = "mengos.table/1"
-TYPES = ("text", "integer", "number", "money", "percent", "date", "bool")
+TYPES = ("text", "integer", "number", "money", "percent", "date", "bool", "picture")
+MAX_PICTURES = 50
+MAX_PICTURE_CAPTION = 200
+PICTURE_ID = re.compile(r"[A-Za-z0-9_-]{1,40}")
+PICTURE_KEYS = ("id", "file", "caption", "sha256")
 NUMERIC = ("integer", "number", "money", "percent")
 FNS = ("sum", "avg", "min", "max", "count", "formula", "none")
 # 2.1.0 G1：样式值只有四种属性；颜色取命名色板（Excel 色值、产出台浅色与深色主题各一套）。名字不能读成数（不进 08 PD-1e 证件账）。
@@ -41,7 +45,7 @@ ROW_KINDS = ("total", "subtotal", "group")   # row_styles 只按行种类写：�
 ID_KEY = "$id"                # 行里的保留键：稳定的行 id（2.2.0 G17），格公式按它引用别的行
 BLANK_KEY = "$blank"          # $count 里的保留写法（2.5.2）：{"$blank": 条文号}——count 列按规范留空，不计入未填，回执 blanks 记下依据
 BLANK_RE = re.compile(r"^[A-Za-z][A-Za-z0-9]{0,7}(\.[0-9]{1,4}){0,3}$")   # 条文号的写法（如 T2.3、T9、G5）；以字母开头，引擎不会把它当成数
-UNAUD_KEY = "$unaudited"      # r18l（）：$count 里的保留写法 {"$unaudited": 数}——这个数没有出处，照收进表，标“未严格审计”（引擎写入，不由模型写）
+UNAUD_KEY = "$unaudited"      # r18l（）：$count 里的保留写法 {"$unaudited": 数}——这个数没有出处，照收进表，在页面和 Excel 里标“没有出处”（引擎写入，不由模型写）
 COUNT_KEY = "$count"          # 行里的保留键（2.5.0）：取自回执的格 {列: 值}；schema 上标 x-mengos-count（17 TL-30c），只认回执引用或量全由引用给出的算式，由引擎核证件、换成数后交工具
 EXPR_KEY = "$expr"            # 格里的保留的式（08 PD-1e v0.2.98、17 TL-30b）
 NUMBERINGS = ("seq", "outline")
@@ -65,6 +69,9 @@ MAX_ROWS = 100_000
 MAX_CELLS = 1_000_000
 MAX_TEXT = 32_767          # Excel 单元格上限
 MAX_TITLE = 200
+MAX_HEADS = 50                            # 2.11.9：一张表最多分几段
+MAX_BANNER = 500                          # 2.11.9：一张表上方的字
+MAX_NOTICE = 1000                         # 2.11.8：总标题旁边标的一句话
 DEFAULT_DECIMALS = {"money": 2}
 BLANKS = {"", "-", "—", "–", "/", "N/A", "n/a", "NA"}
 TRUE = {"true", "yes", "y", "是", "对", "有", "√", "✓"}
@@ -261,7 +268,7 @@ def infer_type(values):
 # ---------------------------------------------------------------- 结构
 class Column:
     __slots__ = ("key", "title", "type", "unit", "decimals", "formula", "node", "align", "width", "inferred",
-                 "style", "date_format", "thousands", "numbering", "identifier", "required", "count", "alias", "by_expr")
+                 "style", "date_format", "thousands", "numbering", "identifier", "required", "count", "alias", "by_expr", "labels")
 
     def to_json(self):
         o = {"key": self.key, "title": self.title, "type": self.type}
@@ -307,10 +314,10 @@ class Column:
 
 
 class Sheet:
-    __slots__ = ("id", "name", "caption", "note", "columns", "rows", "totals", "freeze_cols", "formula_errors",
+    __slots__ = ("id", "name", "caption", "banner", "open", "note", "columns", "rows", "totals", "freeze_cols", "formula_errors",
                  "header_style", "rules", "row_styles", "displays", "raw", "_styles",
                  "row_ids", "exprs", "outline_from", "levels", "group", "subtotals", "merge_rows", "derive",
-                 "layout", "merged", "derive_src", "_spec", "_where", "_index", "expr_nodes", "failed_nodes", "src", "count_miss", "count_blank", "count_unaud", "formula_dropped", "cell_notes")
+                 "layout", "merged", "derive_src", "_spec", "_where", "_index", "expr_nodes", "failed_nodes", "src", "count_miss", "count_blank", "count_unaud", "formula_dropped", "cell_notes", "rows_given_empty")
 
     def col(self, key):
         return next(c for c in self.columns if c.key == key)
@@ -342,6 +349,10 @@ class Sheet:
             o["id"] = self.id
         if self.caption:
             o["caption"] = self.caption
+        if self.banner:                           # 2.11.9：没有就不写
+            o["banner"] = self.banner
+        if self.open:                             # 2.11.11：同上
+            o["open"] = True
         o["columns"] = [c.to_json() for c in self.columns]
         o["rows"] = [self._row_json(ri, r, d) for ri, (r, d) in enumerate(zip(self.rows, self.displays))]
         if self.totals:
@@ -379,7 +390,7 @@ class Sheet:
             for j, c in enumerate(self.columns):
                 if (src, j) in cb and c.key not in counted:
                     counted[c.key] = {BLANK_KEY: cb[(src, j)]}     # 2.5.2：按规范留空写回 $blank
-        # r19（B3）：“没有出处”的记号不写进表模型（只在导出的工作簿里标黄）
+        # r19（B3）：“没有出处”的记号不写进表模型（只在页面和 Excel 里标，见 no_source_cells）
         if not d and rid is None and not counted:
             return cells
         o = {c.key: v for c, v in zip(self.columns, cells) if c.key not in counted}
@@ -443,16 +454,20 @@ def _cell_json(col, v):
 
 class Table:
     __slots__ = ("title", "subtitle", "meta", "sheets", "sources", "assumptions", "warnings", "_json", "_sha", "book", "single_dropped",
-                 "expr_fail", "export_marks")
+                 "expr_fail", "bound", "notice", "rules_dropped", "way", "pictures")
 
     def to_json(self):
         if self._json is None:
             o = {"schema": SCHEMA, "title": self.title}
             if self.subtitle:
                 o["subtitle"] = self.subtitle
+            if self.notice:                       # 2.11.8：没有就不写，旧表的模型和校验和不变
+                o["notice"] = self.notice
             if self.meta:
                 o["meta"] = dict(self.meta)
             o["sheets"] = [s.to_json() for s in self.sheets]
+            if self.pictures:                     # 没有图就不写，旧表的模型和校验和不变
+                o["pictures"] = [{k: p[k] for k in ("id", "caption", "sha256") if p.get(k)} for p in self.pictures]
             if self.sources:
                 o["sources"] = list(self.sources)
             if self.assumptions:
@@ -514,10 +529,10 @@ def _allowed(obj, keys, where):
 # ---------------------------------------------------------------- 规范化
 SHEET_STYLE_KEYS = ("header_style", "rules", "row_styles")
 STRUCT_KEYS = ("outline_from", "group", "subtotals", "merge_rows")     # 2.2.0 G7–G9：单表写法也可用
-SHEET_ONLY_KEYS = ("derive",)                                           # 2.2.0 G10：只在 sheets 写法里
-TABLE_KEYS = ("schema", "title", "subtitle", "meta", "sheets", "sources", "assumptions",
-              "columns", "rows", "totals", "caption", "note", "freeze_cols", "name", "lang") + SHEET_STYLE_KEYS + STRUCT_KEYS + ("sheet_order",)
-SHEET_KEYS = ("id", "name", "caption", "note", "columns", "rows", "totals", "freeze_cols") + SHEET_STYLE_KEYS + STRUCT_KEYS + SHEET_ONLY_KEYS
+SHEET_ONLY_KEYS = ("derive", "open")                                           # 2.2.0 G10：只在 sheets 写法里
+TABLE_KEYS = ("schema", "title", "subtitle", "notice", "meta", "sheets", "sources", "assumptions",
+              "columns", "rows", "totals", "caption", "banner", "note", "freeze_cols", "name", "lang", "pictures") + SHEET_STYLE_KEYS + STRUCT_KEYS + ("sheet_order",)
+SHEET_KEYS = ("id", "name", "caption", "banner", "note", "columns", "rows", "totals", "freeze_cols") + SHEET_STYLE_KEYS + STRUCT_KEYS + SHEET_ONLY_KEYS
 COL_KEYS = ("key", "title", "type", "unit", "decimals", "formula", "width", "align", "style", "date_format", "thousands", "numbering", "identifier",
             "required", "count")
 ID_TITLE = re.compile(r"(编号|序号|代号|代码|编码|号码|图号|料号|ID)$", re.IGNORECASE)
@@ -535,9 +550,10 @@ def normalize(raw, build=False) -> Table:
     t._json = t._sha = None
     t.warnings = []
     t.expr_fail = {}                          # r19：算不出的格公式 {("cell", 表序号, 行, 列): (原因, …)}，未填项里逐格说明（A4）
-    t.export_marks = None                     # r19：导出时标黄的格（B3），只在 table.export 里算
     t.title = _str(raw.get("title"), "table.title", MAX_TITLE, True)
     t.subtitle = _str(raw.get("subtitle"), "table.subtitle", MAX_TITLE)
+    t.notice = _str(raw.get("notice"), "table.notice", MAX_NOTICE)
+    t.rules_dropped = set()                   # 2.11.8：太长、写不进 Excel 的着色规则（表名, 第几条），写工作簿时才知道
     t.meta = _meta(raw.get("meta"))
     if "lang" in raw:           # 顶层 lang 是 meta.lang 的简写；两处都写时须一致
         lang = _meta({"lang": raw["lang"]}).get("lang")
@@ -545,7 +561,7 @@ def normalize(raw, build=False) -> Table:
             if t.meta.get("lang", lang) != lang:
                 raise BadInput("lang 与 meta.lang 不一致", "table.lang")
             t.meta["lang"] = lang
-    single = [k for k in ("columns", "rows", "totals", "caption", "note", "freeze_cols", "name") + SHEET_STYLE_KEYS + STRUCT_KEYS if k in raw]
+    single = [k for k in ("columns", "rows", "totals", "caption", "banner", "note", "freeze_cols", "name") + SHEET_STYLE_KEYS + STRUCT_KEYS if k in raw]
     if "sheets" in raw and single:
         # r18z（）：有 sheets 又在最上一层写了单张表的键时不整件拒——最上一层的这些键不收，原因进未填项（r18y：首件表因此连拒两轮）
         raw = {k: v for k, v in raw.items() if k not in single}
@@ -562,7 +578,7 @@ def normalize(raw, build=False) -> Table:
             raise BadInput("缺少 columns：单张表写 {title, columns, rows}，多张表写 sheets", "table.columns")
         if "sheet_order" in raw:
             raise BadInput("sheet_order 只用于几张表（sheets）的写法", "table.sheet_order")
-        sheets = [{k: raw[k] for k in ("columns", "rows", "totals", "caption", "note", "freeze_cols") + SHEET_STYLE_KEYS + STRUCT_KEYS if k in raw}]
+        sheets = [{k: raw[k] for k in ("columns", "rows", "totals", "caption", "banner", "note", "freeze_cols") + SHEET_STYLE_KEYS + STRUCT_KEYS if k in raw}]
         sheets[0]["name"] = raw.get("name") if raw.get("name") is not None else t.title
         where = ["table"]
     from_model = raw.get("schema") == SCHEMA
@@ -585,6 +601,9 @@ def normalize(raw, build=False) -> Table:
     ids = [s.id for s in t.sheets if s.id]
     if len(ids) != len(set(ids)):
         raise BadInput("各张表的 id 不能重复", "table.sheets")
+    if sum(s.open for s in t.sheets) > 1:
+        raise BadInput(f"打开时只能先停在一张表，写了 open 的有：{'、'.join(s.name for s in t.sheets if s.open)}", "table.sheets")
+    _pictures(t, raw.get("pictures"))
     t.book = list(t.sheets)                   # 解析次序：格的定位 ("cell", 序号, 行, 列) 按它找表，不受 sheet_order 影响
     _exprs(t)                                 # 2.2.0 G17：格公式整本一起算（引用别的格、别的表）
     for sh in _finish_order(t):               # 2.2.0 G10：跨表汇总、派生表按依赖次序算
@@ -598,6 +617,39 @@ def normalize(raw, build=False) -> Table:
     t.sources = _merge(_strlist(raw.get("sources"), "table.sources", 100, 1000), more_src, "table.sources")
     t.assumptions = _merge(_strlist(raw.get("assumptions"), "table.assumptions", 100, 1000), more_asm, "table.assumptions")
     return t
+
+
+def _pictures(t, raw):
+    """表里的图：最上一层一个清单 pictures，列类型 picture 的格里写图的 id。引擎只沿 properties、items 找收文件的声明，所以图不写在格里。
+    file 是引擎换好的 {path, sha256, bytes, media_type}，这里不读文件（出文件时由 table_tool 读）。格里的字换成“图 N”（N 是清单里的次序）。"""
+    if raw is None:
+        raw = []
+    if not isinstance(raw, list) or len(raw) > MAX_PICTURES:
+        raise BadInput(f"pictures 是图的清单，最多 {MAX_PICTURES} 张", "table.pictures")
+    t.pictures, labels = [], {}
+    for i, p in enumerate(raw):
+        w = f"table.pictures[{i}]"
+        _allowed(p, PICTURE_KEYS, w)
+        pid = p.get("id")
+        if not isinstance(pid, str) or not PICTURE_ID.fullmatch(pid):
+            raise BadInput("id 由字母、数字、下划线、减号组成，最多 40 个字符", f"{w}.id")
+        if pid in labels:
+            raise BadInput(f"图的 id 重复：{pid}", f"{w}.id")
+        labels[pid] = f"Picture {i + 1}" if t.lang == "en" else f"图 {i + 1}"
+        f = p.get("file")
+        if f is not None and not isinstance(f, dict):
+            raise BadInput("file 写图的引用", f"{w}.file")
+        sha = (f or {}).get("sha256") or p.get("sha256")
+        t.pictures.append({"id": pid, "label": labels[pid], "file": f, "sha256": sha if isinstance(sha, str) else None,
+                           "caption": _str(p.get("caption"), f"{w}.caption", MAX_PICTURE_CAPTION)})
+    for sh in t.sheets:
+        for j, c in enumerate(sh.columns):
+            if c.type != "picture":
+                continue
+            c.labels = labels
+            for ri, r in enumerate(sh.rows):
+                if r[j] is not None and r[j] not in labels:
+                    raise BadInput(f"“{c.title}”这一格写的“{r[j]}”不是 pictures 里的图", f"{sh._where}.rows[{ri}]", "图的列里写图的 id，或留空")
 
 
 def _merge(a, b, where):
@@ -662,7 +714,7 @@ def _sheet(s, where, i, t, used, from_model, build=False) -> Sheet:
     sh.row_ids, sh.exprs, sh.expr_nodes, sh.src = [], {}, {}, None
     sh.failed_nodes = {}           # 2.7.8（引-20）：算不出的格公式的语法树 {(行序号, 列序号): node}。只给核对项判“写的是不是这个式子”（_canon 比同式）；不参与求值，格值照旧为空、照旧报未填
     sh.count_blank = {}            # 2.5.2：count 列按规范留空的格 {(入参行序号, 列序号): 条文号}
-    sh.count_unaud = set()         # r18l：数量格里没有出处的数 {(入参行序号, 列序号)}，值照进表，标“未严格审计”
+    sh.count_unaud = set()         # r18l：数量格里没有出处的数 {(入参行序号, 列序号)}，值照进表，标“没有出处”
     sh.count_miss = set()          # 2.5.1：count 列里不是经 $count 写入的格 {(入参行序号, 列序号)}，值不进表、进未填项（r19 起不再记：直接写的格照收）
     sh.cell_notes = []             # r19（B2）：写法不对、没有收的格 [(入参行序号, 列序号, 原因)]——只这一格不收，其余照收
     sh.outline_from = sh.levels = sh.group = sh.merge_rows = sh.derive = None
@@ -673,6 +725,10 @@ def _sheet(s, where, i, t, used, from_model, build=False) -> Sheet:
     sh.id = sid
     sh.name = _sheet_name(s.get("name"), i, used, t, where)
     sh.caption = _str(s.get("caption"), f"{where}.caption", 500)
+    sh.banner = _str(s.get("banner"), f"{where}.banner", MAX_BANNER)
+    if s.get("open") is not None and not isinstance(s["open"], bool):
+        raise BadInput("open 写 true：打开时先停在这一张表", f"{where}.open")
+    sh.open = s.get("open") is True
     sh.note = _str(s.get("note"), f"{where}.note", 2000)
     fc = s.get("freeze_cols", 0)
     if isinstance(fc, bool) or not isinstance(fc, int) or not 0 <= fc <= 10:
@@ -683,6 +739,7 @@ def _sheet(s, where, i, t, used, from_model, build=False) -> Sheet:
     if len(cols) > MAX_COLS:
         raise BadInput(f"一张表最多 {MAX_COLS} 列", f"{where}.columns")
     rows = s.get("rows", [])
+    sh.rows_given_empty = "rows" in s and rows == [] and s.get("derive") is None   # 2.9.2：写了 rows 而它是空的（漏写 rows 的不算），见 notices
     if s.get("derive") is not None:
         if rows and not from_model:
             raise BadInput("派生表的行由工具从各分部生成，rows 不用写", f"{where}.rows")
@@ -724,6 +781,12 @@ def _sheet(s, where, i, t, used, from_model, build=False) -> Sheet:
             errs.append(e)
             raw_rows.append(None)
     good_rows = [r for r in raw_rows if r is not None]
+    # 没有出处的数：记下是哪一格，去掉引擎的记号；往后猜类型、收格子、说原因，看到的都是里面的数
+    for ri, r in enumerate(raw_rows):
+        for j, v in enumerate(r or []):
+            if isinstance(v, dict) and set(v) == {UNAUD_KEY}:
+                sh.count_unaud.add((ri, j))
+                r[j] = v[UNAUD_KEY]
     sh.src = list(range(len(raw_rows)))     # 2.3.0：每行对应的入参行序号
     # 没写 type 的列按内容推断（公式列恒为数值；编号列 outline 为文字、seq 为整数；派生表的列取来源表同名列的类型）
     try:
@@ -798,7 +861,7 @@ def _sheet_init_tail(s, sh, where, fc):
     sh.freeze_cols = fc
     sh.outline_from = _outline_from(s.get("outline_from"), sh, f"{where}.outline_from")
     sh.group = _group_spec(s.get("group"), sh, f"{where}.group")
-    if sh.group and sh.group["by"] != "outline":
+    if sh.group and sh.group["by"] not in ("outline", "heads"):
         _reorder_by_group(sh)                 # 按一列分组：同组的行排在一起（在算格公式与列公式之前，cumsum 按这个次序）
     return sh
 
@@ -944,6 +1007,7 @@ def _column(c, where, j) -> Column:
     if cnt is not None and not isinstance(cnt, bool):
         raise BadInput("count 是 true 或 false：这一列的值是不是只认写在 $count 里的", f"{where}.count")
     col.count = bool(cnt)
+    col.labels = None
     return col
 
 
@@ -1115,10 +1179,6 @@ def _is_expr(v):
 
 def _cell_or_expr(sh, ri, j, v, where, lang, stored=False):
     col = sh.columns[j]
-    if isinstance(v, dict) and set(v) == {UNAUD_KEY}:
-        # r19（B3）：引擎交来的“这个数没有标明出处”的记号——值照收，记下这一格（只在导出时标黄）；普通格与数量格同一做法
-        sh.count_unaud.add((ri, j))
-        v = v[UNAUD_KEY]
     if isinstance(v, dict):
         if EXPR_KEY not in v:
             raise BadInput(f"单元格只能是字符串、数字、true/false、null，或格公式 {{\"{EXPR_KEY}\": 式}}", where)
@@ -1181,7 +1241,7 @@ def locate(t, addr):
     行认行 $id，否则认这一行前三列里逐字相同的文字（比时去空白、NFKC）。逐字同名的有几行 ⟹ dup；没有 ⟹ row（没有这一行）。
     r21：去掉“再否则认前三列里含这段文字的”——前三列里常有取数/算式的文字（如“托盘区二托盘数 / (列数 * 横梁层数 * 托盘区二每格每层托盘数)”），
     含这段文字的是别的行；r20a 里“托盘区二每格每层托盘数”这样对到了“托盘区二排数”那一行。没有这一行就说没有。"""
-    parts = addr.split("/")
+    parts = addr.split("/") if isinstance(addr, str) else addr         # 2.11.0：核对器分好三段给的，段里可以有斜杠
     if len(parts) != 3:
         raise LocateFail("form", addr)
     sn, rn, cn = (squash(x) for x in parts)
@@ -1638,6 +1698,11 @@ def _finish_order(t):
     return order
 
 
+def first_sheet(t):
+    """打开时先停在哪一张：写了 open 的；都没写，头一张上方有字的；都没有是 None（照旧停在第一张）。"""
+    return next((sh for sh in t.sheets if sh.open), None) or next((sh for sh in t.sheets if sh.banner), None)
+
+
 def _sheet_order(v, sheets):
     if not isinstance(v, list) or not all(isinstance(x, str) for x in v):
         raise BadInput("sheet_order 是表 id 的数组，按此次序排表；没列进去的表排在后面", "table.sheet_order")
@@ -1811,10 +1876,25 @@ def _levels(sh):
 def _group_spec(v, sh, where):
     if v is None:
         return None
-    _allowed(v, ("by", "rest_label", "label_column"), where)
+    _allowed(v, ("by", "rest_label", "label_column", "heads"), where)
     by = v.get("by")
     out = {}
-    if by == "outline":
+    if (v.get("heads") is not None) != (by == "heads"):
+        raise BadInput("heads 和 by: \"heads\" 要一起写：从哪几行起分段、每段上方写什么字", f"{where}.heads")
+    if by == "heads":                         # 2.11.9：照行 id 分段，每段上方一句话，不占一列
+        hs = v["heads"]
+        if not isinstance(hs, list) or not hs or len(hs) > MAX_HEADS:
+            raise BadInput(f"heads 是数组：[{{row: 这一段头一行的 $id, label: 上方的字}}]，最多 {MAX_HEADS} 段", f"{where}.heads")
+        out["by"], out["heads"] = "heads", []
+        for i, h in enumerate(hs):
+            w = f"{where}.heads[{i}]"
+            _allowed(h, ("row", "label"), w)
+            if h.get("row") not in sh.row_ids or h.get("row") is None:
+                raise BadInput(f"这张表没有 $id 是“{h.get('row')}”的行", f"{w}.row")
+            if any(x["row"] == h["row"] for x in out["heads"]):
+                raise BadInput(f"“{h['row']}”写了两次", f"{w}.row")
+            out["heads"].append({"row": h["row"], "label": _str(h.get("label"), f"{w}.label", MAX_BANNER, True)})
+    elif by == "outline":
         if not sh.outline_from:
             raise BadInput("group.by 为 outline 时要先写 outline_from（层级来源）", f"{where}.by")
         out["by"] = "outline"
@@ -2009,6 +2089,14 @@ def _layout(sh, t, where):
                     cur = {"label": None, "head": None, "members": [], "gen": False, "loose": True}
                     groups.append(cur)
                 cur["members"].append(ri)
+    elif sh.group["by"] == "heads":
+        label = {h["row"]: h["label"] for h in sh.group["heads"]}
+        for ri in range(n):
+            if sh.row_ids[ri] in label:
+                groups.append({"label": label[sh.row_ids[ri]], "head": None, "members": [], "gen": True})
+            elif not groups:                     # 头一段之前的行，不成段
+                groups.append({"label": None, "head": None, "members": [], "gen": False, "loose": True})
+            groups[-1]["members"].append(ri)
     else:
         j = next(k for k, c in enumerate(sh.columns) if c.key == sh.group["by"])
         last = object()
@@ -2745,6 +2833,7 @@ def _operands_text(sh, row, seen, t):
 
 # ---------------------------------------------------------------- 未填项（2.4.0；17 TL-30e）
 UNFILLED_MAX = 100
+UNFILLED_MORE = "还有 {n} 处未列出"
 # 2.5.2：按规范留空的格，回执 blanks 每格一条（逐字为草稿，交调度以实验定）
 BLANK_ITEM = "表 {label} {where}列 {key}（{title}）按 {clause} 留空"
 # 2.7.9（工-13 补四第 4 处，架构组 2026-12-10 定句，进模型的话，待负责人签）：格公式一路追到的空格是按条文留空的 ⟹ 这一格跟着留空，不进未填
@@ -2769,117 +2858,17 @@ def blanks(t):
     return out + blanks_derived(t)
 
 
-# ---------------------------------------------------------------- r19（功能清单 B3）：导出时标黄的格
-# 立法者 2026-11-23 终定：只是底色。带标签的格填黄色；表的最后一行写这一句；不列位置，说明页不加行。不进任何模型上下文。
-MARK_LEGEND = "标黄数字：未严格审计"
+# ---------------------------------------------------------------- 没有出处的数（2.11.19，负责人 2026-12-24 定）
+# 页面和 Excel 标的是同一批格：只有引擎报来没有出处的数，不看核对项，也不标由它算出来的格。只是给人看的标记，不进表模型、回执。
+NO_SOURCE_NOTE = "有 {n} 个数没有出处（浅黄的格），是模型自己写的，同一行写的来处不能当真；用它算出来的数也不能当真。"
 
 
-def _check_cover(t, expect):
-    """核对项清单里 cell、text 两类的左边（被核的那一格）——核到的格 {(表序号, 行序号, 列序号)}。核到而没过的格同样算核到。"""
-    covered = set()
-    for raw in (expect or "").splitlines():
-        line = raw.strip()
-        if not (line.startswith("cell ") or line.startswith("text ")) or "=" not in line:
-            continue
-        left = line[5:].split("=", 1)[0].strip()
-        try:
-            sh, ri, j = locate(t, left)
-        except LocateFail:
-            continue
-        covered.add((sh._index, ri, j))
-    return covered
-
-
-def _is_number_cell(v):
-    return isinstance(v, (int, float, Decimal)) and not isinstance(v, bool)
-
-
-def export_marks(t, expect=None):
-    """标黄的格 {(表序号, 行序号, 列序号)}（行序号指 sh.rows 的下标）。
-    r20（功能清单补一 D1，立法者 2026-11-24 定）：只标数字格（文字格、空格、编号列一律不标）。一个数字格不标，当且仅当下面任一条成立：
-      1. 有核对项核到它（它是某条 cell/text 核对项左边那一格）——通过的不标；核到而没过的也不标（它在核对结果里另有交代，B3 定义 2）；
-      2. 它有出处（不是引擎记的“没有出处”），并且被某条通过的核对项当作算式里的量读到（含经格公式一路读到）；
-      3. 它是格公式（或列公式算出的格），且它用到的格都不带标记。
-    其余数字格标黄：没有出处的数、由带标记的格算出的数、没有任何核对项碰到的数。
-    没有核对项（expect 里没有 cell/text 行）时只按“没有出处”标：没有出处的数与由它算出的格（B3 验收 4）。"""
-    unsourced = set()
-    for sh in t.sheets:
-        src_to_ri = {sv: ri for ri, sv in enumerate(sh.src or [])}
-        for (sri, j) in getattr(sh, "count_unaud", None) or set():
-            ri = src_to_ri.get(sri)
-            if ri is not None and ri < len(sh.rows) and sh.rows[ri] is not None:
-                unsourced.add((sh._index, ri, j))
-    has_checks = any(l.strip().startswith(("cell ", "text ")) for l in (expect or "").splitlines())
-    covered, read_ok = set(), set()
-    if has_checks:
-        from checker import run_checks, split_hint, ExpectError
-        lines = "\n".join(split_hint(l.strip())[0] for l in (expect or "").splitlines())
-        covered = _check_cover(t, lines)
-        try:
-            checks, _ = run_checks(t, lines)
-        except ExpectError:
-            checks = []
-        for c in checks:
-            if c.get("kind") not in ("cell", "text") or c.get("verdict") != "pass" or c.get("restates"):
-                continue                 # 恒真的那种（核对项就是这一格的格公式）不算“读到”——它验不出读数
-            for p in (c.get("cells") or {}).get("reads") or []:
-                read_ok.add((p["sheet"], _ri_of_src(t.book[p["sheet"]], p["row"]), t.book[p["sheet"]].columns.index(t.book[p["sheet"]].col(p["col"]))))
-
-    def deps(sh, ri, j):
-        """这一格是算出来的格时它用到的格（格公式、列公式）；不是 ⟹ None。"""
-        node = sh.expr_nodes.get((ri, j))
-        if node is not None:
-            return [(l[1], l[2], l[3]) for l in F.cell_refs(node)] + [(sh._index, ri, sh.columns.index(sh.col(k))) for k in F.row_refs(node)]
-        c = sh.columns[j]
-        if c.formula is not None and c.node is not None:
-            return [(sh._index, ri, sh.columns.index(sh.col(k))) for k in F.row_refs(c.node)]
-        return None
-
-    memo = {}
-
-    def marked(k, stack=()):
-        if k in memo:
-            return memo[k]
-        si, ri, j = k
-        sh = t.book[si]
-        r = sh.rows[ri] if ri < len(sh.rows) else None
-        v = r[j] if r is not None and j < len(r) else None
-        if r is None or not _is_number_cell(v) or sh.columns[j].numbering is not None:
-            memo[k] = False              # 文字格、空格、编号列不标；作为被引用的格也不传标记
-            return False
-        if k in stack:
-            return False                 # 成环（算不出的格本来就是空的；防御）
-        d = deps(sh, ri, j)
-        if has_checks and k in covered:
-            res = False                  # 规则 1
-        elif d is not None:
-            res = any(marked(x, stack + (k,)) for x in d)          # 规则 3
-        elif not has_checks:
-            res = k in unsourced
-        else:
-            res = not (k not in unsourced and k in read_ok)        # 规则 2
-        memo[k] = res
-        return res
-
-    out = set()
-    for sh in t.sheets:
-        for ri, r in enumerate(sh.rows):
-            if r is None:
-                continue
-            for j in range(len(sh.columns)):
-                if marked((sh._index, ri, j)):
-                    out.add((sh._index, ri, j))
-    return out
-
-
-def _ri_of_src(sh, src_row):
-    """核对回执里的行（入参里的行序号）→ sh.rows 的下标。"""
-    if sh.src is None:
-        return src_row
-    for ri, sv in enumerate(sh.src):
-        if sv == src_row:
-            return ri
-    return src_row
+def no_source_cells(sh):
+    """这张表里没有出处的数 {(行序号, 列序号)}（行序号指 sh.rows 的下标；count_unaud 记的是入参行序号）。"""
+    if not sh.count_unaud:
+        return set()
+    at = {src: ri for ri, src in enumerate(sh.src)}
+    return {(at[src], j) for src, j in sh.count_unaud if sh.rows[at[src]][j] is not None}
 
 
 # 2.6.4 残差契约口径（mengosv2 工程设计-残差契约口径 2026-12-01 §T.2；用户 2026-12-01 逐字确认 U1–U7）：未填项每项只指明是哪一处，
@@ -2910,6 +2899,13 @@ UNFILLED_ROW_KEYS = "表 {name} {rows}的 {keys} 没有收：这张表没有这�
 UNFILLED_ROWS_ONE = "第 {a} 行"
 UNFILLED_ROWS_SPAN = "第 {a}–{b} 行"
 UNFILLED_SINGLE_WHERE = "：有 sheets 时，这些写在 sheets 里的那一张表中"
+# 2.9.2（方案第三十六节第 3 条、补之二、补之三，设计线 2026-12-22）：两类话不是该填没填，不进未填项，单列在回执的 notices——
+#   写了 rows 而它是空的表；U7 里不带数据的键（带数据的 SINGLE_DATA_KEYS 可能有数没进表，仍是未填项）。
+#   工具只报事实；空着对不对由规范包的核对项管。漏写 rows 的表照旧是 U2。新句待负责人逐字签。
+NOTICE_NOT_IN_CSV = "CSV 只有表的行和列，放不下总标题旁边的那句话（notice），文件里没有它"
+BANNER_NOT_IN_CSV = "CSV 只有表的行和列，放不下表格上方的字（banner），文件里没有它"
+NOTICE_EMPTY_SHEET = "表 {label} 的 rows 是空的，没有行"
+SINGLE_DATA_KEYS = ("columns", "rows", "totals")
 UNFILLED_CELL_BLOCK = "{cell} 没有收：一格只放一个值，这里放的是一整块（{n} 项）；整块（例如回执的 rows）放在一张表的 rows 上"
 
 
@@ -2927,12 +2923,18 @@ def _row_where(sh, sri):
     return f"{getattr(sh, '_where', None) or 'table'}.rows[{sri}]"
 
 
+def _single_line(t, data):
+    """U7 一句：表最上一层没有收的键，按带不带数据分开（SINGLE_DATA_KEYS）；没有这一类的给 None。"""
+    keys = [k for k in getattr(t, "single_dropped", None) or [] if (k in SINGLE_DATA_KEYS) == data]
+    return UNFILLED_SINGLE.format(keys="、".join(keys)) + UNFILLED_SINGLE_WHERE if keys else None
+
+
 def _dropped_items(t):
     """未填项里“没有收、没有算出值”的各处，按 unfilled 的次序：[(未填项一句, 回执 warnings 一条或 None)]。"""
     out = []
     sd = getattr(t, "single_dropped", None)
     if sd:
-        out.append((UNFILLED_SINGLE.format(keys="、".join(sd)) + UNFILLED_SINGLE_WHERE,
+        out.append((_single_line(t, data=True),   # 2.9.2：不带数据的键改在 notices 里给，告警照记
                     {"where": "table", "code": "top_level_dropped",
                      "message": "表的最上一层写了 " + "、".join(sd) + "，没有收：有 sheets 时这些写进各张表里"}))
     for sh in t.sheets:
@@ -2963,12 +2965,18 @@ def _dropped_items(t):
                 w = {"where": _row_where(sh, sri), "code": "cell_dropped", "message": f"{cell} 没有收：{why}"}
             out.append((None if line in seen else line, w))
             seen.add(line)
-    if getattr(t, "expr_fail", None):
-        reasons = dict(expr_fail_reasons(t))
-        for loc, line in zip(list(t.expr_fail), expr_fail_notes(t)):
-            sh = t.book[loc[1]]
-            sri = sh.src[loc[2]] if sh.src is not None and loc[2] < len(sh.src) else loc[2]
-            out.append((line, {"where": _row_where(sh, sri), "code": "expr_fail", "message": reasons[loc]}))
+    return out + [(line, w) for _, line, w in _expr_fail_items(t)]
+
+
+def _expr_fail_items(t):
+    """没有算出值的格公式：[(格的位置 (表序号, 行序号, 列序号), 未填项一句, 回执 warnings 一条)]。"""
+    if not getattr(t, "expr_fail", None):
+        return []
+    out, reasons = [], dict(expr_fail_reasons(t))
+    for loc, line in zip(list(t.expr_fail), expr_fail_notes(t)):
+        sh = t.book[loc[1]]
+        sri = sh.src[loc[2]] if sh.src is not None and loc[2] < len(sh.src) else loc[2]
+        out.append((tuple(loc[1:4]), line, {"where": _row_where(sh, sri), "code": "expr_fail", "message": reasons[loc]}))
     return out
 
 
@@ -3003,13 +3011,95 @@ def unfilled_warnings(t):
     return [w for _, w in _dropped_items(t) if w is not None]
 
 
+def notices(t):
+    """2.9.2：工具报给模型的事实，不是未填项。次序：表最上一层没有收、又不带数据的键，rows 是空的表（按表的次序）。"""
+    line = _single_line(t, data=False)
+    return ([line] if line else []) + [NOTICE_EMPTY_SHEET.format(label=_sheet_label(sh)) for sh in t.sheets if sh.rows_given_empty]
+
+
 def unfilled(t):
-    """未填项清单：每个必填列（required: true，输入列）没有值的格一条（缺席、null、空串）；某张表没有任何数据行也报一条。
+    """未填项清单：每个必填列（required: true，输入列）没有值的格一条（缺席、null、空串）；某张表没有任何数据行也报一条（2.9.2 起，写了 rows 而它是空的表不报，见 notices）。
     r19（功能清单 A4、A6、B2）：指格一律写“表名/行名/列名”（cell_label，与核对未过的话同一个函数）。
     2.6.4（残差契约口径，17 TL-30e 改句）：每项只指明是哪一处（U1–U7），原因进回执 warnings（unfilled_warnings）。
-    次序：表的最上一层、各表（按表的次序）没有收的列公式与格、没有算出值的格、未填的格（2.8.3 起没有数据行的表排在最前）。"""
+    次序：表的最上一层带数据的键、各表（按表的次序）没有收的列公式与格、没有算出值的格、未填的格（2.8.3 起没有数据行的表排在最前）。"""
+    out, _ = _unfilled_all(t)
+    if len(out) > UNFILLED_MAX:
+        out = out[:UNFILLED_MAX - 1] + [UNFILLED_MORE.format(n=len(out) - (UNFILLED_MAX - 1))]
+    return out
+
+
+def blank_reasoned(t, reasoned):
+    """2.11.1：空着、而理由列已照核对要求写明原因的格，一格一项，按表、行、列的次序：
+    row 这一行在入参里的位置（JSON Pointer，表在 /table 下）、cell 哪一格、reason 写的理由、unfilled 未填项里说到它的那一句（逐字；没说到就不写）。
+    reasoned：checker.reasoned_cells 核过的格。未填项超过 UNFILLED_MAX、没有列出的那些全都写明了原因时，它们说到的是“还有 n 处未列出”那一句。"""
+    out, cells = _unfilled_all(t)
+    shown, rest = (out, []) if len(out) <= UNFILLED_MAX else (out[:UNFILLED_MAX - 1], out[UNFILLED_MAX - 1:])
+    owners = {}
+    for cell, line in cells.items():
+        owners.setdefault(line, []).append(cell)
+    ok = {line for line, cs in owners.items() if all(c in reasoned for c in cs)}
+    more = UNFILLED_MORE.format(n=len(rest)) if rest and all(x in ok for x in rest) else None
+    items = []
+    for si, ri, j in sorted(reasoned):
+        sh = t.book[si]
+        line = cells.get((si, ri, j))
+        line = line if line in ok and line in shown else more if line in rest else None
+        sri = sh.src[ri] if sh.src is not None and ri < len(sh.src) else ri
+        items.append({"row": _row_pointer(t, sh, sri), "cell": cell_label(t, sh, ri, j), "reason": reasoned[(si, ri, j)], **({"unfilled": line} if line is not None else {})})
+    return items
+
+
+def write_places(t, raw, checks):
+    """2.11.17：核对条目里说到的每一格，添上它写在入参里的哪里（at，JSON Pointer，写法同 blank_reasoned.row，再往下指到那一格）。
+    不是入参里写的行（工具自己派生、合并出来的）不写。没有写的格，指到那一行里它该写的键。"""
+    for c in checks:
+        cells = c.get("cells") or {}
+        for p in ([cells["target"]] if cells.get("target") else []) + cells.get("reads", []) + c.get("inputs", []):
+            sh = t.book[p["sheet"]]
+            if not isinstance(p["row"], int) or isinstance(p["row"], bool):
+                continue
+            at = _row_pointer(t, sh, p["row"])
+            row = raw
+            try:
+                for k in at.split("/")[2:]:
+                    row = row[int(k)] if isinstance(row, list) else row[k]
+            except (KeyError, IndexError, TypeError, ValueError):
+                continue                                     # 入参里没有这一行
+            j = next(j for j, x in enumerate(sh.columns) if x.key == p["col"])
+            p["at"] = at + _cell_pointer(sh, row, j)
+
+
+def _cell_pointer(sh, row, j):
+    c = sh.columns[j]
+    if isinstance(row, list):
+        return f"/{j}" if len(row) == len(sh.columns) else ""      # 省了公式列的数组行，说到行为止
+    names = ({c.key, c.title}, {_norm(c.key), _norm(c.title)})
+    for head, o in ((f"/{COUNT_KEY}", row.get(COUNT_KEY)), ("", row)):
+        for k in o if isinstance(o, dict) else ():
+            if k in names[0] or _norm(k) in names[1]:
+                return f"{head}/{step(k)}"
+    return "/" + step(c.title if c.key == f"c{j + 1}" else c.key)
+
+
+def step(k):
+    """一个键写进 JSON Pointer 里。"""
+    return str(k).replace("~", "~0").replace("/", "~1")
+
+
+def _row_pointer(t, sh, sri):
+    """_row_where 的写法换成 JSON Pointer：table.sheets[0].rows[3] ⟹ /table/sheets/0/rows/3；2.11.16：整本引来的，写它在 filled 里的位置。"""
+    where, way = _row_where(sh, sri), getattr(t, "way", None)
+    if way:
+        from filled import back
+        where = back(where, way)
+    return "/" + where.replace("[", ".").replace("]", "").replace(".", "/")
+
+
+def _unfilled_all(t):
+    """未填项全部各句（不截），和其中说一格的各是哪一格 {(表序号, 行序号, 列序号): 一句}。"""
+    cells = {cell: line for cell, line, _ in _expr_fail_items(t)}
     # 2.8.3：没有数据行的表排在最前（149：读数表只写了列，别的表从它取数的格都“没有算出值”，这一句排在 100 处之后被截掉）
-    out = [f"表 {_sheet_label(sh)} 没有数据行" for sh in t.sheets if not sh.rows]
+    out = [f"表 {_sheet_label(sh)} 没有数据行" for sh in t.sheets if not sh.rows and not sh.rows_given_empty]
     out += [line for line, _ in _dropped_items(t) if line is not None]
     failed = {(loc[1], loc[2], loc[3]) for loc in getattr(t, "expr_fail", {})}
     for sh in t.sheets:
@@ -3030,6 +3120,5 @@ def unfilled(t):
                     continue                     # 已在“没有算出值”里说过
                 if v is None or (isinstance(v, str) and v.strip() == ""):
                     out.append(f"{cell_label(t, sh, ri, j)} 未填")
-    if len(out) > UNFILLED_MAX:
-        out = out[:UNFILLED_MAX - 1] + [f"还有 {len(out) - (UNFILLED_MAX - 1)} 处未列出"]
-    return out
+                    cells[(sh._index, ri, j)] = out[-1]
+    return out, cells

@@ -1,7 +1,7 @@
 {
   "family": "table",
   "family_version": "2.2.0",
-  "lock_hash": "5984dfc95b2f3d75",
+  "lock_hash": "c7227a23f786992e",
   "note": "字段严格按 kernel-spec 17 章 TL-6；族名在顶层 family，由引擎下发到各件。cost 的 latency 与 timeout 单位为毫秒，price 为每次调用的平台计价单位。选择金样（TL-12 ⑥）是认证材料，在 selection_cases.json。类型由本包的 mengos-package.json 声明、经安装器入册（TL-25）；verdict 为平台类型。文件产出按 TL-9a：结果对象顶层的 files。本包按安装包交付，仓库现行结构如需额外字段，报工具侧补入，施工方不改包内文件。",
   "units": [
     {
@@ -87,22 +87,30 @@
             ],
             "properties": {
               "table": {
-                "required": [
-                  "title"
-                ],
-                "properties": {
-                  "sheets": {
-                    "items": {
-                      "required": [
-                        "columns"
-                      ]
+                "if": {
+                  "required": [
+                    "filled"
+                  ]
+                },
+                "then": {},
+                "else": {
+                  "required": [
+                    "title"
+                  ],
+                  "properties": {
+                    "sheets": {
+                      "items": {
+                        "required": [
+                          "columns"
+                        ]
+                      }
                     }
                   }
                 }
               }
             }
           },
-          "description": "要交付一张表格时用：清单、台账、明细、对照表、报价单、排班表，或要 Excel、CSV 文件。你把数据写进 table：各列、各行的值，需要的公式列与合计；任务只给了要求时，数据由你按要求整理。本工具统一各列的类型、单位与小数位，按公式算出公式列和合计；交付 Excel 文件（表头、冻结首行、筛选、数字格式、能重算的公式、样式与条件格式），以及产出台上可排序查看的版本和 Markdown 原文。任务要 CSV 时，在与 table 并列的 formats 里写 [\"xlsx\", \"csv\"]。产出台与 Excel 重算一致；个别取整或比较的边界值可能不一致，记在诊断文件里供人查。未填项：必填列没有值的格；没有收的格、行或表最上一层的键；没有算出值的格或列公式（用了不在可用函数里的哪些函数、引用的哪一格没有值、除数为零）；没有数据行的表。每处一条，只说是哪一处；为空表示没有未填项。",
+          "description": "要交付一张表格时用：清单、台账、明细、对照表、报价单、排班表，或要 Excel、CSV 文件。你把数据写进 table：各列、各行的值，需要的公式列与合计；任务只给了要求时，数据由你按要求整理。本工具统一各列的类型、单位与小数位，按公式算出公式列和合计；交付 Excel 文件（表头、冻结首行、筛选、数字格式、能重算的公式、样式与条件格式），以及产出台上可排序查看的版本和 Markdown 原文。任务要 CSV 时，在与 table 并列的 formats 里写 [\"xlsx\", \"csv\"]。产出台与 Excel 重算一致；个别取整或比较的边界值可能不一致，记在诊断文件里供人查。未填项：必填列没有值的格；没有收的格或行；表最上一层写了、没有收的 columns、rows、totals；没有算出值的格或列公式（用了不在可用函数里的哪些函数、引用的哪一格没有值、除数为零）；没有数据行的表（写了 rows 而它是空的不算）。每处一条，只说是哪一处；为空表示没有未填项。",
           "properties": {
             "base": {
               "type": "string",
@@ -125,6 +133,12 @@
                 "subtitle": {
                   "type": "string",
                   "maxLength": 200
+                },
+                "notice": {
+                  "type": "string",
+                  "title": "表上那句提示",
+                  "maxLength": 1000,
+                  "description": "标在总标题旁边的一句话。由引擎照填表回执放上，不用写"
                 },
                 "name": {
                   "type": "string",
@@ -221,7 +235,8 @@
                                     "money",
                                     "percent",
                                     "date",
-                                    "bool"
+                                    "bool",
+                                    "picture"
                                   ]
                                 },
                                 "unit": {
@@ -695,6 +710,11 @@
                         "type": "string",
                         "maxLength": 500
                       },
+                      "banner": {
+                        "type": "string",
+                        "maxLength": 500,
+                        "description": "写在这张表上方的字，Excel 里在列名上面一行。由引擎照填表回执放上，不用写"
+                      },
                       "note": {
                         "type": "string",
                         "maxLength": 2000
@@ -1131,6 +1151,31 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 200
+                          },
+                          "heads": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 50,
+                            "description": "by 写 \"heads\" 时用：从哪几行起分段，每段上方写一句话。由引擎照填表回执放上，不用写",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "row",
+                                "label"
+                              ],
+                              "additionalProperties": false,
+                              "properties": {
+                                "row": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "label": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 500
+                                }
+                              }
+                            }
                           }
                         }
                       },
@@ -1214,6 +1259,10 @@
                           }
                         }
                       },
+                      "open": {
+                        "type": "boolean",
+                        "description": "打开时先停在这一张表，最多一张写 true。由引擎照填表回执放上，不用写"
+                      },
                       "derive": {
                         "type": "object",
                         "required": [
@@ -1290,6 +1339,36 @@
                   },
                   "description": "表的次序（表 id 的数组）；没列进去的表排在后面"
                 },
+                "pictures": {
+                  "type": "array",
+                  "maxItems": 50,
+                  "description": "表里的图，格的类型是 picture 的列写图的 id。由引擎照填表回执放上，不用写",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                      },
+                      "file": {
+                        "type": "object",
+                        "x-mengos-attachment-file": true
+                      },
+                      "caption": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      }
+                    }
+                  }
+                },
                 "columns": {
                   "type": "array",
                   "minItems": 1,
@@ -1326,7 +1405,8 @@
                               "money",
                               "percent",
                               "date",
-                              "bool"
+                              "bool",
+                              "picture"
                             ]
                           },
                           "unit": {
@@ -1800,6 +1880,11 @@
                   "type": "string",
                   "maxLength": 500
                 },
+                "banner": {
+                  "type": "string",
+                  "maxLength": 500,
+                  "description": "写在这张表上方的字，Excel 里在列名上面一行。由引擎照填表回执放上，不用写"
+                },
                 "note": {
                   "type": "string",
                   "maxLength": 2000
@@ -2236,6 +2321,31 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 200
+                    },
+                    "heads": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 50,
+                      "description": "by 写 \"heads\" 时用：从哪几行起分段，每段上方写一句话。由引擎照填表回执放上，不用写",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "row",
+                          "label"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "row": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 500
+                          }
+                        }
+                      }
                     }
                   }
                 },
@@ -2333,6 +2443,47 @@
                   "items": {
                     "type": "string",
                     "maxLength": 1000
+                  }
+                },
+                "filled": {
+                  "type": [
+                    "object",
+                    "array"
+                  ],
+                  "x-mengos-data": true,
+                  "x-mengos-ref-only": true,
+                  "description": "填表结果整本：一条引用 {\"$ref\": \"回执id#/book\"}，回执是 table.fill 的。填好的各张表照它出，不用再写；要在其中一张表里加行，sheets 里写那张表的 id 和 rows，接在填好的行后面；标着 closed 的表不收。",
+                  "properties": {
+                    "pictures": {
+                      "type": "array",
+                      "maxItems": 50,
+                      "description": "表里的图，格的类型是 picture 的列写图的 id。由引擎照填表回执放上，不用写",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                          },
+                          "file": {
+                            "type": "object",
+                            "x-mengos-attachment-file": true
+                          },
+                          "caption": {
+                            "type": "string",
+                            "maxLength": 200
+                          },
+                          "sha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                          }
+                        }
+                      }
+                    }
                   }
                 }
               }
@@ -2502,7 +2653,8 @@
                       "view",
                       "md",
                       "xlsx",
-                      "csv"
+                      "csv",
+                      "png"
                     ]
                   },
                   "role": {
@@ -2513,7 +2665,8 @@
                       "table.excel",
                       "table.csv",
                       "table.diagnostics",
-                      "table.check.report"
+                      "table.check.report",
+                      "table.picture"
                     ]
                   },
                   "media_type": {
@@ -2538,6 +2691,39 @@
                 }
               }
             },
+            "pictures": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "data"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "data": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "object_ref",
+                      "media_type"
+                    ],
+                    "properties": {
+                      "object_ref": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      },
+                      "media_type": {
+                        "const": "image/png"
+                      }
+                    }
+                  }
+                }
+              }
+            },
             "assumptions": {
               "type": "array",
               "items": {
@@ -2552,6 +2738,14 @@
               },
               "x-mengos-provenance": "missing"
             },
+            "notices": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "工具报的事实，不是未填项：表最上一层写了、工具没有收、又不带数据的键；rows 是空的表；CSV 里放不下的 notice、banner。只在有时写出",
+              "x-mengos-provenance": "echo"
+            },
             "unfilled": {
               "type": "array",
               "items": {
@@ -2559,7 +2753,7 @@
               },
               "x-mengos-unfilled": true,
               "x-mengos-provenance": "missing",
-              "description": "未填项：必填列没有值的格；没有收的格、行或表最上一层的键；没有算出值的格或列公式（用了不在可用函数里的哪些函数、引用的哪一格没有值、除数为零）；没有数据行的表。每处一条，只说是哪一处；为空表示没有未填项"
+              "description": "未填项：必填列没有值的格；没有收的格或行；表最上一层写了、没有收的 columns、rows、totals；没有算出值的格或列公式（用了不在可用函数里的哪些函数、引用的哪一格没有值、除数为零）；没有数据行的表（写了 rows 而它是空的不算）。每处一条，只说是哪一处；为空表示没有未填项"
             }
           }
         }
@@ -2586,7 +2780,8 @@
             "money",
             "percent",
             "date",
-            "bool"
+            "bool",
+            "picture"
           ],
           "formula_functions": [
             "round",
@@ -2730,7 +2925,15 @@
           "不直接交 PDF"
         ]
       },
-      "version": "5984dfc95b2f3d75"
+      "attachment_file": {
+        "media_types": [
+          "image/png"
+        ],
+        "max_bytes": 5242880,
+        "max_total_bytes": 83886080,
+        "max_count": 50
+      },
+      "version": "c7227a23f786992e"
     },
     {
       "tool_id": "table.check",
@@ -2816,9 +3019,6 @@
           "properties": {
             "table": {
               "type": "object",
-              "required": [
-                "title"
-              ],
               "additionalProperties": false,
               "description": "table：一张或几张数据表。title 标题（必填）。单张表直接写 columns 与 rows；几张表写 sheets，每张 {name 表名（最多 31 个字符）, columns, rows, totals, caption, note}。columns 按顺序列出各列：title 列标题（必填，只写名称，单位写进 unit）、key（可选，字母、数字、下划线，公式里用它引用这一列）、type（text 文字 / integer 整数 / number 数 / money 金额 / percent 百分比 / date 日期 / bool 是否；不写时按内容推断）、unit 单位（如 MPa、元/吨）、decimals 显示几位小数、formula 公式（同一行里数值列的 + - * / 与括号和下面的可用函数，用列的 key 或标题引用，例如 \"单价 * 数量\"；公式列的值由工具算）。列也可以只写标题字符串。可用函数：round、abs、min、max、sqrt、roundup、rounddown、ceiling、floor、and、or、not、if、total、cumsum、sumif、countif。round、roundup、rounddown、ceiling、floor 写一个或两个参数：只写一个时取到整数，例如 roundup(总数量 * (1 + 损耗率))、ceiling(x)；写两个时，第二个参数在 round、roundup、rounddown 里是保留的小数位数，在 ceiling、floor 里是取整的倍数，例如 ceiling(x, 50)。比较 > >= < <= = <> 与 if(条件, 甲, 乙)（状态这类文字列写 if，type 写 text，两支写双引号里的文字，不写数字常数），total(列) 取本列合计、cumsum(列) 从首行累加到本行。百分比列在公式里是小数：12.5% 是 0.125，100% 可直接写成 100%；百分比公式列算出来的也是小数（实际 / 预算）。rows 每行一个数组，按 columns 的顺序每列一格，格数等于列数；每格是字符串、数字、true/false 或 null（空格子）；公式列、编号列的值由工具生成，这两列的格写 null。行也可以写成对象（列的 key 或标题 → 值），缺的格子为空。整张表的行取自某张回执里的一整块行（例如取数回执的 readings.rows）时，rows 整个写成一条 {\"$ref\": \"回执id#/readings/rows\"}，由系统按回执整块搬入，不逐行抄写，也不逐格写引用：回执id 照输入材料里那张回执的 id 原样写；路径从回执顶层起照键名逐层写，每层前面写一个 /，所以路径以 / 开头；数组写序号（从 0 起）。只有零散的单格取自回执时，才在那一格写 {\"$ref\": \"回执id#路径\"} 代替它。要一起交的几张表（例如读数表与出量表），都写在 sheets 里，一次交出，不要只交其中一张。数量格的值也可以写在行的保留键 $count 里：{列名: 值}，值的写法与普通格相同（数、{\"$ref\": \"回执id#路径\"} 或格公式）。$count 里的格并入这一行，同一列只写一处。数值写数字，不带单位；百分比写百分数（12.5 表示 12.5%）；日期写 YYYY-MM-DD。表格里能读成数的值一律存为数字，可以计算；不提供把数字列改成文本。用户要文本，如实说明：下载后在 Excel 里改。totals 加末行合计：[{column, fn}]，fn 为 sum / avg / min / max / count，只写列名时按 sum；fn 写 formula 时合计行按本列公式重算（比率列：实际合计 ÷ 预算合计），写 none 留空。meta：lang（zh-CN 或 en，也可直接写在 table 顶层）、author、org、date、version。sources 列数据来源，assumptions 列数据成立的前提（如价格的时点）。2.1.0 起：样式 style 写 {fill 底色, color 字色, bold, italic, editable 可否更改}，颜色取色板：红、橙、黄、绿、蓝、深蓝、灰、浅灰、白、黑、浅红、浅黄。列的默认样式写在 columns[].style；表头写 header_style；合计行写 row_styles [{kind: \"total\", style}]。某一行、某一格的样式写在那一行里：行写成对象，加保留键 \"$style\": {row: 整行样式, cells: {列名: 这一格的样式}}，例如 {\"品名\": \"投影仪\", \"单价\": 12800, \"$style\": {\"cells\": {\"单价\": {\"fill\": \"黄\"}}}}；样式跟着行走，排序、插行、删行都不用改行号。editable 只写在列的默认样式和行、格的 $style 里；不写就是可以改；写 false 的格在表上不能选中去改，也不能直接改，格上写 true 可解开。条件规则 rules 按次序写 [{when 条件, apply_to, style}]：when 与公式同一种写法，例如 \"金额 > 10000\"、\"实际 > 预算\"、\"执行率 > 100%\"，日期写在双引号里（到货日期 > 后接双引号括起的 2026-11-20）；apply_to 缺省给条件里的列着色，写 \"row\" 整行着色，或写列名数组；色阶写 {scale: {column, from, to}}。规则只管数据行；同一属性先命中的规则先得；规则压过格、行、列上的样式（与 Excel 相同）。rules 给了就整组替换：要加一条，把原有的连同新的按次序一起写出。日期列可写 date_format（YYYY-MM-DD / YYYY/MM/DD / YYYY年M月D日 / M月D日 / YYYY.MM.DD），只改显示，Excel 里仍是日期；数值列可写 thousands true/false 定千分位。2.2.0 起：只有个别格算法不同时，把这一列当输入列（不写 formula），在格里写式 {\"$expr\": \"6*28\"}；式里可用数、可用函数、本行的列。一格的值由别的格算出时写成格公式：{\"$expr\": \"物料/钢板/数量 * 单价/钢板/值\"}——用 表名/行名/列名 指别的格，三段用斜杠隔开，表名也可写表 id；同一张表里的格也要写表名，如 出量表/立柱/数量、读数表/列数/value；点号 表id.列 只用在跨表汇总的函数里，指单格不用点号；同一张表里由别的格算出的格也写格公式，不写 {\"$ref\": …}，$ref 只用来引回执；行名写那一行前三列里的名字；核对项原文里“=”后面的算式可以原样写进来。数量格也可以这样写。整列算法相同的一律用列公式。跨表汇总写 sumif(表id.条件列, 本行的列, 表id.求和列)、countif(表id.条件列, 本行的列)、total(表id.列)；sheet_order [表id…] 定表的次序。层级：outline_from {column: 一列文字, levels: {主件: 1, 焊接子件: 2}}（不收整数层级列）；序号、编号列写 numbering: outline（1、1.1…，层级为空不编）或 seq（1…n），值由工具编。分组 group {by: 列}（组头由工具生成）或 {by: \"outline\", rest_label: \"五金件\"}（层级 1 的行自己就是组头）；subtotals [{column, fn}] 每组出小计；合并 merge_rows {by: [名称, 规格], agg: {列: \"sum\" | \"formula\"}, join: [备注]}：sum 是各行相加，formula 是合并后按本列公式重算，含取整的公式列必须写明；派生表 derive {from: [表id…], where: 条件式, by: [键列], agg: {列: \"sum\"}} 由工具从各表生成行。row_styles 的 kind 另有 subtotal、group。公式与着色规则里写的数是算法的一部分，不用标出处；但公式的条件分支不直接给数字常数（要数就引用一列，或把数写在输入格里，输入格的数照常标出处）。编号、代码一类的列是标识符，不是数：编号列用 numbering，其余写 type text 并加 \"identifier\": true。",
               "properties": {
@@ -2833,6 +3033,12 @@
                 "subtitle": {
                   "type": "string",
                   "maxLength": 200
+                },
+                "notice": {
+                  "type": "string",
+                  "title": "表上那句提示",
+                  "maxLength": 1000,
+                  "description": "标在总标题旁边的一句话。由引擎照填表回执放上，不用写"
                 },
                 "name": {
                   "type": "string",
@@ -2880,9 +3086,6 @@
                   "maxItems": 20,
                   "items": {
                     "type": "object",
-                    "required": [
-                      "columns"
-                    ],
                     "additionalProperties": false,
                     "properties": {
                       "id": {
@@ -2929,7 +3132,8 @@
                                     "money",
                                     "percent",
                                     "date",
-                                    "bool"
+                                    "bool",
+                                    "picture"
                                   ]
                                 },
                                 "unit": {
@@ -3399,6 +3603,11 @@
                         "type": "string",
                         "maxLength": 500
                       },
+                      "banner": {
+                        "type": "string",
+                        "maxLength": 500,
+                        "description": "写在这张表上方的字，Excel 里在列名上面一行。由引擎照填表回执放上，不用写"
+                      },
                       "note": {
                         "type": "string",
                         "maxLength": 2000
@@ -3835,6 +4044,31 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 200
+                          },
+                          "heads": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 50,
+                            "description": "by 写 \"heads\" 时用：从哪几行起分段，每段上方写一句话。由引擎照填表回执放上，不用写",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "row",
+                                "label"
+                              ],
+                              "additionalProperties": false,
+                              "properties": {
+                                "row": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "label": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 500
+                                }
+                              }
+                            }
                           }
                         }
                       },
@@ -3918,6 +4152,10 @@
                           }
                         }
                       },
+                      "open": {
+                        "type": "boolean",
+                        "description": "打开时先停在这一张表，最多一张写 true。由引擎照填表回执放上，不用写"
+                      },
                       "derive": {
                         "type": "object",
                         "required": [
@@ -3989,6 +4227,36 @@
                   },
                   "description": "表的次序（表 id 的数组）；没列进去的表排在后面"
                 },
+                "pictures": {
+                  "type": "array",
+                  "maxItems": 50,
+                  "description": "表里的图，格的类型是 picture 的列写图的 id。由引擎照填表回执放上，不用写",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                      },
+                      "file": {
+                        "type": "object",
+                        "x-mengos-attachment-file": true
+                      },
+                      "caption": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      }
+                    }
+                  }
+                },
                 "columns": {
                   "type": "array",
                   "minItems": 1,
@@ -4025,7 +4293,8 @@
                               "money",
                               "percent",
                               "date",
-                              "bool"
+                              "bool",
+                              "picture"
                             ]
                           },
                           "unit": {
@@ -4495,6 +4764,11 @@
                   "type": "string",
                   "maxLength": 500
                 },
+                "banner": {
+                  "type": "string",
+                  "maxLength": 500,
+                  "description": "写在这张表上方的字，Excel 里在列名上面一行。由引擎照填表回执放上，不用写"
+                },
                 "note": {
                   "type": "string",
                   "maxLength": 2000
@@ -4931,6 +5205,31 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 200
+                    },
+                    "heads": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 50,
+                      "description": "by 写 \"heads\" 时用：从哪几行起分段，每段上方写一句话。由引擎照填表回执放上，不用写",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "row",
+                          "label"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "row": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 500
+                          }
+                        }
+                      }
                     }
                   }
                 },
@@ -5029,6 +5328,67 @@
                     "type": "string",
                     "maxLength": 1000
                   }
+                },
+                "filled": {
+                  "type": [
+                    "object",
+                    "array"
+                  ],
+                  "x-mengos-data": true,
+                  "x-mengos-ref-only": true,
+                  "description": "填表结果整本：一条引用 {\"$ref\": \"回执id#/book\"}，回执是 table.fill 的。写法和 table.build 的 table 一样，那时在 sheets 里另加的行、另加的表照样写上。",
+                  "properties": {
+                    "pictures": {
+                      "type": "array",
+                      "maxItems": 50,
+                      "description": "表里的图，格的类型是 picture 的列写图的 id。由引擎照填表回执放上，不用写",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                          },
+                          "file": {
+                            "type": "object",
+                            "x-mengos-attachment-file": true
+                          },
+                          "caption": {
+                            "type": "string",
+                            "maxLength": 200
+                          },
+                          "sha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "if": {
+                "required": [
+                  "filled"
+                ]
+              },
+              "then": {},
+              "else": {
+                "required": [
+                  "title"
+                ],
+                "properties": {
+                  "sheets": {
+                    "items": {
+                      "required": [
+                        "columns"
+                      ]
+                    }
+                  }
                 }
               }
             },
@@ -5039,7 +5399,7 @@
             "expect": {
               "type": "string",
               "maxLength": 20000,
-              "description": "expect：期望清单，一行一条（可省略，省略时只做内置核对）。列名用列标题或 key，含空格时加引号；每条都可以加 sheet=表名（行首行尾都行），也可单独一行写 sheet=表名、管到下一个这样的行；都不写时核对第一张表。columns 列A 列B …（这些列都在）；order 列A 列B …（按此顺序）；rows min=N max=N（行数）；unique 列A [列B …]（合起来不重复）；nonempty 列A … 或 nonempty *（没有空格子）；range 列 min=X max=Y（数值范围，百分比列写百分数）；total 列 sum=V（或 avg= / min= / max= / count=，可加 tol=误差）；sorted 列 asc|desc（已排序）。2.2.0 起：sheet=* 管整本工作簿（nonempty、range 逐表核，unique 各表合起来查重）；match 列 sheet=目标表 key=键列 against=表,表 [where=列:值]（按键比一列，如各分部的主件与总清单一致）；sum_equal 列 sheet=目标表 by=键列,键列 from=表,表 [where=列:值]（按键之和相等，如标准件等于各分部五金之和）；optional 列 …（这些列按规定可以整列为空）。sheets 列 sheet=名单表（名单表这一列里写的每个表名，工作簿里都要有这张表；缺的表逐个报出）；sheet=* 可加 except=表,表（这几张表不核）。result 列 … reason=理由列 [because=样子,样子]（每一格要么有值，要么这一行理由列里有一句“名空：理由”；只核一列时名不限，核几列时名写列名或这一行的名，几列可合写“列A、列B空：……”；写了 because= 时理由要合其中一种样子，“…”代表任意字；只核有没有、合不合样子）；未满足的核对项只报哪一条、哪几处、还差多少（报法见本工具说明）。要一张问题表时，把回执写成一张普通的表交 table.build。"
+              "description": "expect：期望清单，一行一条（可省略，省略时只做内置核对）。列名用列标题或 key，含空格时加引号；每条都可以加 sheet=表名（行首行尾都行），也可单独一行写 sheet=表名、管到下一个这样的行；都不写时核对第一张表。columns 列A 列B …（这些列都在）；order 列A 列B …（按此顺序）；rows min=N max=N（行数）；unique 列A [列B …]（合起来不重复）；nonempty 列A … 或 nonempty *（没有空格子）；range 列 min=X max=Y（数值范围，百分比列写百分数）；total 列 sum=V（或 avg= / min= / max= / count=，可加 tol=误差）；sorted 列 asc|desc（已排序）。2.2.0 起：sheet=* 管整本工作簿（nonempty、range 逐表核，unique 各表合起来查重）；match 列 sheet=目标表 key=键列 against=表,表 [where=列:值]（按键比一列，如各分部的主件与总清单一致）；sum_equal 列 sheet=目标表 by=键列,键列 from=表,表 [where=列:值]（按键之和相等，如标准件等于各分部五金之和）；optional 列 …（这些列按规定可以整列为空）。sheets 列 sheet=名单表（名单表这一列里写的每个表名，工作簿里都要有这张表；缺的表逐个报出）；sheet=* 可加 except=表,表（这几张表不核）。result 列 … reason=理由列 [because=样子,样子]（每一格要么有值，要么这一行理由列里有一句“名空：理由”；只核一列时名不限，核几列时名写列名或这一行的名，几列可合写“列A、列B空：……”；写了 because= 时理由要合其中一种样子，“…”代表任意字；只核有没有、合不合样子）；2.11.0 起：表名写成结尾带 * 的（b*）管 id 以它开头的每一张表，sheet=、against=、from=、except= 都能这样写（unique 合起来查重，别的逐张核）；cell、text 的行名里写“…”，那张表里合样子的每一行各核一遍，右边行名里的“…”是同一段字；实际对上了哪几张（哪几行）见回执 matched，没核到的见 unchecked；rows 也可写 sheet=*；range 可加 int（整数，空格不核）；filled 列 min=N（至少 N 格有值）；numbered 列 from=1（从这个数起连着编，一张表一编）；oneof 列 值 值 …（只取这几个值，空格不核）；row 列 = 算式 [tol=误差]（每一行拿同一行别的列算一遍，标题带斜杠的写 key，要用的格空着的行不核）；order 可加 only（正好这些列）；sheet_order 表 表 … [only]（点名的表都在，按此先后；带 * 的有几张算几张；only 是没有别的表）；未满足的核对项只报哪一条、哪几处、还差多少（报法见本工具说明）。要一张问题表时，把回执写成一张普通的表交 table.build。"
             }
           }
         },
@@ -5125,6 +5485,28 @@
                       "value"
                     ]
                   },
+                  "matched": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                      "type": "string"
+                    },
+                    "x-mengos-provenance": "measured",
+                    "x-mengos-warrants": [
+                      "value"
+                    ]
+                  },
+                  "unchecked": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                      "type": "string"
+                    },
+                    "x-mengos-provenance": "measured",
+                    "x-mengos-warrants": [
+                      "value"
+                    ]
+                  },
                   "cells": {
                     "type": "object",
                     "properties": {
@@ -5159,6 +5541,9 @@
                             "type": "string"
                           },
                           "label": {
+                            "type": "string"
+                          },
+                          "at": {
                             "type": "string"
                           }
                         }
@@ -5196,6 +5581,9 @@
                               "type": "string"
                             },
                             "label": {
+                              "type": "string"
+                            },
+                            "at": {
                               "type": "string"
                             }
                           }
@@ -5238,6 +5626,9 @@
                         },
                         "label": {
                           "type": "string"
+                        },
+                        "at": {
+                          "type": "string"
                         }
                       }
                     },
@@ -5274,6 +5665,39 @@
                 "value"
               ]
             },
+            "blank_reasoned": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "row",
+                  "cell",
+                  "reason"
+                ],
+                "properties": {
+                  "row": {
+                    "type": "string"
+                  },
+                  "cell": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "unfilled": {
+                    "type": "string"
+                  }
+                }
+              },
+              "x-mengos-blank-reasoned": {
+                "at": "row",
+                "cell": "cell",
+                "why": "reason",
+                "line": "unfilled"
+              },
+              "x-mengos-engine-only": true,
+              "x-mengos-provenance": "echo"
+            },
             "files": {
               "type": "array",
               "items": {
@@ -5299,7 +5723,8 @@
                       "view",
                       "md",
                       "xlsx",
-                      "csv"
+                      "csv",
+                      "png"
                     ]
                   },
                   "role": {
@@ -5310,7 +5735,8 @@
                       "table.excel",
                       "table.csv",
                       "table.diagnostics",
-                      "table.check.report"
+                      "table.check.report",
+                      "table.picture"
                     ]
                   },
                   "media_type": {
@@ -5366,11 +5792,17 @@
             "optional",
             "sheets",
             "result",
+            "filled",
+            "numbered",
+            "oneof",
+            "row",
+            "sheet_order",
             "cell",
             "text"
           ],
           "sheet_scope": [
             "表名或 id",
+            "id 的开头加 *",
             "*"
           ],
           "latency_note": "约 0.1 s"
@@ -5426,7 +5858,15 @@
           "na": "/na"
         }
       },
-      "version": "5984dfc95b2f3d75"
+      "attachment_file": {
+        "media_types": [
+          "image/png"
+        ],
+        "max_bytes": 5242880,
+        "max_total_bytes": 83886080,
+        "max_count": 50
+      },
+      "version": "c7227a23f786992e"
     },
     {
       "tool_id": "table.export",
@@ -5488,9 +5928,6 @@
           "properties": {
             "table": {
               "type": "object",
-              "required": [
-                "title"
-              ],
               "additionalProperties": false,
               "description": "table：一张或几张数据表。title 标题（必填）。单张表直接写 columns 与 rows；几张表写 sheets，每张 {name 表名（最多 31 个字符）, columns, rows, totals, caption, note}。columns 按顺序列出各列：title 列标题（必填，只写名称，单位写进 unit）、key（可选，字母、数字、下划线，公式里用它引用这一列）、type（text 文字 / integer 整数 / number 数 / money 金额 / percent 百分比 / date 日期 / bool 是否；不写时按内容推断）、unit 单位（如 MPa、元/吨）、decimals 显示几位小数、formula 公式（同一行里数值列的 + - * / 与括号和下面的可用函数，用列的 key 或标题引用，例如 \"单价 * 数量\"；公式列的值由工具算）。列也可以只写标题字符串。可用函数：round、abs、min、max、sqrt、roundup、rounddown、ceiling、floor、and、or、not、if、total、cumsum、sumif、countif。round、roundup、rounddown、ceiling、floor 写一个或两个参数：只写一个时取到整数，例如 roundup(总数量 * (1 + 损耗率))、ceiling(x)；写两个时，第二个参数在 round、roundup、rounddown 里是保留的小数位数，在 ceiling、floor 里是取整的倍数，例如 ceiling(x, 50)。比较 > >= < <= = <> 与 if(条件, 甲, 乙)（状态这类文字列写 if，type 写 text，两支写双引号里的文字，不写数字常数），total(列) 取本列合计、cumsum(列) 从首行累加到本行。百分比列在公式里是小数：12.5% 是 0.125，100% 可直接写成 100%；百分比公式列算出来的也是小数（实际 / 预算）。rows 每行一个数组，按 columns 的顺序每列一格，格数等于列数；每格是字符串、数字、true/false 或 null（空格子）；公式列、编号列的值由工具生成，这两列的格写 null。行也可以写成对象（列的 key 或标题 → 值），缺的格子为空。整张表的行取自某张回执里的一整块行（例如取数回执的 readings.rows）时，rows 整个写成一条 {\"$ref\": \"回执id#/readings/rows\"}，由系统按回执整块搬入，不逐行抄写，也不逐格写引用：回执id 照输入材料里那张回执的 id 原样写；路径从回执顶层起照键名逐层写，每层前面写一个 /，所以路径以 / 开头；数组写序号（从 0 起）。只有零散的单格取自回执时，才在那一格写 {\"$ref\": \"回执id#路径\"} 代替它。要一起交的几张表（例如读数表与出量表），都写在 sheets 里，一次交出，不要只交其中一张。数量格的值也可以写在行的保留键 $count 里：{列名: 值}，值的写法与普通格相同（数、{\"$ref\": \"回执id#路径\"} 或格公式）。$count 里的格并入这一行，同一列只写一处。数值写数字，不带单位；百分比写百分数（12.5 表示 12.5%）；日期写 YYYY-MM-DD。表格里能读成数的值一律存为数字，可以计算；不提供把数字列改成文本。用户要文本，如实说明：下载后在 Excel 里改。totals 加末行合计：[{column, fn}]，fn 为 sum / avg / min / max / count，只写列名时按 sum；fn 写 formula 时合计行按本列公式重算（比率列：实际合计 ÷ 预算合计），写 none 留空。meta：lang（zh-CN 或 en，也可直接写在 table 顶层）、author、org、date、version。sources 列数据来源，assumptions 列数据成立的前提（如价格的时点）。2.1.0 起：样式 style 写 {fill 底色, color 字色, bold, italic, editable 可否更改}，颜色取色板：红、橙、黄、绿、蓝、深蓝、灰、浅灰、白、黑、浅红、浅黄。列的默认样式写在 columns[].style；表头写 header_style；合计行写 row_styles [{kind: \"total\", style}]。某一行、某一格的样式写在那一行里：行写成对象，加保留键 \"$style\": {row: 整行样式, cells: {列名: 这一格的样式}}，例如 {\"品名\": \"投影仪\", \"单价\": 12800, \"$style\": {\"cells\": {\"单价\": {\"fill\": \"黄\"}}}}；样式跟着行走，排序、插行、删行都不用改行号。editable 只写在列的默认样式和行、格的 $style 里；不写就是可以改；写 false 的格在表上不能选中去改，也不能直接改，格上写 true 可解开。条件规则 rules 按次序写 [{when 条件, apply_to, style}]：when 与公式同一种写法，例如 \"金额 > 10000\"、\"实际 > 预算\"、\"执行率 > 100%\"，日期写在双引号里（到货日期 > 后接双引号括起的 2026-11-20）；apply_to 缺省给条件里的列着色，写 \"row\" 整行着色，或写列名数组；色阶写 {scale: {column, from, to}}。规则只管数据行；同一属性先命中的规则先得；规则压过格、行、列上的样式（与 Excel 相同）。rules 给了就整组替换：要加一条，把原有的连同新的按次序一起写出。日期列可写 date_format（YYYY-MM-DD / YYYY/MM/DD / YYYY年M月D日 / M月D日 / YYYY.MM.DD），只改显示，Excel 里仍是日期；数值列可写 thousands true/false 定千分位。2.2.0 起：只有个别格算法不同时，把这一列当输入列（不写 formula），在格里写式 {\"$expr\": \"6*28\"}；式里可用数、可用函数、本行的列。一格的值由别的格算出时写成格公式：{\"$expr\": \"物料/钢板/数量 * 单价/钢板/值\"}——用 表名/行名/列名 指别的格，三段用斜杠隔开，表名也可写表 id；同一张表里的格也要写表名，如 出量表/立柱/数量、读数表/列数/value；点号 表id.列 只用在跨表汇总的函数里，指单格不用点号；同一张表里由别的格算出的格也写格公式，不写 {\"$ref\": …}，$ref 只用来引回执；行名写那一行前三列里的名字；核对项原文里“=”后面的算式可以原样写进来。数量格也可以这样写。整列算法相同的一律用列公式。跨表汇总写 sumif(表id.条件列, 本行的列, 表id.求和列)、countif(表id.条件列, 本行的列)、total(表id.列)；sheet_order [表id…] 定表的次序。层级：outline_from {column: 一列文字, levels: {主件: 1, 焊接子件: 2}}（不收整数层级列）；序号、编号列写 numbering: outline（1、1.1…，层级为空不编）或 seq（1…n），值由工具编。分组 group {by: 列}（组头由工具生成）或 {by: \"outline\", rest_label: \"五金件\"}（层级 1 的行自己就是组头）；subtotals [{column, fn}] 每组出小计；合并 merge_rows {by: [名称, 规格], agg: {列: \"sum\" | \"formula\"}, join: [备注]}：sum 是各行相加，formula 是合并后按本列公式重算，含取整的公式列必须写明；派生表 derive {from: [表id…], where: 条件式, by: [键列], agg: {列: \"sum\"}} 由工具从各表生成行。row_styles 的 kind 另有 subtotal、group。公式与着色规则里写的数是算法的一部分，不用标出处；但公式的条件分支不直接给数字常数（要数就引用一列，或把数写在输入格里，输入格的数照常标出处）。编号、代码一类的列是标识符，不是数：编号列用 numbering，其余写 type text 并加 \"identifier\": true。",
               "properties": {
@@ -5505,6 +5942,12 @@
                 "subtitle": {
                   "type": "string",
                   "maxLength": 200
+                },
+                "notice": {
+                  "type": "string",
+                  "title": "表上那句提示",
+                  "maxLength": 1000,
+                  "description": "标在总标题旁边的一句话。由引擎照填表回执放上，不用写"
                 },
                 "name": {
                   "type": "string",
@@ -5552,9 +5995,6 @@
                   "maxItems": 20,
                   "items": {
                     "type": "object",
-                    "required": [
-                      "columns"
-                    ],
                     "additionalProperties": false,
                     "properties": {
                       "id": {
@@ -5601,7 +6041,8 @@
                                     "money",
                                     "percent",
                                     "date",
-                                    "bool"
+                                    "bool",
+                                    "picture"
                                   ]
                                 },
                                 "unit": {
@@ -6071,6 +6512,11 @@
                         "type": "string",
                         "maxLength": 500
                       },
+                      "banner": {
+                        "type": "string",
+                        "maxLength": 500,
+                        "description": "写在这张表上方的字，Excel 里在列名上面一行。由引擎照填表回执放上，不用写"
+                      },
                       "note": {
                         "type": "string",
                         "maxLength": 2000
@@ -6507,6 +6953,31 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 200
+                          },
+                          "heads": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 50,
+                            "description": "by 写 \"heads\" 时用：从哪几行起分段，每段上方写一句话。由引擎照填表回执放上，不用写",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "row",
+                                "label"
+                              ],
+                              "additionalProperties": false,
+                              "properties": {
+                                "row": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "label": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 500
+                                }
+                              }
+                            }
                           }
                         }
                       },
@@ -6590,6 +7061,10 @@
                           }
                         }
                       },
+                      "open": {
+                        "type": "boolean",
+                        "description": "打开时先停在这一张表，最多一张写 true。由引擎照填表回执放上，不用写"
+                      },
                       "derive": {
                         "type": "object",
                         "required": [
@@ -6661,6 +7136,36 @@
                   },
                   "description": "表的次序（表 id 的数组）；没列进去的表排在后面"
                 },
+                "pictures": {
+                  "type": "array",
+                  "maxItems": 50,
+                  "description": "表里的图，格的类型是 picture 的列写图的 id。由引擎照填表回执放上，不用写",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                      },
+                      "file": {
+                        "type": "object",
+                        "x-mengos-attachment-file": true
+                      },
+                      "caption": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      }
+                    }
+                  }
+                },
                 "columns": {
                   "type": "array",
                   "minItems": 1,
@@ -6697,7 +7202,8 @@
                               "money",
                               "percent",
                               "date",
-                              "bool"
+                              "bool",
+                              "picture"
                             ]
                           },
                           "unit": {
@@ -7167,6 +7673,11 @@
                   "type": "string",
                   "maxLength": 500
                 },
+                "banner": {
+                  "type": "string",
+                  "maxLength": 500,
+                  "description": "写在这张表上方的字，Excel 里在列名上面一行。由引擎照填表回执放上，不用写"
+                },
                 "note": {
                   "type": "string",
                   "maxLength": 2000
@@ -7603,6 +8114,31 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 200
+                    },
+                    "heads": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 50,
+                      "description": "by 写 \"heads\" 时用：从哪几行起分段，每段上方写一句话。由引擎照填表回执放上，不用写",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "row",
+                          "label"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "row": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 500
+                          }
+                        }
+                      }
                     }
                   }
                 },
@@ -7701,6 +8237,67 @@
                     "type": "string",
                     "maxLength": 1000
                   }
+                },
+                "filled": {
+                  "type": [
+                    "object",
+                    "array"
+                  ],
+                  "x-mengos-data": true,
+                  "x-mengos-ref-only": true,
+                  "description": "填表结果整本：一条引用 {\"$ref\": \"回执id#/book\"}，回执是 table.fill 的。写法和 table.build 的 table 一样，那时在 sheets 里另加的行、另加的表照样写上。",
+                  "properties": {
+                    "pictures": {
+                      "type": "array",
+                      "maxItems": 50,
+                      "description": "表里的图，格的类型是 picture 的列写图的 id。由引擎照填表回执放上，不用写",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                          },
+                          "file": {
+                            "type": "object",
+                            "x-mengos-attachment-file": true
+                          },
+                          "caption": {
+                            "type": "string",
+                            "maxLength": 200
+                          },
+                          "sha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "if": {
+                "required": [
+                  "filled"
+                ]
+              },
+              "then": {},
+              "else": {
+                "required": [
+                  "title"
+                ],
+                "properties": {
+                  "sheets": {
+                    "items": {
+                      "required": [
+                        "columns"
+                      ]
+                    }
+                  }
                 }
               }
             },
@@ -7779,7 +8376,8 @@
                       "view",
                       "md",
                       "xlsx",
-                      "csv"
+                      "csv",
+                      "png"
                     ]
                   },
                   "role": {
@@ -7790,7 +8388,8 @@
                       "table.excel",
                       "table.csv",
                       "table.diagnostics",
-                      "table.check.report"
+                      "table.check.report",
+                      "table.picture"
                     ]
                   },
                   "media_type": {
@@ -7814,6 +8413,14 @@
                   }
                 }
               }
+            },
+            "notices": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "CSV 里放不下的 notice、banner。只在有时写出",
+              "x-mengos-provenance": "echo"
             }
           }
         }
@@ -7859,7 +8466,726 @@
           "不读入已有的 Excel 文件"
         ]
       },
-      "version": "5984dfc95b2f3d75"
+      "attachment_file": {
+        "media_types": [
+          "image/png"
+        ],
+        "max_bytes": 5242880,
+        "max_total_bytes": 83886080,
+        "max_count": 50
+      },
+      "version": "c7227a23f786992e"
+    },
+    {
+      "tool_id": "table.fill",
+      "trust_claim": "T1",
+      "effect": "none",
+      "executor": {
+        "kind": "process",
+        "entry": "table_tool.py",
+        "mode": "sync"
+      },
+      "cost": {
+        "latency": 300,
+        "price": 0,
+        "timeout": 60000
+      },
+      "input_example": {
+        "sources": [
+          {
+            "name": "读数",
+            "block": {
+              "$ref": "回执id#/readings/rows"
+            }
+          }
+        ],
+        "given": [
+          {
+            "name": "项目编号",
+            "value": "A-001"
+          }
+        ]
+      },
+      "signature": {
+        "input_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "sources"
+          ],
+          "description": "域包带了出表清单时用：照清单把整本表的各行填好。每一格按清单写的填法取读数、算数、查记录、拼字；填不出的留空并写原因，不猜。本工具只交填好的行，不出成品：接着调 table.build，表的编号、名字、caption、banner、列照回执 sheets 里的写，有 extra 的把里面的键也写在表上；一张表有 parts 的，rows 照次序写每一段的引用，例如 [{\"$ref\": \"回执id#/sheets/1/parts/0\"}, {\"$ref\": \"回执id#/sheets/1/parts/1\"}]；没有行的，rows 整个写一条 {\"$ref\": \"回执id#/sheets/1/empty\"}；写着 source 的，rows 整个引用那块材料原来的回执。填好的行不逐格抄写，也不改。也可以整本交过去：table 只写 filled，值是一条引用 {\"$ref\": \"回执id#/book\"}，各张表都照填表结果出，不用再写。",
+          "properties": {
+            "plan": {
+              "type": "object",
+              "x-mengos-package-input": true
+            },
+            "package": {
+              "type": "string",
+              "minLength": 1,
+              "x-mengos-package-input": true
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1,
+              "x-mengos-package-input": true
+            },
+            "sources": {
+              "type": "array",
+              "maxItems": 50,
+              "description": "清单要的几份材料，每份写 {name, block}：name 照清单里的名字，block 是一条整块引用，指到那张回执里的一整块。回执里已经分成几段的，每段写一条，name 相同，照原来的次序。清单要的每一份都要给，这次没有的写进 without。",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "block"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "block": {
+                    "type": [
+                      "array",
+                      "object"
+                    ],
+                    "x-mengos-data": true,
+                    "x-mengos-ref-only": true
+                  }
+                }
+              }
+            },
+            "without": {
+              "type": "array",
+              "maxItems": 50,
+              "uniqueItems": true,
+              "description": "清单要而这次没有的材料：图上没有这类内容，或者没有查过。只写名字；写在这里的按“没有”填，不写又不给的不收。",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "given": {
+              "type": "array",
+              "maxItems": 50,
+              "description": "清单要的、任务原话里给的几个值，每个写 {name, value}，照原样写；清单要一串记录的，value 写成数组，一条记录一个对象，栏名照清单，次序照原话。清单要的每一个都要写，任务没有说的 value 写 null。",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "value"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "value": {
+                    "type": [
+                      "string",
+                      "number",
+                      "array",
+                      "null"
+                    ],
+                    "x-mengos-data": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "output_schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "plan",
+            "title",
+            "notice",
+            "sheets",
+            "stats",
+            "tally",
+            "blanks",
+            "roots_why",
+            "witness",
+            "origins",
+            "claims",
+            "not_applied",
+            "unused",
+            "book",
+            "files"
+          ],
+          "properties": {
+            "plan": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "package",
+                "version",
+                "sha256"
+              ],
+              "properties": {
+                "package": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              }
+            },
+            "title": {
+              "type": "string"
+            },
+            "notice": {
+              "type": "string",
+              "x-mengos-witness-same": true
+            },
+            "sheets": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "name",
+                  "columns"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string",
+                    "x-mengos-ref": true
+                  },
+                  "columns": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "x-mengos-witness-same": true
+                  },
+                  "caption": {
+                    "type": "string",
+                    "x-mengos-ref": true
+                  },
+                  "banner": {
+                    "type": "string",
+                    "x-mengos-ref": true,
+                    "x-mengos-witness-same": true
+                  },
+                  "extra": {
+                    "type": "object"
+                  },
+                  "closed": {
+                    "type": "boolean"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "rows": {
+                    "type": "integer",
+                    "x-mengos-provenance": "measured",
+                    "x-mengos-warrants": [
+                      "value"
+                    ]
+                  },
+                  "parts": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "x-mengos-ref": true,
+                    "x-mengos-derived-rows": {
+                      "list": "/origins",
+                      "at": "at",
+                      "from": "from",
+                      "absent": "absent",
+                      "assumed": "assumed"
+                    },
+                    "x-mengos-provenance": "measured",
+                    "x-mengos-warrants": [
+                      "value"
+                    ],
+                    "x-mengos-derived-from": "/sources"
+                  },
+                  "empty": {
+                    "type": "array",
+                    "maxItems": 0,
+                    "x-mengos-ref": true
+                  }
+                }
+              }
+            },
+            "book": {
+              "type": "object",
+              "x-mengos-ref": true,
+              "x-mengos-engine-only": true,
+              "properties": {
+                "pictures": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "id",
+                      "file"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "file": {
+                        "type": "object"
+                      },
+                      "caption": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "sheets": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "parts": {
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "x-mengos-derived-rows": {
+                          "list": "/origins",
+                          "at": "at",
+                          "from": "from",
+                          "absent": "absent",
+                          "assumed": "assumed",
+                          "under": "/book",
+                          "claims": {
+                            "list": "/claims",
+                            "at": "at",
+                            "level": "level"
+                          }
+                        },
+                        "x-mengos-provenance": "measured",
+                        "x-mengos-warrants": [
+                          "value"
+                        ],
+                        "x-mengos-derived-from": "/sources"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "stats": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "x-mengos-ref": true,
+              "x-mengos-provenance": "measured",
+              "x-mengos-warrants": [
+                "value"
+              ]
+            },
+            "tally": {
+              "type": "array",
+              "x-mengos-ref": true,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "table",
+                  "column",
+                  "rows",
+                  "filled",
+                  "blank"
+                ],
+                "properties": {
+                  "table": {
+                    "type": "string"
+                  },
+                  "column": {
+                    "type": "string"
+                  },
+                  "rows": {
+                    "type": "integer"
+                  },
+                  "filled": {
+                    "type": "integer"
+                  },
+                  "blank": {
+                    "type": "integer"
+                  }
+                }
+              },
+              "x-mengos-provenance": "measured",
+              "x-mengos-warrants": [
+                "value"
+              ]
+            },
+            "blanks": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              },
+              "x-mengos-ref": true,
+              "x-mengos-provenance": "missing"
+            },
+            "roots_why": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              },
+              "x-mengos-ref": true,
+              "x-mengos-provenance": "missing"
+            },
+            "witness": {
+              "type": "array",
+              "x-mengos-witness": {
+                "item": "item",
+                "at": "at",
+                "filled": "filled",
+                "blank": "blank",
+                "clause": "clause"
+              },
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "item",
+                  "clause",
+                  "at",
+                  "filled",
+                  "blank"
+                ],
+                "properties": {
+                  "item": {
+                    "type": "string"
+                  },
+                  "clause": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "at": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "filled": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "blank": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "origins": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "at",
+                  "from"
+                ],
+                "properties": {
+                  "at": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "from": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "absent": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "checked": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "assumed": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "claims": {
+              "type": "array",
+              "x-mengos-engine-only": true,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "level",
+                  "at"
+                ],
+                "properties": {
+                  "level": {
+                    "enum": [
+                      "proved",
+                      "inferred",
+                      "unsaid"
+                    ]
+                  },
+                  "at": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "not_applied": {
+              "type": "array",
+              "x-mengos-witness": {
+                "item": "item",
+                "why": "why",
+                "clause": "clause"
+              },
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "item",
+                  "clause",
+                  "why"
+                ],
+                "properties": {
+                  "item": {
+                    "type": "string"
+                  },
+                  "clause": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "why": {
+                    "enum": [
+                      "when",
+                      "unknown",
+                      "none"
+                    ]
+                  }
+                }
+              }
+            },
+            "unused": {
+              "type": "array",
+              "x-mengos-ref": true,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "source",
+                  "items"
+                ],
+                "properties": {
+                  "source": {
+                    "type": "string"
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "x-mengos-provenance": "measured",
+              "x-mengos-warrants": [
+                "value"
+              ]
+            },
+            "unsaid": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "row",
+                  "clause",
+                  "lacks"
+                ],
+                "properties": {
+                  "row": {
+                    "type": "string"
+                  },
+                  "clause": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "lacks": {
+                    "type": "string"
+                  }
+                }
+              },
+              "x-mengos-ref": true,
+              "x-mengos-provenance": "missing"
+            },
+            "rows_away": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "at",
+                  "id",
+                  "row",
+                  "why"
+                ],
+                "properties": {
+                  "at": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "row": {
+                    "type": "string"
+                  },
+                  "why": {
+                    "enum": [
+                      "when",
+                      "unknown"
+                    ]
+                  }
+                }
+              },
+              "x-mengos-ref": true,
+              "x-mengos-provenance": "missing"
+            },
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "path",
+                  "format",
+                  "role",
+                  "media_type",
+                  "bytes",
+                  "sha256"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "pattern": "^[^/\\\\]+$",
+                    "description": "相对 workdir 的文件名"
+                  },
+                  "format": {
+                    "enum": [
+                      "json"
+                    ]
+                  },
+                  "role": {
+                    "enum": [
+                      "table.fill.report"
+                    ]
+                  },
+                  "media_type": {
+                    "type": "string"
+                  },
+                  "bytes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "x-mengos-provenance": "measured",
+                    "x-mengos-warrants": [
+                      "value"
+                    ]
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "x-mengos-provenance": "measured",
+                    "x-mengos-warrants": [
+                      "value"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "x-mengos-provenance": "echo"
+        }
+      },
+      "capability": {
+        "ops": [
+          "generate"
+        ],
+        "in_types": [
+          "table_plan"
+        ],
+        "out_types": [
+          "table_plan"
+        ],
+        "constraints": {
+          "plan_format": 2,
+          "max_items_per_part": 100,
+          "deterministic": true,
+          "latency_note": "几百格约 0.1–0.3 s"
+        },
+        "examples": [
+          {
+            "input": "照域包的出表清单，用这张图的读数把总清单填好",
+            "output": "sources 里引用读数那一块 → 填好的各行，再交 table.build"
+          },
+          {
+            "input": "图上改了两处尺寸，重新出一遍材料单",
+            "output": "重新取数以后，sources 引用新的那张回执，整本重填"
+          },
+          {
+            "input": "清单要项目编号，任务里写了 A-001",
+            "output": "given 写 {name: 项目编号, value: A-001}"
+          }
+        ],
+        "non_goals": [
+          "没有出表清单的任务不用本工具",
+          "不出成品文件",
+          "不改清单，也不补清单里没有写的行"
+        ]
+      },
+      "version": "c7227a23f786992e"
     }
   ]
 }

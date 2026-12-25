@@ -80,9 +80,9 @@ S1_UNMET, S1_UNKNOWN, S1_NA, S1_ALL, S1_SEP = "{n} 条核对项未满足，共 {
 S2 = "未满足项：每条未满足的核对项一句（同一行按格的几条并成一句），只说哪一条、哪几处、还差多少；为空表示没有未满足的核对项"
 S3 = ("逐条结果：每条核对项的原文 src、种类 kind、结论 verdict（pass 满足、fail 未满足、unknown 核不了）、这次不适用 na、"
       "牵涉的格 cells、未满足的位置 where、规范包作者的提示 hint")
-# 2.6.6：S4 补括注（子要求各报到哪一处），其余逐字不变
-S4 = ("未填项：必填列没有值的格；没有收的格、行或表最上一层的键；"
-      "没有算出值的格或列公式（用了不在可用函数里的哪些函数、引用的哪一格没有值、除数为零）；没有数据行的表。每处一条，只说是哪一处；为空表示没有未填项")
+# 2.6.6：S4 补括注（子要求各报到哪一处），其余逐字不变。2.9.2：表最上一层不带数据的键、rows 是空的表移到 notices，两处随改
+S4 = ("未填项：必填列没有值的格；没有收的格或行；表最上一层写了、没有收的 columns、rows、totals；"
+      "没有算出值的格或列公式（用了不在可用函数里的哪些函数、引用的哪一格没有值、除数为零）；没有数据行的表（写了 rows 而它是空的不算）。每处一条，只说是哪一处；为空表示没有未填项")
 S5 = ("未满足的核对项按种类报：按格的核对项只说这一条；整本、整列的核对项和工具内置的核对列出不合的格或列（至多 5 处，再多写“等 n 处”，n 是总处数）；"
       "指到的表不存在写“缺表 表名”；行数不够或超出写“还差 n 行”“多了 n 行”；缺列或次序不对列出列名；两处一致、合计相等列出对不上的键或格；"
       "规范包作者写在核对项后面的提示，照原文接在句末（“。提示：……”）。")
@@ -187,7 +187,7 @@ def test_3_pos_check_report_file_has_full_entries(cid, tmp_path):
     out = run(cid, tmp_path)
     assert [(f["path"], f["role"], f["format"]) for f in out["files"]] == [("check-report.json", "table.check.report", "json")]
     rep = diag.report(out, tmp_path)
-    got = w09_checks(rep["checks"])
+    got = diag.strip_places(w09_checks(rep["checks"]))
     if cid == "c_builtin_placeholder":      # 2.7.5：两条内置项只提醒，诊断里的 reason 换了句子、多了 actual；其余照旧
         fixed = []
         for c, o in zip(got, REC[cid]["output"]["checks"]):
@@ -330,7 +330,7 @@ def test_8_neg_results_and_states_same_as_264(cid, tmp_path):
         if "failed" not in now:
             assert w09_failed(out.get("failed")) == w09_failed(old.get("failed")), (cid, "failed")
         assert len(w09_checks(out["checks"])) == len(old["checks"])
-        for a, b in zip(w09_checks(out["checks"]), old["checks"]):
+        for a, b in zip(diag.strip_places(w09_checks(out["checks"])), old["checks"]):
             assert a == {k: b[k] for k in CONTRACT if k in b}, (cid, a, b)      # cells、restates、inputs、na、where 原样
     else:
         want = {k: v for k, v in old.items() if k != "warnings"}       # 只少 warnings，stats 只少告警条数

@@ -157,8 +157,8 @@ def test_round_wrapper_matches_row_rounding(tmp_path):
     r, w = run("table.build", {"table": t}, tmp_path)
     x = files(r, w)["xlsx"]
     wb = openpyxl.load_workbook(io.BytesIO(x))
-    assert wb.active["B2"].value == '=IFERROR(ROUND(A2/1000,3),"")'
-    assert wb.active["C2"].value == '=IFERROR(ROUND(A2/7,0),"")'
+    assert wb.active["B2"].value == '=IF(COUNT(A2)=1,IFERROR(ROUND(A2/1000,3),""),"")'
+    assert wb.active["C2"].value == '=IF(COUNT(A2)=1,IFERROR(ROUND(A2/7,0),""),"")'
     assert wb.active["B4"].value == "=ROUND(SUM(B2:B3),3)"
     m = json.loads(files(r, w)["json"])
     assert m["sheets"][0]["rows"][0][1] == "0.893" and m["sheets"][0]["rows"][0][2] == "128"
