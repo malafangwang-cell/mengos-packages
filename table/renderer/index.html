@@ -50,6 +50,7 @@ button, input { font: inherit; color: inherit; }
 .head h1 { margin: 0; font-size: 18px; line-height: 1.35; font-weight: 600; text-wrap: balance; }
 :root[data-chrome="host"] .head h1 { display: none; }
 .head .sub { color: var(--ink-2); }
+.head .notice { color: var(--ink-2); font-size: 12.5px; overflow-wrap: anywhere; white-space: pre-line; max-height: 6em; overflow-y: auto; }
 .head .meta { color: var(--mute); font-size: 12.5px; }
 
 .tabs { display: flex; gap: 4px; padding: 0 12px; overflow-x: auto; border-bottom: 1px solid var(--line); scrollbar-width: thin; }
@@ -63,6 +64,25 @@ button, input { font: inherit; color: inherit; }
 .top .head { padding: 0; flex: 1 1 260px; min-width: 0; }
 .top .tools { padding: 0; flex: 0 0 auto; flex-wrap: nowrap; }
 .head .line { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.banner { padding: 8px 16px; font-weight: 600; font-size: 13px; background: var(--hit); border-bottom: 1px solid var(--line); overflow-wrap: anywhere; white-space: pre-line; max-height: 7em; overflow-y: auto; }
+/* 2.11.19：没有出处的数（负责人 2026-12-24 定样子）：格浅黄，数下面写“没有出处”，表格上方一句话 */
+.nosrc { margin: 0 8px 8px; padding: 8px 12px; font-size: 13px; background: var(--ns-soft); border: 1px solid var(--ns-line); border-radius: 8px; overflow-wrap: anywhere; }
+td.ns { background-color: var(--ns) !important; }
+td .nst { display: block; font-size: 11px; line-height: 1.4; color: var(--ns-text); font-weight: 400; font-style: normal; }
+:root { --ns: #FFF0BD; --ns-soft: #FFF7DB; --ns-line: #EBCF6B; --ns-text: #7A5C00; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --ns: #4A4220; --ns-soft: #332E1B; --ns-line: #6B5F2A; --ns-text: #E8CE7A; } }
+:root[data-theme="dark"] { --ns: #4A4220; --ns-soft: #332E1B; --ns-line: #6B5F2A; --ns-text: #E8CE7A; }
+button.pic { display: inline-block; padding: 0; border: 1px solid var(--line); background: #fff; cursor: zoom-in; border-radius: 4px; }
+button.pic img { display: block; max-width: 240px; max-height: 150px; }
+.piccap { max-width: 240px; margin: 4px 0 0; white-space: normal; font-size: 12px; color: var(--ink-2); }
+td.c .piccap { margin-left: auto; margin-right: auto; }
+td.r .piccap { margin-left: auto; }
+#grid td.pc { padding: 8px; }
+#zoom { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; background: rgba(0, 0, 0, .72); cursor: zoom-out; }
+#zoom[hidden] { display: none; }
+#zoom img { max-width: 100%; max-height: calc(100% - 40px); background: #fff; }
+#zoom div { color: #fff; font-size: 13px; text-align: center; }
+td.wide { white-space: normal; overflow-wrap: anywhere; max-width: none; }
 .capline { padding: 6px 16px; color: var(--ink-2); font-size: 12.5px; border-bottom: 1px solid var(--line); }
 /* 表格区撑满剩余高度，行少时用空行补到底，合计行贴底 */
 .grid table { height: 100%; }
@@ -79,6 +99,13 @@ button, input { font: inherit; color: inherit; }
 table { border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; min-width: 100%; }
 th, td { padding: 6px 12px; border-bottom: 1px solid var(--line-2); border-right: 1px solid var(--line-2); white-space: nowrap; max-width: 28em; overflow: hidden; text-overflow: ellipsis; text-align: left; }
 td.wrap { white-space: normal; min-width: 12em; }
+/* 2.11.10：折成很多行的长字先只显示两行，点“展开”看这一行的全文，免得一行把一屏占满 */
+.clip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+button.full { all: unset; cursor: pointer; color: var(--accent); font-size: 12px; line-height: 1.5; }
+button.full:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+tr.whole td { vertical-align: top; }
+tr.whole .clip { display: block; }
+@media print { .clip { display: block; } button.full { display: none; } }
 thead th { position: sticky; top: 0; z-index: 2; background: var(--panel); font-weight: 500; border-bottom: 1px solid var(--line); vertical-align: bottom; }
 thead th button { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
 thead th button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
@@ -128,8 +155,10 @@ td.ed input { width: 100%; min-width: 64px; height: 100%; min-height: 30px; bord
 @keyframes tb-breath { 50% { box-shadow: inset 0 0 0 1.5px var(--zhu-soft); } }
 @media (prefers-reduced-motion: reduce) { td.busy, th.busy { animation: none; } }
 thead th { white-space: nowrap; }
-thead th button[data-col] { max-width: calc(100% - 20px); overflow: hidden; vertical-align: bottom; }
-thead th button.sortb { all: unset; display: inline-block; position: relative; z-index: 1; cursor: pointer; color: var(--mute); font-size: 11px; padding: 0 3px; margin-left: 2px; vertical-align: bottom; }
+/* 2.11.14：排序箭头放在右边留出来的空里，不占列名的宽；原来按百分比扣，列名会少半个字 */
+thead th.so { padding-right: 26px; }
+thead th button[data-col] { overflow: hidden; vertical-align: bottom; }
+thead th button.sortb { all: unset; position: absolute; right: 5px; bottom: 6px; z-index: 1; cursor: pointer; color: var(--mute); font-size: 11px; padding: 0 3px; }
 th button.sortb:focus-visible { outline: 2px solid var(--accent); }
 #pick { position: absolute; z-index: 6; display: flex; flex-direction: column; gap: 6px; max-width: 360px; padding: 8px 12px; font-size: 12.5px; line-height: 1.55;
   color: var(--mute); background: var(--menu); border-radius: 10px; box-shadow: 0 0 0 1px var(--line), var(--shadow); }
@@ -157,6 +186,7 @@ th button.sortb:focus-visible { outline: 2px solid var(--accent); }
 .embed { display: grid; gap: 8px; padding: 14px 16px; }
 .embed .t { font-weight: 600; font-size: 15px; }
 .embed .m { color: var(--mute); font-size: 12.5px; }
+.embed .notice { color: var(--ink-2); font-size: 12.5px; overflow-wrap: anywhere; white-space: pre-line; max-height: 6em; overflow-y: auto; }
 .embed .mini { overflow: hidden; border: 1px solid var(--line); border-radius: 8px; }
 .embed table { min-width: 0; width: 100%; font-size: 12.5px; table-layout: fixed; }
 .embed th, .embed td { padding: 4px 8px; max-width: none; }
@@ -190,6 +220,8 @@ html.embed-view, html.embed-view body { height: auto; }
   </div>
   <div class="top"><div class="head" id="head"></div><div class="tools" id="tools"></div></div>
   <div class="tabs" id="tabs" role="tablist" hidden></div>
+  <div class="banner" id="banner" hidden></div>
+  <div class="nosrc" id="nosrc" hidden></div>
   <div class="capline" id="capline" hidden></div>
   <div class="grid" id="grid"></div>
   <div class="foot" id="foot"></div>
@@ -235,7 +267,45 @@ function styleMaps(s, si) {
   const head = s.header_style === undefined ? "" : `us${si}-${s.header_style}`;
   return { cell, tot, head };
 }
-const st = { view: null, sheet: 0, sort: null, q: "", shown: PAGE, formats: [], fold: new Set(), open: new Set(), human: [] };
+const st = { view: null, sheet: 0, sort: null, q: "", shown: PAGE, formats: [], fold: new Set(), open: new Set(), whole: new Set(), human: [], pics: new Map() };
+
+// 图的列：格里是“图 N”，图的字节随这张表自己的文件一起来（role table.picture）。页面只许 data: 的图。
+function pictures(m, v) {
+  const map = new Map(), files = Array.isArray(m.files) ? m.files : [];
+  for (const p of (v && v.pictures) || []) {
+    const f = files.find((x) => x.path === p.path);
+    if (!f || !(f.bytes instanceof ArrayBuffer)) continue;   // 没随来字节：格里照写“图 N”
+    const b = new Uint8Array(f.bytes);
+    let t = "";
+    for (let i = 0; i < b.length; i += 32768) t += String.fromCharCode.apply(null, b.subarray(i, i + 32768));
+    map.set(p.label, { src: "data:image/png;base64," + btoa(t), caption: p.caption || "" });
+  }
+  return map;
+}
+function picButton(label) {
+  const p = st.pics.get(label);
+  return `<button class="pic" type="button" data-pic="${esc(label)}" title="点开放大"><img src="${p.src}" alt="${esc(p.caption || label)}"></button>${p.caption ? `<div class="piccap">${esc(p.caption)}</div>` : ""}`;
+}
+function closeZoom() { const z = document.getElementById("zoom"); if (z) z.hidden = true; }
+function openZoom(label) {
+  const p = st.pics.get(label);
+  if (!p) return;
+  let z = document.getElementById("zoom");
+  if (!z) { document.body.insertAdjacentHTML("beforeend", '<div id="zoom" role="dialog" aria-modal="true" tabindex="-1" hidden><img alt=""><div></div></div>'); z = document.getElementById("zoom"); z.addEventListener("click", closeZoom); }
+  z.querySelector("img").src = p.src;
+  z.querySelector("img").alt = p.caption || label;
+  z.querySelector("div").textContent = p.caption;
+  z.hidden = false;
+  z.focus();
+}
+// 点图只放大：不选格、不进直接改
+for (const type of ["mousedown", "click", "dblclick"]) document.addEventListener(type, (e) => {
+  const b = e.target.closest && e.target.closest("button.pic");
+  if (!b) return;
+  e.stopPropagation();
+  if (type === "click") openZoom(b.dataset.pic);
+}, true);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeZoom(); });
 
 function viewOf(m) {
   const out = (m.object && m.object.output) || {};
@@ -259,6 +329,13 @@ function scaleText(v) {
   return parts.join(" · ");
 }
 
+// 打开先看哪一张：写了 open 的；没有就是头一张上方有字（banner）的；都没有就是第一张
+const firstSheet = (v) => {
+  if (!v || !v.sheets) return 0;
+  const at = v.sheets.findIndex((s) => s.open);
+  return at >= 0 ? at : Math.max(0, v.sheets.findIndex((s) => s.banner));
+};
+
 // ---------------------------------------------------------------- 完整视图
 function renderFull(v) {
   $("#name").textContent = v.title;
@@ -269,7 +346,7 @@ function renderFull(v) {
   const one = v.sheets.length === 1;
   const sub = v.subtitle || (one ? v.sheets[0].caption : "");
   const line = [sub, ...meta].filter(Boolean).join(" · ");
-  $("#head").innerHTML = `<h1>${esc(v.title)}</h1>` + (line ? `<div class="line" title="${esc(line)}">${esc(line)}</div>` : "");
+  $("#head").innerHTML = `<h1>${esc(v.title)}</h1>` + (v.notice ? `<div class="notice">${esc(v.notice)}</div>` : "") + (line ? `<div class="line" title="${esc(line)}">${esc(line)}</div>` : "");
   const tabs = $("#tabs");
   tabs.hidden = v.sheets.length < 2;
   tabs.innerHTML = v.sheets.map((s, i) => `<button role="tab" data-i="${i}" aria-selected="${i === st.sheet}">${esc(s.name)}<span class="n">${n(s.rows.length)}</span></button>`).join("");
@@ -320,10 +397,11 @@ function renderSheet() {
     const sortName = st.sort && st.sort.col === j ? (st.sort.dir > 0 ? "ascending" : "descending") : "none";
     // 2.3.1：点列头 = 选这一列的定义（column_def）；排序挪到列头里的小箭头（有分组、合并时不排序）
     const sortb = s.layout ? "" : `<button class="sortb" data-sort="${j}" aria-label="按“${esc(c.title)}”排序" title="按这一列排序">${arrow || "⇅"}</button>`;
-    return `<th class="${[cls(c, j), sm.head, selCls("col", j)].filter(Boolean).join(" ")}" aria-sort="${sortName}" data-th="${j}"><button data-col="${j}" title="${esc(c.formula ? c.header + " = " + (c.formula_display || c.formula) : c.header)}">${label}</button>${sortb}</th>`;
+    return `<th class="${[cls(c, j), sortb && "so", sm.head, selCls("col", j)].filter(Boolean).join(" ")}" aria-sort="${sortName}" data-th="${j}"><button data-col="${j}" title="${esc(c.formula ? c.header + " = " + (c.formula_display || c.formula) : c.header)}">${label}</button>${sortb}</th>`;
   }).join("");
   const shown = idx.slice(0, st.shown);
   const xp = new Map((s.exprs || []).map(([r, j, t]) => [r + "," + j, t]));
+  const ns = new Set(((s.no_source || {}).cells || []).map(([r, j]) => r + "," + j));
   const kinds = s.col_kinds || [];
   const lkOf = (i, j) => lockOf(st.sheet, i, j);
   const dataRow = (i, extra, idxHtml) => `<tr${extra || ""}><td class="${["idx", selCls("row", i)].filter(Boolean).join(" ")}" data-row="${i}">${idxHtml || i + 1}</td>${s.columns.map((c, j) => {
@@ -332,7 +410,7 @@ function renderSheet() {
     const tip = lk ? lk : f ? `格公式：${f}` : kinds[j] === "formula" ? `公式（整列）：${c.formula_display || c.formula}` : kinds[j] === "numbering" ? "编号由工具生成" : "";
     const ed = st.editing && st.editing.sheet === st.sheet && st.editing.r === i && st.editing.j === j;
     const pend = st.pending && st.pending.sheet === st.sheet && st.pending.r === i && st.pending.j === j;
-    return `<td class="${[cls(c, j), t === "" ? "e" : "", sm.cell.get(i + "," + j) || "", f ? "xp" : "", lk ? "lk" : "", hm ? "hm" : "", ed ? "ed" : "", pend ? "busy" : "", selCls("cell", i, j)].filter(Boolean).join(" ")}" data-r="${i}" data-c="${j}"${tip ? ` title="${esc(tip)}"` : ""}>${ed ? `<input id="cellin" aria-label="改这一格" value="${esc(st.editing.init)}">` : (hm ? `<span class="hmt">${HUMAN_TEXT}</span>` : "") + (t === "" ? "" : hl(t))}</td>`;
+    return `<td class="${[cls(c, j), c.type === "picture" && st.pics.has(t) ? "pc" : "", t === "" ? "e" : "", sm.cell.get(i + "," + j) || "", f ? "xp" : "", ns.has(i + "," + j) ? "ns" : "", lk ? "lk" : "", hm ? "hm" : "", ed ? "ed" : "", pend ? "busy" : "", selCls("cell", i, j)].filter(Boolean).join(" ")}" data-r="${i}" data-c="${j}"${tip ? ` title="${esc(tip)}"` : ""}>${ed ? `<input id="cellin" aria-label="改这一格" value="${esc(st.editing.init)}">` : (hm ? `<span class="hmt">${HUMAN_TEXT}</span>` : "") + (t === "" ? "" : c.type === "picture" && st.pics.has(t) ? picButton(t) : hl(t)) + (ns.has(i + "," + j) ? `<span class="nst">${NO_SOURCE_TEXT}</span>` : "")}</td>`;
   }).join("")}</tr>`;
   const body = s.layout ? layoutBody(s, sm, new Set(idx), dataRow, cls) : shown.map((i) => dataRow(i)).join("");
   const fns = s.totals_fn || [];
@@ -352,10 +430,37 @@ function renderSheet() {
   $("#tools").innerHTML = toolbar;
   const cl = $("#capline"), ct = v.sheets.length > 1 ? s.caption || "" : "";   // 表说明只在多表时出现，单行
   cl.hidden = !ct; cl.textContent = ct;
+  $("#banner").hidden = !s.banner; $("#banner").textContent = s.banner || "";   // 2.11.9：表格上方的字
+  $("#nosrc").hidden = !s.no_source; $("#nosrc").textContent = (s.no_source || {}).note || "";
   if (hadFocus) { const q = $("#q"); q.focus(); if (caret !== null) q.setSelectionRange(caret, caret); }
   const ci = $("#cellin"); if (ci) { ci.focus(); ci.select(); }
+  clipLong();
   stickLeft(fz);
   renderFoot(v, s);
+}
+
+// 2.11.10：折到 5 行以上的格只留两行，底下放“展开”；5 行以内的照原样画，一处不动。先把各格的高一次量完再改，免得边改边重排。
+// 正在改的格、搜到了字的格不收。点开的是整行，记在 st.whole，重画以后还开着；程序生成的行（合并、小计）没有行号，重画就收回去。
+const CLIP_OVER = 4;
+function clipLong() {
+  const range = document.createRange(), long = [];
+  for (const td of document.querySelectorAll("#grid tbody td.wrap:not(.ed)")) {
+    if (td.textContent.length <= 40 || td.querySelector("mark")) continue;
+    range.selectNodeContents(td);
+    if (range.getBoundingClientRect().height > (CLIP_OVER + .5) * parseFloat(getComputedStyle(td).lineHeight)) long.push(td);
+  }
+  for (const td of long) {
+    const box = document.createElement("div"), b = document.createElement("button");
+    box.className = "clip"; box.append(...td.childNodes);
+    b.className = "full"; b.type = "button";
+    td.append(box, b);
+  }
+  for (const tr of new Set(long.map((td) => td.parentNode))) showWhole(tr, st.whole.has(wholeKey(tr)));
+}
+const wholeKey = (tr) => { const x = tr.querySelector("td.idx[data-row]"); return x ? st.sheet + ":" + x.dataset.row : ""; };
+function showWhole(tr, on) {
+  tr.classList.toggle("whole", on);
+  for (const b of tr.querySelectorAll("button.full")) { b.textContent = on ? "收起" : "展开"; b.setAttribute("aria-expanded", String(on)); }
 }
 
 // 2.2.0：按 layout 画分组、小计、合并行。组头（包生成的）点开收起整组；合并行点开看明细（默认收起）。
@@ -381,6 +486,7 @@ function layoutBody(s, sm, keep, dataRow, cls) {
     const stc = e.st !== undefined ? `us${st.sheet}-${e.st}` : "";
     const toggle = e.k === "g" ? `<button data-fold="${g}" aria-expanded="${!folded}" title="${folded ? "展开" : "收起"}这一组">${folded ? "▸" : "▾"}</button>`
       : e.k === "m" ? `<button data-open="${s.layout.indexOf(e)}" title="合并自 ${e.members.map((r) => r + 1).join("、")} 行，点开看明细">≡</button>` : "";
+    if (e.wide) { out.push(`<tr class="${kcls}" data-gen="${e.k}"><td class="idx">${toggle}</td><td class="wide" colspan="${s.columns.length}">${esc(e.cells.filter(Boolean).join(" "))}</td></tr>`); continue; }
     out.push(`<tr class="${kcls}" data-gen="${e.k}"><td class="idx">${toggle}</td>${e.cells.map((t, j) => `<td class="${[cls(s.columns[j], j), t === "" ? "e" : "", stc].filter(Boolean).join(" ")}">${esc(t)}</td>`).join("")}</tr>`);
   }
   return out.join("");
@@ -432,6 +538,13 @@ $("#tabs").addEventListener("keydown", (e) => {
   bs[i].click(); bs[i].focus(); e.preventDefault();
 });
 $("#grid").addEventListener("click", (e) => {
+  const wb = e.target.closest("button.full");
+  if (wb) {
+    const tr = wb.closest("tr"), on = !tr.classList.contains("whole"), k = wholeKey(tr);
+    showWhole(tr, on);
+    if (k) on ? st.whole.add(k) : st.whole.delete(k);
+    return;
+  }
   const fb = e.target.closest("[data-fold]");
   if (fb) { const k = st.sheet + ":" + fb.dataset.fold; st.fold.has(k) ? st.fold.delete(k) : st.fold.add(k); renderSheet(); return; }
   const ob = e.target.closest("[data-open]");
@@ -566,6 +679,10 @@ $("#grid").addEventListener("mousedown", (e) => {
   if (e.button !== 0 || !st.view) return;
   const pk = e.target.closest("[data-pick]");
   if (pk) { e.preventDefault(); const k = st.pick; if (!k) return; hidePick(); if (pk.dataset.pick === "in") choose({ sheet: st.sheet, kind: "cells", cells: k.inp }, k.el, k.additive); else choose({ sheet: st.sheet, kind: "formula", col: k.fj }, k.el, k.additive); return; }
+  // 在“展开”“收起”上连点两下：第一下以后字和行都挪了位置，第二下落在别处，不当成双击那一格
+  if (e.detail < 2) st.afterFull = false;
+  if (e.target.closest("button.full")) { st.afterFull = true; return; }
+  if (st.afterFull) { e.preventDefault(); return; }
   if (e.target.closest("[data-fold], [data-open], [data-sort], #more, #pick, #tip")) return;
   const s = st.view.sheets[st.sheet];
   const th = e.target.closest("th[data-th]"), tot = e.target.closest("td[data-total]"), gen = e.target.closest("tr[data-gen]");
@@ -637,15 +754,16 @@ $("#menu").addEventListener("click", (e) => {
 
 // ---------------------------------------------------------------- 嵌入视图
 function renderEmbed(v) {
-  const s = v.sheets[0];
-  const sm = styleMaps(s, 0);
+  const at = firstSheet(v), s = v.sheets[at];
+  const sm = styleMaps(s, at);
   const cols = s.columns.slice(0, 6);
   const rows = s.rows.slice(0, 5);
   const more = s.columns.length > cols.length;
   const head = cols.map((c) => `<th class="${[ALIGN[c.align] || "", sm.head].filter(Boolean).join(" ")}">${esc(c.title)}</th>`).join("") + (more ? "<th>…</th>" : "");
   const body = rows.map((r, i) => `<tr>${cols.map((c, j) => `<td class="${[ALIGN[c.align] || "", sm.cell.get(i + "," + j) || ""].filter(Boolean).join(" ")}">${esc(r[j])}</td>`).join("")}${more ? "<td></td>" : ""}</tr>`).join("");
   const rest = s.rows.length - rows.length;
-  $("#embed").innerHTML = `<div class="t">${esc(v.title)}</div><div class="m">表格 · ${esc(scaleText(v))}</div>`
+  $("#embed").innerHTML = `<div class="t">${esc(v.title)}</div>${v.notice ? `<div class="notice">${esc(v.notice)}</div>` : ""}<div class="m">表格 · ${esc(scaleText(v))}</div>`
+    + (s.banner ? `<div class="banner">${v.sheets.length > 1 ? esc(s.name) + "：" : ""}${esc(s.banner)}</div>` : "")
     + (rows.length ? `<div class="mini"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>` : "")
     + (rest > 0 ? `<div class="rest">还有 ${n(rest)} 行${v.sheets.length > 1 ? `，另有 ${v.sheets.length - 1} 张表` : ""}</div>` : v.sheets.length > 1 ? `<div class="rest">另有 ${v.sheets.length - 1} 张表</div>` : "");
 }
@@ -666,7 +784,8 @@ function render(m) {
   document.documentElement.classList.toggle("embed-view", embed);
   $("#embed").hidden = !embed;
   $("#shell").hidden = embed;
-  st.view = v; st.sheet = 0; st.sort = null; st.q = ""; st.shown = PAGE; st.fold = new Set(); st.open = new Set();
+  closeZoom(); st.pics = pictures(m, v);
+  st.view = v; st.sheet = firstSheet(v); st.sort = null; st.q = ""; st.shown = PAGE; st.fold = new Set(); st.open = new Set(); st.whole = new Set();
   if (v) styleCss(v);
   if (!v) {
     const msg = `<div class="empty">表较大，没有随来数据。可以从下载菜单取得文件。</div>`;
@@ -701,6 +820,7 @@ function lockOf(si, r, j) { if (!st.view) return null; const s = st.view.sheets[
 function rowLock(si, r) { if (!st.view) return null; const s = st.view.sheets[si]; for (let j = 0; j < s.columns.length; j++) { const m = lockOf(si, r, j); if (m) return m; } return null; }
 // mengos.marks（渲染器契约可选消息，与长文同一外壳）：{steps:[{step, …}], upto}。表格每步 {changed, followed, human:[{at:"表id/行id/栏键", kind:"human", value, who, when}]}。
 //   本渲染器只画 upto 那一步的 human（引擎已把前几步还在的人填带进这一步，值被改掉的已去掉）；changed、followed 一期不画。单张表写法表 id 记作 _sa。
+const NO_SOURCE_TEXT = "没有出处";
 const HUMAN_TEXT = "人填";   // C2 定稿字（一期/10）
 const MARK_SINGLE_SHEET = "_sa";   // 只用于对上 marks 里引擎的单张表写法；选区句柄照旧不补 id（#序号）
 function onMarks(m) {
@@ -770,7 +890,7 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   // 选中一格后按 Enter = 改这一格（只有一格时）
-  if (e.key === "Enter" && st.editable && st.sel && st.sel.kind === "cells" && st.sel.cells.size === 1 && st.sel.sheet === st.sheet && !(e.target && e.target.id === "q")) {
+  if (e.key === "Enter" && st.editable && st.sel && st.sel.kind === "cells" && st.sel.cells.size === 1 && st.sel.sheet === st.sheet && !(e.target && (e.target.id === "q" || e.target.closest?.("button.full")))) {
     const [r, j] = [...st.sel.cells][0].split(",").map(Number); e.preventDefault(); startEdit(r, j, false);
   }
   if (e.key === "Escape") hideTip();

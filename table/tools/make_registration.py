@@ -50,13 +50,16 @@ RULE = {"oneOf": [
 ]}
 COLREF = {"type": "string", "minLength": 1, "maxLength": 200}
 COLREFS = {"type": "array", "minItems": 1, "maxItems": 20, "items": COLREF}
+CARD_HEADS = "by 写 \"heads\" 时用：从哪几行起分段，每段上方写一句话。由引擎照填表回执放上，不用写"      # 2.11.9
 STRUCT_PROPS = {     # 2.2.0 G7–G9：都是设计参数，不是数据字段（17 TL-30），不标 x-mengos-data
     "outline_from": {"type": "object", "required": ["column", "levels"], "additionalProperties": False, "properties": {
         "column": COLREF,
         "levels": {"type": "object", "minProperties": 1, "maxProperties": 50,
                    "additionalProperties": {"type": "integer", "minimum": 1, "maximum": MAX_LEVEL}}}},
     "group": {"type": "object", "required": ["by"], "additionalProperties": False, "properties": {
-        "by": COLREF, "rest_label": {"type": "string", "minLength": 1, "maxLength": 100}, "label_column": COLREF}},
+        "by": COLREF, "rest_label": {"type": "string", "minLength": 1, "maxLength": 100}, "label_column": COLREF,
+        "heads": {"type": "array", "minItems": 1, "maxItems": 50, "description": CARD_HEADS, "items": {"type": "object", "required": ["row", "label"], "additionalProperties": False, "properties": {
+            "row": {"type": "string", "minLength": 1}, "label": {"type": "string", "minLength": 1, "maxLength": 500}}}}}},      # 2.11.9
     "subtotals": {"type": "array", "maxItems": 200, "items": {"oneOf": [
         {"type": "string", "minLength": 1},
         {"type": "object", "required": ["column"], "additionalProperties": False, "properties": {
@@ -82,7 +85,7 @@ COLUMN = {
         {"type": "object", "required": ["title"], "additionalProperties": False, "properties": {
             "key": COL_KEY,
             "title": {"type": "string", "minLength": 1, "maxLength": 200},
-            "type": {"enum": ["text", "integer", "number", "money", "percent", "date", "bool"]},
+            "type": {"enum": ["text", "integer", "number", "money", "percent", "date", "bool", "picture"]},
             "unit": {"type": "string", "maxLength": 40},
             "decimals": {"type": "integer", "minimum": 0, "maximum": 10},
             "formula": {"type": "string", "minLength": 1, "maxLength": 500},
@@ -123,11 +126,14 @@ TOTALS = {"type": "array", "maxItems": 200, "items": {"oneOf": [
         "fn": {"enum": ["sum", "avg", "min", "max", "count", "formula", "none"]},
         "value": {}}},
 ]}}
+CARD_BANNER = "写在这张表上方的字，Excel 里在列名上面一行。由引擎照填表回执放上，不用写"      # 2.11.9
+CARD_OPEN = "打开时先停在这一张表，最多一张写 true。由引擎照填表回执放上，不用写"      # 2.11.11
 SHEET_PROPS = {
     "columns": {"type": "array", "minItems": 1, "maxItems": 200, "items": COLUMN},
     "rows": ROWS,
     "totals": TOTALS,
     "caption": {"type": "string", "maxLength": 500},
+    "banner": {"type": "string", "maxLength": 500, "description": CARD_BANNER},      # 2.11.9
     "note": {"type": "string", "maxLength": 2000},
     "freeze_cols": {"type": "integer", "minimum": 0, "maximum": 10},
     "header_style": STYLE,
@@ -277,9 +283,13 @@ CARD_S2_FAILED = "未满足项：每条未满足的核对项一句（同一行�
 CARD_S3_CHECKS = ("逐条结果：每条核对项的原文 src、种类 kind、结论 verdict（pass 满足、fail 未满足、unknown 核不了）、这次不适用 na、"
                   "牵涉的格 cells、未满足的位置 where、规范包作者的提示 hint")
 # 2.6.6：S4 在“没有算出值的格或列公式”后补括注，公示“公式算得出”拆成的子要求各报到哪一处（最小改动，其余逐字不变）。
-CARD_S4_UNFILLED = ("未填项：必填列没有值的格；没有收的格、行或表最上一层的键；"
-                    "没有算出值的格或列公式（用了不在可用函数里的哪些函数、引用的哪一格没有值、除数为零）；没有数据行的表。"
+# 2.9.2：表最上一层不带数据的键、rows 是空的表移到 notices。新句待负责人逐字签
+CARD_S4_UNFILLED = ("未填项：必填列没有值的格；没有收的格或行；表最上一层写了、没有收的 columns、rows、totals；"
+                    "没有算出值的格或列公式（用了不在可用函数里的哪些函数、引用的哪一格没有值、除数为零）；没有数据行的表（写了 rows 而它是空的不算）。"
                     "每处一条，只说是哪一处；为空表示没有未填项")
+CARD_N1_NOTICES = "工具报的事实，不是未填项：表最上一层写了、工具没有收、又不带数据的键；rows 是空的表；CSV 里放不下的 notice、banner。只在有时写出"
+CARD_NOTICES_EXPORT = "CSV 里放不下的 notice、banner。只在有时写出"
+CARD_NOTICE = "标在总标题旁边的一句话。由引擎照填表回执放上，不用写"
 CARD_S5_UNMET = ("未满足的核对项按种类报：按格的核对项只说这一条；整本、整列的核对项和工具内置的核对列出不合的格或列"
                  "（至多 5 处，再多写“等 n 处”，n 是总处数）；指到的表不存在写“缺表 表名”；行数不够或超出写“还差 n 行”“多了 n 行”；"
                  "缺列或次序不对列出列名；两处一致、合计相等列出对不上的键或格；规范包作者写在核对项后面的提示，照原文接在句末（“。提示：……”）。")
@@ -374,12 +384,28 @@ for _old, _new in CARD_272:
     TABLE_DESC = TABLE_DESC.replace(_old, _new)
 
 
+CARD_FILLED = "填表结果整本：一条引用 {\"$ref\": \"回执id#/book\"}，回执是 table.fill 的。填好的各张表照它出，不用再写；要在其中一张表里加行，sheets 里写那张表的 id 和 rows，接在填好的行后面；标着 closed 的表不收。"
+CARD_FILLED_SAME = "填表结果整本：一条引用 {\"$ref\": \"回执id#/book\"}，回执是 table.fill 的。写法和 table.build 的 table 一样，那时在 sheets 里另加的行、另加的表照样写上。"
+
+
+# 必填的几样：标题，每张表的列。2.11.15：写了 filled 的，标题照填表结果，在填好的表里加行也不用写列
+WHOLE_UNLESS_FILLED = {"if": {"required": ["filled"]}, "then": {}, "else": {"required": ["title"], "properties": {"sheets": {"items": {"required": ["columns"]}}}}}
+
+
+# 表里的图（2.12.0）。新字待负责人签。收图位置用现成声明 x-mengos-attachment-file（只沿 properties、items 找得到，所以图放在表这一层，格里写 id）
+CARD_PICTURES = "表里的图，格的类型是 picture 的列写图的 id。由引擎照填表回执放上，不用写"
+PICTURES = {"type": "array", "maxItems": 50, "description": CARD_PICTURES, "items": {"type": "object", "required": ["id"], "additionalProperties": False, "properties": {
+    "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,40}$"}, "file": {"type": "object", "x-mengos-attachment-file": True},
+    "caption": {"type": "string", "maxLength": 200}, "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}}}
+PICTURE_INTAKE = {"media_types": ["image/png"], "max_bytes": 5 * 1024 * 1024, "max_total_bytes": 80 * 1024 * 1024, "max_count": 50}
+
+
 def table_def(build=False):
     """build=True：table.build 的贡献型定义；否则核对与导出用的 1.x 定义（逐键同 1.0.1）。"""
     rows = ROWS_BUILD if build else ROWS
     sheet_props = {**SHEET_PROPS, "rows": rows}
-    sheet = {"type": "object", "required": ["id"] if build else ["columns"], "additionalProperties": False,
-             "properties": {"id": SHEET_ID, "name": {"type": "string", "maxLength": 200}, **sheet_props, "derive": DERIVE,
+    sheet = {"type": "object", **({"required": ["id"]} if build else {}), "additionalProperties": False,
+             "properties": {"id": SHEET_ID, "name": {"type": "string", "maxLength": 200}, **sheet_props, "open": {"type": "boolean", "description": CARD_OPEN}, "derive": DERIVE,
                             "sources": {"type": "array", "maxItems": 100, "items": {"type": "string", "maxLength": 1000},
                                         "description": "写在这里也行，并入整张表的 sources"},
                             "assumptions": {"type": "array", "maxItems": 100, "items": {"type": "string", "maxLength": 1000},
@@ -388,14 +414,13 @@ def table_def(build=False):
     if build:
         sheets = {**sheets, "x-mengos-merge": {"mode": "by-id", "id": "id", "label": "name"}}
     t = {"type": "object"}
-    if not build:
-        t["required"] = ["title"]
     t["additionalProperties"] = False
     t["description"] = TABLE_DESC_BUILD if build else TABLE_DESC
     t["properties"] = {
         "schema": {"const": "mengos.table/1"},
         "title": {"type": "string", "minLength": 1, "maxLength": 200},
         "subtitle": {"type": "string", "maxLength": 200},
+        "notice": {"type": "string", "title": "表上那句提示", "maxLength": 1000, "description": CARD_NOTICE},      # 2.11.8；2.11.10 加 title：引擎给人看的话里用这个名字
         "name": {"type": "string", "maxLength": 200, "description": "单张表写法里的表名；缺省取标题"},
         "lang": {"enum": ["zh-CN", "en"], "description": "meta.lang 的简写"},
         "meta": {"type": "object", "additionalProperties": False, "properties": {
@@ -406,10 +431,14 @@ def table_def(build=False):
             "version": {"type": "string", "maxLength": 200}}},
         "sheets": sheets,
         "sheet_order": {"type": "array", "maxItems": 20, "items": SHEET_ID, "description": "表的次序（表 id 的数组）；没列进去的表排在后面"},
+        "pictures": PICTURES,
         **sheet_props,
         "sources": {"type": "array", "maxItems": 100, "items": {"type": "string", "maxLength": 1000}},
         "assumptions": {"type": "array", "maxItems": 100, "items": {"type": "string", "maxLength": 1000}},
     }
+    t["properties"]["filled"] = {"type": ["object", "array"], "x-mengos-data": True, "x-mengos-ref-only": True, "description": CARD_FILLED if build else CARD_FILLED_SAME, "properties": {"pictures": PICTURES}}      # 2.11.15；2.11.16 核对、导出也收；2.11.18 写上 array：引到一串行的也送到工具，由工具说该引哪里
+    if not build:
+        t.update(WHOLE_UNLESS_FILLED)
     return t
 
 
@@ -418,8 +447,7 @@ TABLE_BUILD = table_def(build=True)
 BASE_SLOT = {"type": "string", "x-mengos-base": True,
              "description": "上一版产物的回执节点 id（取输入材料中标 $best:true 的那条）；给出时只写改动的部分，引擎按标注合并"}
 # 不带 base 时的必填（整体写法）：与 1.0.1 相同——table 必填，table.title 必填，每张 sheet 的 columns 必填
-WHOLE_REQUIRED = {"required": ["table"], "properties": {"table": {
-    "required": ["title"], "properties": {"sheets": {"items": {"required": ["columns"]}}}}}}
+WHOLE_REQUIRED = {"required": ["table"], "properties": {"table": WHOLE_UNLESS_FILLED}}
 SHA = {"type": "string", "pattern": "^[0-9a-f]{64}$"}
 
 # 2.9.0（工具契约 v3 第二期，04-v3工具设计方案 4.2、7.2）：回执字段的来源声明。
@@ -450,9 +478,9 @@ TOTALS_DERIVED_FROM = "/table"
 FILES = {"type": "array", "items": {"type": "object", "required": ["path", "format", "role", "media_type", "bytes", "sha256"],
                                     "additionalProperties": False, "properties": {
     "path": {"type": "string", "pattern": "^[^/\\\\]+$", "description": "相对 workdir 的文件名"},
-    "format": {"enum": ["json", "view", "md", "xlsx", "csv"]},
+    "format": {"enum": ["json", "view", "md", "xlsx", "csv", "png"]},
     # 2.6.5（17 TL-4c）：诊断文件（build、export 的告警全文）与核对报告（check 的全字段逐条结果），供人查
-    "role": {"enum": ["table.model", "table.view", "table.text", "table.excel", "table.csv", "table.diagnostics", "table.check.report"]},
+    "role": {"enum": ["table.model", "table.view", "table.text", "table.excel", "table.csv", "table.diagnostics", "table.check.report", "table.picture"]},
     "media_type": {"type": "string"},
     # 2.9.0：文件确实写出了，字节数与 sha256 由工具量出（7.2 table.export 一行；build、check 的 files 同一份 schema，同样标）
     "bytes": prov(MEASURED, {"type": "integer", "minimum": 1}),
@@ -511,10 +539,15 @@ BUILD = {
                           "additionalProperties": False,
                           "properties": {k: {"type": "integer"} for k in ("sheets", "rows", "columns", "cells", "empty_cells", "formula_columns")}}),
                 "files": FILES,
+                "pictures": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["id", "data"], "properties": {
+                    "id": {"type": "string"}, "data": {"type": "object", "additionalProperties": False, "required": ["object_ref", "media_type"], "properties": {
+                        "object_ref": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "media_type": {"const": "image/png"}}}}}},
                 "assumptions": prov(INFERRED, {"type": "array", "items": {"type": "string"}}),
                 # 2.4.0（17 TL-30e）：未填项清单——必填格没有值、表没有数据行，各一条；引擎只看空不空、原样给模型
                 # 2.5.2：按规范留空的格（$blank），每格一条，带所依据的条文号；只在有时写出
                 "blanks": prov(MISSING, {"type": "array", "items": {"type": "string"}}),   # 2.9.0：7.2 表 blanks 为缺项
+                # 2.9.2（方案第三十六节第 3 条、三十六补之二）：说的都是入参本身，来源为回显（不是缺项，引它不判未满足）
+                "notices": prov(ECHO, {"type": "array", "items": {"type": "string"}, "description": CARD_N1_NOTICES}),
                 # 2.6.4（残差契约口径 §T.3，用户 2026-12-01 逐字确认）：每处只说是哪一处；原因进 warnings
                 "unfilled": {"type": "array", "items": {"type": "string"}, "x-mengos-unfilled": True, PROV: MISSING,
                              "description": CARD_S4_UNFILLED},
@@ -526,7 +559,7 @@ BUILD = {
         "in_types": ["table_plan"],
         "out_types": ["table"],
         "constraints": {"max_sheets": 20, "max_columns": 200, "max_rows": 100000, "max_cells": 1000000,
-                        "column_types": ["text", "integer", "number", "money", "percent", "date", "bool"],
+                        "column_types": ["text", "integer", "number", "money", "percent", "date", "bool", "picture"],
                         "formula_functions": list(F.FN_NAMES),   # 2.6.7：从函数表生成（值不变）
                         "cell_expr": "输入列的格可写 {\"$expr\": 式}：数、函数、本行的列、表名/行名/列名；公式列与编号列不收",
                         "expr_params_not_data": EXPR_PARAMS,
@@ -564,14 +597,21 @@ CHECK_EXPECT_W13 = ("sheets 列 sheet=名单表（名单表这一列里写的每
 # 2.8.0（工-13，负责人 12-10 10:39、10:40）：result。新句待架构组审、负责人逐字签
 CHECK_EXPECT_280 = ("result 列 … reason=理由列 [because=样子,样子]（每一格要么有值，要么这一行理由列里有一句“名空：理由”；只核一列时名不限，核几列时名写列名或这一行的名，几列可合写“列A、列B空：……”；"
                     "写了 because= 时理由要合其中一种样子，“…”代表任意字；只核有没有、合不合样子）；")
+# 2.11.0：一条管一组表、一组行，五种新的核对。新句待设计线审、负责人逐字签
+CHECK_EXPECT_2110 = ("2.11.0 起：表名写成结尾带 * 的（b*）管 id 以它开头的每一张表，sheet=、against=、from=、except= 都能这样写（unique 合起来查重，别的逐张核）；"
+                     "cell、text 的行名里写“…”，那张表里合样子的每一行各核一遍，右边行名里的“…”是同一段字；实际对上了哪几张（哪几行）见回执 matched，没核到的见 unchecked；"
+                     "rows 也可写 sheet=*；range 可加 int（整数，空格不核）；filled 列 min=N（至少 N 格有值）；numbered 列 from=1（从这个数起连着编，一张表一编）；"
+                     "oneof 列 值 值 …（只取这几个值，空格不核）；row 列 = 算式 [tol=误差]（每一行拿同一行别的列算一遍，标题带斜杠的写 key，要用的格空着的行不核）；"
+                     "order 可加 only（正好这些列）；sheet_order 表 表 … [only]（点名的表都在，按此先后；带 * 的有几张算几张；only 是没有别的表）；")
 CHECK_EXPECT_ADD = ("2.2.0 起：sheet=* 管整本工作簿（nonempty、range 逐表核，unique 各表合起来查重）；"
                     "match 列 sheet=目标表 key=键列 against=表,表 [where=列:值]（按键比一列，如各分部的主件与总清单一致）；"
                     "sum_equal 列 sheet=目标表 by=键列,键列 from=表,表 [where=列:值]（按键之和相等，如标准件等于各分部五金之和）；"
-                    "optional 列 …（这些列按规定可以整列为空）。" + CHECK_EXPECT_W13 + CHECK_EXPECT_280 + CARD_K2_EXPECT + "要一张问题表时，把回执写成一张普通的表交 table.build。")
+                    "optional 列 …（这些列按规定可以整列为空）。" + CHECK_EXPECT_W13 + CHECK_EXPECT_280 + CHECK_EXPECT_2110 + CARD_K2_EXPECT + "要一张问题表时，把回执写成一张普通的表交 table.build。")
 
 # 核验结果里格的位置（2.6.0；条目 cells / inputs 用）
 POS = {"type": "object", "properties": {"sheet": {"type": "integer"}, "sheet_id": {"type": ["string", "null"]}, "row": {"type": "integer"},
-       "rid": {"type": ["string", "null"]}, "col": {"type": ["string", "null"]}, "title": {"type": "string"}, "label": {"type": "string"}}}
+       "rid": {"type": ["string", "null"]}, "col": {"type": ["string", "null"]}, "title": {"type": "string"}, "label": {"type": "string"},
+                                          "at": {"type": "string"}}}      # 2.11.17：这一格写在入参里的哪里（JSON Pointer）
 
 # 内置核对那一句。2.7.2 原句；2.7.4（工-09，负责人 2026-12-09 17:28 批）加过“有没有只有列名没有行的表、”与“（读数表里如实标为没读出的行不算）”；
 # 2.7.5（判-13 第十一节、十一之二）：“有数据行”撤了，整列为空、占位字只提醒。新句待负责人逐字签
@@ -624,6 +664,9 @@ CHECK = {
                     "hint": prov(ECHO, {"type": "string"}), "restates": prov(ECHO, {"type": "boolean"}),
                     # 2.6.2（17 TL-21a 条目契约加可选 na）：被核的对象没有数据行，这条这次不适用；verdict 照常给
                     "na": prov(MEASURED, {"type": "boolean"}),   # 2.9.1：显式量出并写担保（原继承根上）
+                    # 2.11.0：表名带 *、行名带“…”的，实际对上了哪几张表、哪几行；一张都没对上是空数组，这条标 na
+                    "matched": prov(MEASURED, {"type": "array", "maxItems": 200, "items": {"type": "string"}}),
+                    "unchecked": prov(MEASURED, {"type": "array", "maxItems": 200, "items": {"type": "string"}}),
                     "cells": prov(ECHO, {"type": "object", "properties": {"target": POS, "reads": {"type": "array", "items": POS}}}),
                     "inputs": prov(ECHO, {"type": "array", "items": POS})}}},
                 "table_sha256": prov(ECHO, SHA),
@@ -631,6 +674,9 @@ CHECK = {
                 "assumptions": prov(INFERRED, {"type": "array", "items": {"type": "string"}}),
                 # 2.5.3 起：逐条未过项（一句一条，进引擎的残差；mengosv2 17 TL-21a report.pointer）
                 "failed": prov(MEASURED, {"type": "array", "items": {"type": "string"}, "description": CARD_S2_FAILED}),   # 2.9.1：显式量出并写担保
+                # 2.11.1：空着、而理由列已照核对要求写明原因的格；引擎再看那一行是不是填表回执带来的，是的才不退回；不给模型看
+                "blank_reasoned": prov(ECHO, {"type": "array", "items": {"type": "object", "required": ["row", "cell", "reason"], "properties": {k: {"type": "string"} for k in ("row", "cell", "reason", "unfilled")}},
+                                               "x-mengos-blank-reasoned": {"at": "row", "cell": "cell", "why": "reason", "line": "unfilled"}, "x-mengos-engine-only": True}),
                 "files": prov(ECHO, FILES),   # path、role 等回显；bytes、sha256 在 FILES 里另标量出
             },
         },
@@ -640,8 +686,9 @@ CHECK = {
         "in_types": ["table"],
         "out_types": ["verdict"],
         "constraints": {"three_valued": True, "max_expect_lines": 300,
-                        "kinds": ["columns", "order", "rows", "unique", "nonempty", "range", "total", "sorted", "match", "sum_equal", "optional", "sheets", "result", "cell", "text"],
-                        "sheet_scope": ["表名或 id", "*"],
+                        "kinds": ["columns", "order", "rows", "unique", "nonempty", "range", "total", "sorted", "match", "sum_equal", "optional", "sheets", "result",
+                                  "filled", "numbered", "oneof", "row", "sheet_order", "cell", "text"],
+                        "sheet_scope": ["表名或 id", "id 的开头加 *", "*"],
                         "latency_note": "约 0.1 s"},
         "examples": [
             {"input": "核对物料清单的金额合计是不是 128,600 元", "output": "total 金额 sum=128600 → pass"},
@@ -687,7 +734,8 @@ EXPORT = {
             # 2.6.5（17 TL-4c）：去掉 warnings（全文进 <名>.diagnostics.json）
             "type": "object", "additionalProperties": False, "required": ["table_sha256", "name", "files"],
             PROV: ECHO,   # 2.9.0：name、table_sha256 为回显；files 下 bytes、sha256 为量出（见 FILES）
-            "properties": {"table_sha256": SHA, "name": {"type": "string"}, "files": FILES},
+            "properties": {"table_sha256": SHA, "name": {"type": "string"}, "files": FILES,
+                           "notices": prov(ECHO, {"type": "array", "items": {"type": "string"}, "description": CARD_NOTICES_EXPORT})},
         },
     },
     "capability": {
@@ -706,6 +754,110 @@ EXPORT = {
     },
 }
 
+# ═══ 2.10.0 table.fill（方案第三十二节、第三十五节第六条）。卡上与参数说明是新字，待设计线审、负责人逐字签 ═══
+CARD_FILL = ("域包带了出表清单时用：照清单把整本表的各行填好。每一格按清单写的填法取读数、算数、查记录、拼字；填不出的留空并写原因，不猜。"
+             "本工具只交填好的行，不出成品：接着调 table.build，表的编号、名字、caption、banner、列照回执 sheets 里的写，有 extra 的把里面的键也写在表上；"
+             "一张表有 parts 的，rows 照次序写每一段的引用，例如 [{\"$ref\": \"回执id#/sheets/1/parts/0\"}, {\"$ref\": \"回执id#/sheets/1/parts/1\"}]；"
+             "没有行的，rows 整个写一条 {\"$ref\": \"回执id#/sheets/1/empty\"}；写着 source 的，rows 整个引用那块材料原来的回执。填好的行不逐格抄写，也不改。"
+             "也可以整本交过去：table 只写 filled，值是一条引用 {\"$ref\": \"回执id#/book\"}，各张表都照填表结果出，不用再写。")
+CARD_FILL_SOURCES = ("清单要的几份材料，每份写 {name, block}：name 照清单里的名字，block 是一条整块引用，指到那张回执里的一整块。"
+                     "回执里已经分成几段的，每段写一条，name 相同，照原来的次序。清单要的每一份都要给，这次没有的写进 without。")
+CARD_FILL_WITHOUT = "清单要而这次没有的材料：图上没有这类内容，或者没有查过。只写名字；写在这里的按“没有”填，不写又不给的不收。"
+CARD_FILL_GIVEN = "清单要的、任务原话里给的几个值，每个写 {name, value}，照原样写；清单要一串记录的，value 写成数组，一条记录一个对象，栏名照清单，次序照原话。清单要的每一个都要写，任务没有说的 value 写 null。"
+PKG_IN = "x-mengos-package-input"
+REF = "x-mengos-ref"              # 回执的这个位置可以被引用；没标的，引擎不让引
+WITNESS = "x-mengos-witness"      # 标记名与节点 4 线对过（2026-12-22），待设计线定
+DERIVED_ROWS = "x-mengos-derived-rows"   # 2.11.0：每一行每一格由哪几处入参算出，看 origins（节点 4 线定的名字，待设计线定）
+SAME = "x-mengos-witness-same"    # 2.11.4：交给 table.build 时要照回执原样写的一栏；引擎的见证拿它比（标记名待设计线定）
+STRS = {"type": "array", "items": {"type": "string"}}
+
+
+def _obj(props, required=None, **kw):
+    return {"type": "object", "additionalProperties": False, "required": required or list(props), "properties": props, **kw}
+
+
+FILL_FILES = {**FILES, "items": {**FILES["items"], "properties": {
+    **FILES["items"]["properties"], "format": {"enum": ["json"]}, "role": {"enum": ["table.fill.report"]}}}}
+FILL = {
+    "tool_id": "table.fill",
+    "trust_claim": "T1",
+    "effect": "none",
+    "executor": EXEC,
+    "cost": {"latency": 300, "price": 0, "timeout": 60000},
+    "input_example": {"sources": [{"name": "读数", "block": {"$ref": "回执id#/readings/rows"}}],
+                      "given": [{"name": "项目编号", "value": "A-001"}]},      # 认证另用 samples/fill/example.json（清单 certification_material.example_inputs）
+    "signature": {
+        "input_schema": {
+            "type": "object", "additionalProperties": False, "required": ["sources"],
+            "description": CARD_FILL,
+            "properties": {
+                "plan": {"type": "object", PKG_IN: True},
+                "package": {"type": "string", "minLength": 1, PKG_IN: True},
+                "version": {"type": "string", "minLength": 1, PKG_IN: True},
+                "sources": {"type": "array", "maxItems": 50, "description": CARD_FILL_SOURCES, "items": _obj({
+                    "name": {"type": "string", "minLength": 1},
+                    "block": {"type": ["array", "object"], "x-mengos-data": True, "x-mengos-ref-only": True}})},
+                "without": {"type": "array", "maxItems": 50, "uniqueItems": True, "description": CARD_FILL_WITHOUT, "items": {"type": "string", "minLength": 1}},
+                "given": {"type": "array", "maxItems": 50, "description": CARD_FILL_GIVEN, "items": _obj({
+                    "name": {"type": "string", "minLength": 1},
+                    "value": {"type": ["string", "number", "array", "null"], "x-mengos-data": True}})},
+            },
+        },
+        "output_schema": _obj({
+            "plan": _obj({"package": {"type": "string"}, "version": {"type": "string"}, "sha256": SHA}),
+            "title": {"type": "string"},
+            "notice": {"type": "string", SAME: True},      # 2.11.8：引擎照它放进出表的 table.notice，模型不用写
+            "sheets": {"type": "array", "items": _obj({
+                # 2.11.0：表名、表头那句可以引用（标法与节点 4 线对过，2026-12-22）
+                "id": {"type": "string"}, "name": {"type": "string", REF: True}, "columns": {"type": "array", "items": {"type": "object"}, SAME: True},
+                "caption": {"type": "string", REF: True}, "banner": {"type": "string", REF: True, SAME: True}, "extra": {"type": "object"}, "closed": {"type": "boolean"}, "source": {"type": "string"}, "rows": prov(MEASURED, {"type": "integer"}),
+                # 填好的行：每个数由材料里的数和清单里的定值照清单算出；材料有一处没证的，跟着降级
+                "parts": prov(MEASURED, {"type": "array", "items": {"type": "array", "items": {"type": "object"}}, REF: True, DERIVED_ROWS: {"list": "/origins", "at": "at", "from": "from", "absent": "absent", "assumed": "assumed"}}, derived_from="/sources"),
+                "empty": {"type": "array", "maxItems": 0, REF: True}}, ["id", "name", "columns"])},
+            # 2.11.15：整本，交 table.build 时只引这一处。里面的位置去掉开头的 under 就是 sheets 里的位置，来处照 origins 查；不给模型看
+            "book": {"type": "object", REF: True, "x-mengos-engine-only": True, "properties": {
+                "pictures": {"type": "array", "items": _obj({"id": {"type": "string"}, "file": {"type": "object"}, "caption": {"type": "string"}}, ["id", "file"])},
+                "sheets": {"type": "array", "items": {"type": "object", "properties": {
+                    "parts": prov(MEASURED, {"type": "array", "items": {"type": "array", "items": {"type": "object"}},
+                                             DERIVED_ROWS: {"list": "/origins", "at": "at", "from": "from", "absent": "absent", "assumed": "assumed", "under": "/book",
+                                                            "claims": {"list": "/claims", "at": "at", "level": "level"}}}, derived_from="/sources")}}}}},
+            "stats": prov(MEASURED, {"type": "object", "additionalProperties": {"type": "integer"}, REF: True}),
+            "tally": prov(MEASURED, {"type": "array", REF: True, "items": _obj({
+                "table": {"type": "string"}, "column": {"type": "string"}, "rows": {"type": "integer"}, "filled": {"type": "integer"}, "blank": {"type": "integer"}})}),
+            "blanks": prov(MISSING, {"type": "array", "items": {"type": "object"}, REF: True}),
+            "roots_why": prov(MISSING, {"type": "array", "items": {"type": "object"}, REF: True}),
+            "witness": {"type": "array", WITNESS: {"item": "item", "at": "at", "filled": "filled", "blank": "blank", "clause": "clause"},
+                        "items": _obj({"item": {"type": "string"}, "clause": STRS, "at": STRS, "filled": STRS, "blank": STRS})},
+            "origins": {"type": "array", "items": _obj({"at": STRS, "from": STRS, "absent": STRS, "checked": STRS, "assumed": STRS}, ["at", "from"])},
+            # 2.11.16：有字的格自称是读出来的、推出来的，还是没有说；配不配得上由引擎顺着 origins 查
+            "claims": {"type": "array", "x-mengos-engine-only": True, "items": _obj({"level": {"enum": ["proved", "inferred", "unsaid"]}, "at": STRS})},
+            "not_applied": {"type": "array", WITNESS: {"item": "item", "why": "why", "clause": "clause"},
+                            "items": _obj({"item": {"type": "string"}, "clause": STRS, "why": {"enum": ["when", "unknown", "none"]}})},
+            "unused": prov(MEASURED, {"type": "array", REF: True, "items": _obj({"source": {"type": "string"}, "items": STRS})}),
+            # 没写出来的备注：哪一行、出自哪几条、缺哪一处；都写出来了就没有这一栏
+            "unsaid": prov(MISSING, {"type": "array", "items": _obj({"row": {"type": "string"}, "clause": STRS, "lacks": {"type": "string"}}), REF: True}),
+            # 点了名、照清单这一次没有出的行：哪一处点的、哪个编号、哪一行、为什么没有出；没有就没有这一栏
+            "rows_away": prov(MISSING, {"type": "array", "items": _obj({"at": {"type": "string"}, "id": {"type": "string"}, "row": {"type": "string"}, "why": {"enum": ["when", "unknown"]}}), REF: True}),
+            "files": FILL_FILES,
+        }, ["plan", "title", "notice", "sheets", "stats", "tally", "blanks", "roots_why", "witness", "origins", "claims", "not_applied", "unused", "book", "files"], **{PROV: ECHO}),
+    },
+    "capability": {
+        "ops": ["generate"],
+        "in_types": ["table_plan"],
+        "out_types": ["table_plan"],
+        "constraints": {"plan_format": 2, "max_items_per_part": 100, "deterministic": True, "latency_note": "几百格约 0.1–0.3 s"},
+        "examples": [
+            {"input": "照域包的出表清单，用这张图的读数把总清单填好", "output": "sources 里引用读数那一块 → 填好的各行，再交 table.build"},
+            {"input": "图上改了两处尺寸，重新出一遍材料单", "output": "重新取数以后，sources 引用新的那张回执，整本重填"},
+            {"input": "清单要项目编号，任务里写了 A-001", "output": "given 写 {name: 项目编号, value: A-001}"},
+        ],
+        "non_goals": ["没有出表清单的任务不用本工具", "不出成品文件", "不改清单，也不补清单里没有写的行"],
+    },
+}
+
+for _u in (BUILD, CHECK, EXPORT):
+    _u["attachment_file"] = PICTURE_INTAKE
+
 REG = {
     "family": "table",
     "family_version": "2.2.0",
@@ -713,7 +865,7 @@ REG = {
     "note": ("字段严格按 kernel-spec 17 章 TL-6；族名在顶层 family，由引擎下发到各件。cost 的 latency 与 timeout 单位为毫秒，price 为每次调用的平台计价单位。"
              "选择金样（TL-12 ⑥）是认证材料，在 selection_cases.json。类型由本包的 mengos-package.json 声明、经安装器入册（TL-25）；verdict 为平台类型。"
              "文件产出按 TL-9a：结果对象顶层的 files。本包按安装包交付，仓库现行结构如需额外字段，报工具侧补入，施工方不改包内文件。"),
-    "units": [BUILD, CHECK, EXPORT],
+    "units": [BUILD, CHECK, EXPORT, FILL],
 }
 
 if __name__ == "__main__":

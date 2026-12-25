@@ -120,9 +120,11 @@ def _undo_265(s):
     """把 2.6.5 卡上的改字还原成 2.6.4 的原句（K1–K5），去掉接进入参说明的 S2–S5（tests/diag.py）。"""
     import diag
     j = lambda t: json.dumps(t, ensure_ascii=False)[1:-1]
+    s = s.replace('"result", "filled", "numbered", "oneof", "row", "sheet_order", "cell"', '"result", "cell"')   # 2.11.0：能力声明的 kinds 多五个
+    s = s.replace('"表名或 id", "id 的开头加 *", "*"', '"表名或 id", "*"')          # 2.11.0：sheet= 可以管一组表
     s = s.replace('"sheets", "result", "cell"', '"sheets", "cell"')   # 2.8.0（工-13）：能力声明的 kinds 多一个 result
     s = s.replace('"optional", "sheets", "cell"', '"optional", "cell"')   # 2.7.6（工-13 引-8）：能力声明的 kinds 多一个 sheets
-    for new, old in diag.card_280_edits() + diag.card_w15_edits() + diag.card_w13_edits() + diag.card_w09_edits() + diag.card_272_edits() + diag.card_269_edits() + diag.card_267_edits() + diag.card_265_edits():   # 2.6.9 引用句定稿、2.6.7 卡上可用函数合成一处，先还原
+    for new, old in diag.card_2110_edits() + diag.card_280_edits() + diag.card_w15_edits() + diag.card_w13_edits() + diag.card_w09_edits() + diag.card_272_edits() + diag.card_269_edits() + diag.card_267_edits() + diag.card_265_edits():   # 2.6.9 引用句定稿、2.6.7 卡上可用函数合成一处，先还原
         s = s.replace(j(new), j(old))
     return s
 
@@ -132,12 +134,16 @@ def test_tool_card_text_unchanged_only_output_schema_gains_na():
     输出 schema 的核验条目只多一个可选的 na"""
     import hashlib
     pinned = {"table.build": "2184ea2cfd6a164d", "table.check": "b4a7e62530aea19e", "table.export": "f0eb78b60f2e28dc"}
+    assert {u["tool_id"] for u in REG["units"]} - set(pinned) == {"table.fill"}      # 2.10.0 新加的一件，2.6.1 没有
     for u in REG["units"]:
+        if u["tool_id"] not in pinned:
+            continue
         sig = {k: v for k, v in u["signature"].items() if k != "output_schema"}
         if u["tool_id"] == "table.check":          # 2.6.5（17 TL-21a report.na）：核验接入声明只多 report.na = "/na"
             u = copy.deepcopy(u)
             assert u["verify"]["report"].pop("na") == "/na"
         d = {"sig": sig, "desc": u.get("description"), "card": {k: v for k, v in u.items() if k not in ("signature", "version")}}
+        d = __import__("diag").strip_2118(d)       # 2.11.8 的 notice、2.11.9 的 banner 先去掉
         d = __import__("diag").strip_277(d)        # 2.7.7（工-13 引-15）：表 id 的 pattern 与那一句先换回 2.7.6
         s = json.dumps(d, ensure_ascii=False, sort_keys=True)
         s = _undo_265(s)                           # 2.6.5（§3.1 K1–K5、§3.2 S 句进入参说明）：去掉这几处改字后与 2.6.1 逐字节相同

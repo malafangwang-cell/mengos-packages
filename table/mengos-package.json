@@ -1,15 +1,16 @@
 {
   "package": "table",
-  "version": "2.9.1",
+  "version": "2.12.1",
   "title": "表格",
   "tool_titles": {
+    "table.fill": "照清单填表",
     "table.build": "生成表格",
     "table.check": "核对表格",
     "table.export": "导出表格"
   },
   "publisher": "mengos",
   "scope": "public",
-  "content_hash": "033ef3aa3f82ea63c40f29185047305c710cfddb3656680c0fa50b59b4277550",
+  "content_hash": "fa746e6ba97264c0e1442583e5c60fba0377bfbcfe15d2296a0204fa51c9a18d",
   "types": [
     {
       "name": "table",
@@ -50,6 +51,9 @@
       "render.py",
       "xlsx_writer.py",
       "checker.py",
+      "fill.py",
+      "fill_plan.py",
+      "filled.py",
       "table_tool.py",
       "pyproject.toml",
       "uv.lock",
@@ -83,7 +87,10 @@
   "certification_material": {
     "golden_cases": "golden_cases.json",
     "selection_cases": "selection_cases.json",
-    "golden_runner": "tools/run_golden.py"
+    "golden_runner": "tools/run_golden.py",
+    "example_inputs": {
+      "table.fill": "samples/fill/example.json"
+    }
   },
   "runtime": {
     "process": {

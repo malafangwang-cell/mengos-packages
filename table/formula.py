@@ -300,6 +300,19 @@ def cell_refs(node, acc=None):
     return acc
 
 
+def needed(node):
+    """这条式要算得出，哪些格得有数 → (总要有的 [格的定位或本行的列名]，[(if 节点, 条件成立时要的, 不成立时要的)])。
+    if 只算走到的那一支（和 _ev 一样），没走到的那一支里空着不要紧；要的又是这样一对。"""
+    if node[0] in ("cref", "pref", "col"):
+        return [node[1]], []
+    if node[0] == "fn" and node[1] == "if":
+        always, forks = needed(node[2][0])
+        a, b = needed(node[2][1]), needed(node[2][2])
+        return always, [*forks, (node, a, b)] if any((*a, *b)) else forks
+    got = [needed(k) for k in _kids(node)]
+    return [x for a, _f in got for x in a], [y for _a, f in got for y in f]
+
+
 def sheet_refs(node, acc=None):
     """式里用到的别的表（跨表汇总）。"""
     acc = set() if acc is None else acc
@@ -798,8 +811,17 @@ def _wrap(x, s):
     return f"({s})" if x[0] in ("bin", "neg", "cmp") else s
 
 
+MAX_EXCEL = 8192             # Excel 一格公式最多这么多个字符，连开头的等号
+
+
+class TooLong(Exception):
+    """写成 Excel 公式超过上限。里头有一截已经超了就停，不再往外套：一层套一层是翻着倍长的。"""
+
+
 def sig_excel(s: str) -> str:
     """Excel 里把 s 归整到 15 位有效数字。x=0 时 LOG10 无定义，加 (x=0) 绕开。"""
+    if len(s) >= MAX_EXCEL:
+        raise TooLong
     a = s if re.fullmatch(r"\$?[A-Z]+\$?\d+", s) else f"({s})"
     return f"ROUND({a},14-INT(LOG10(ABS({a})+({a}=0))))"
 

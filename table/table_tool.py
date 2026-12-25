@@ -15,6 +15,7 @@
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import math
@@ -28,6 +29,8 @@ MAX_TIMEOUT_S = 3600
 MAX_NAME_BYTES = 100
 MAX_FILE_BYTES = 64 * 1024 * 1024
 MAX_TOTAL_BYTES = 160 * 1024 * 1024
+MAX_PICTURE_BYTES = 5 * 1024 * 1024
+PICTURE_ROLE = "table.picture"
 NAME_RE = re.compile(r"[^/\\.:*?\"<>|\s\x00-\x1f]{1,64}")
 
 FORMATS = {
@@ -40,6 +43,7 @@ FORMATS = {
 }
 # 2.6.5（mengosv2 17 TL-4c 回执即模型所见）：诊断与解释不进 output，写进产出文件，供人查
 DIAG_EXT, DIAG_ROLE = ".diagnostics.json", "table.diagnostics"      # build、export：原 output.warnings 全文
+FILL_REPORT_NAME, FILL_REPORT_ROLE = "fill-report.json", "table.fill.report"       # fill：每一格的出处与空着的来源全表
 CHECK_REPORT_NAME, CHECK_REPORT_ROLE = "check-report.json", "table.check.report"   # check：带全字段的逐条结果
 BUILD_ALWAYS = ["json", "view", "md"]
 BUILD_EXTRA = ["xlsx", "csv"]
@@ -88,6 +92,9 @@ def _table(payload, build=False):
     from model import BadInput, normalize
     if "table" not in payload:
         raise BadInput("缺少 table（表的内容）", "table")
+    if isinstance(payload["table"], dict) and "filled" in payload["table"]:      # 2.11.15：引来的整本填表结果
+        from filled import normalized
+        return normalized(payload["table"], build)
     return normalize(payload["table"], build)
 
 
@@ -152,11 +159,11 @@ def _check_workdir(workdir):
 
 
 def _write(t, formats, name, workdir, extra=()):
-    """先全部生成、核对大小，再一次写出；中途出错不留半截文件。
+    """先全部生成、核对大小，再一次写出；中途出错不留半截文件。2.11.8：extra 也可以是函数，等表的各格式都生成了再叫它（写 Excel 时才知道的提醒要进诊断文件）。
     2.6.5：extra 是另外要写的文件 [(文件名, 字节, media_type, format, role)]（诊断文件、核对报告），排在表的各格式之后。"""
     _check_workdir(workdir)
     out, total, seen = [], 0, set()
-    for fn, data, media, f, role in [x for fmt in formats for x in _render(t, fmt, name)] + list(extra):
+    for fn, data, media, f, role in [x for fmt in formats for x in _render(t, fmt, name)] + list(extra() if callable(extra) else extra):
         if fn in seen:
             continue
         seen.add(fn)
@@ -209,24 +216,78 @@ def _sheets(t):
     return out
 
 
+def _not_in_csv(t, formats):
+    """2.11.8：表带着 notice（2.11.9：或 banner）又要出 CSV 时，说明 CSV 里没有它。"""
+    from model import BANNER_NOT_IN_CSV, NOTICE_NOT_IN_CSV
+    if "csv" not in formats:
+        return []
+    return ([NOTICE_NOT_IN_CSV] if t.notice else []) + ([BANNER_NOT_IN_CSV] if any(sh.banner for sh in t.sheets) else [])
+
+
 # ---------------------------------------------------------------- 三件工具
+def _pictures(t, name, workdir):
+    """把引擎放进 workdir/input 的图读进来，记下各自交出时的文件名；→ 要另写的文件。没带 file 的（从表模型读回的）只显示“图 N”。"""
+    from model import BadInput
+    out, total = [], 0
+    for i, p in enumerate(t.pictures):
+        f = p["file"]
+        if f is None:
+            continue
+        where = f"table.pictures[{i}].file"
+        path, sha, inline = f.get("path"), f.get("sha256"), f.get("inline")
+        if isinstance(inline, bytes):        # JSON 入参里不会有字节串：只有 _object_pictures 给得出
+            data = inline
+        elif not isinstance(path, str) or not isinstance(sha, str):
+            raise BadInput("这张图的文件没有交到工具手里：写成引用，由系统换成文件", where)
+        else:
+            _check_workdir(workdir)
+            root = os.path.realpath(os.path.join(workdir, "input"))
+            real = os.path.realpath(os.path.join(workdir, path))
+            if not real.startswith(root + os.sep) or not os.path.isfile(real):
+                raise BadInput("读不到这张图的文件", where)
+            if os.path.getsize(real) > MAX_PICTURE_BYTES:
+                raise ResourceLimit(f"一张图超过 {MAX_PICTURE_BYTES // 1024 // 1024} MB")
+            with open(real, "rb") as fh:
+                data = fh.read()
+        if len(data) > MAX_PICTURE_BYTES:
+            raise ResourceLimit(f"一张图超过 {MAX_PICTURE_BYTES // 1024 // 1024} MB")
+        if not data.startswith(b"\x89PNG\r\n\x1a\n") or len(data) < 24:
+            raise BadInput("图只收 PNG", where)
+        if inline is None and hashlib.sha256(data).hexdigest() != sha:
+            raise BadInput("图的内容和登记的哈希不符", where)
+        p["data"], p["path"], p["sha256"] = data, f"{name}.{p['id']}.png", hashlib.sha256(data).hexdigest()
+        total += len(data)
+        if total > MAX_TOTAL_BYTES // 2:
+            raise ResourceLimit(f"图合计超过 {MAX_TOTAL_BYTES // 2 // 1024 // 1024} MB")
+        out.append((p["path"], data, "image/png", "png", PICTURE_ROLE))
+    return out
+
+
 def table_build(payload, workdir=None):
     """数据 → 表：规范各列的类型与单位，算公式列和合计；交付表模型、产出台数据、Markdown，以及 Excel（缺省）。"""
     _allowed(payload, ["table", "name", "formats"])
     t = _table(payload, build=True)
     name = _name(payload, t)
     extra = _formats(payload, BUILD_EXTRA, ["xlsx"])
+    pictures = _pictures(t, name, workdir)
     from model import unfilled, unfilled_warnings
     # 2.6.4（残差契约口径）：未填项里没有收、没有算出值的原因不进 unfilled，接在告警末尾（供人查）
     # 2.6.5（17 TL-4c）：告警不进 output，全文写进 <名>.diagnostics.json（files 里登记）
-    diag = _diagnostics(name, _warnings(t) + unfilled_warnings(t))
+    diag = lambda: _diagnostics(name, _warnings(t) + unfilled_warnings(t)) + pictures      # noqa: E731
     out = {"title": t.title, "table_sha256": t.sha, "name": name, "sheets": _sheets(t), "stats": _stats(t),
            "files": _write(t, BUILD_ALWAYS + extra, name, workdir, diag),
            "unfilled": unfilled(t)}          # 2.4.0：未填项清单（output_schema 标 x-mengos-unfilled，17 TL-30e）
-    # r18r（立法者 2026-11-23）：未严格审计的格不进回执——这个记号只在导出的工作簿里写说明，与循环无关
+    # r18r（立法者 2026-11-23）：没有出处的格不进回执——这个记号只在页面和 Excel 里给人看，与循环无关
     if t.assumptions:
         out["assumptions"] = list(t.assumptions)
-    from model import blanks
+    # 2.12.0：图只记内容号（字节不进记录）。交付页另外导出时，引擎把记录里这种两键引用换成字节再交给 table.export
+    kept = [{"id": p["id"], "data": {"object_ref": hashlib.sha256(p["data"]).hexdigest(), "media_type": "image/png"}} for p in t.pictures if p.get("data")]
+    if kept:
+        out["pictures"] = kept
+    from model import blanks, notices
+    nt = notices(t) + _not_in_csv(t, extra)
+    if nt:
+        out["notices"] = nt               # 2.9.2：工具报的事实，不是未填项（只在有时写出）
     bl = blanks(t)
     if bl:
         out["blanks"] = bl                # 2.5.2：按规范留空的格（只在有时写出，其余回执逐字节不变）
@@ -248,14 +309,28 @@ def _from_object(obj):
     return args["table"], args.get("name")
 
 
-def _marks_expect(obj):
-    """r19（功能清单 B3）：产出记录上由引擎附的导出标记依据 {"expect": 核对项清单}（记录的顶层，不在 args 里，入参签名里没有）。
-    只在导出时读；没有时按“没有核对项”标（只标没有出处的数）。"""
-    m = obj.get("export_marks") if isinstance(obj, dict) else None
-    e = m.get("expect") if isinstance(m, dict) else None
-    if isinstance(e, list):
-        e = "\n".join(x for x in e if isinstance(x, str))
-    return e if isinstance(e, str) else None
+def _object_pictures(table, obj):
+    """2.12.0：object 这一种写法里，入参记的图的位置在这一次调用里读不到，一律去掉；
+    产出记录的 output.pictures 由引擎换成 {media_type, base64} 交来，按图号配回去。没交来的，格里照写“图 N”。"""
+    got = {}
+    for x in ((obj.get("output") or {}).get("pictures") or []) if isinstance(obj.get("output"), dict) else []:
+        data = x.get("data") if isinstance(x, dict) else None
+        if isinstance(data, dict) and isinstance(data.get("base64"), str):
+            try:
+                got[x.get("id")] = base64.b64decode(data["base64"], validate=True)
+            except ValueError:
+                from model import BadInput
+                raise BadInput("图的内容读不出来", "object") from None
+
+    def bare(pictures):
+        return [{**{k: v for k, v in p.items() if k != "file"}, **({"file": {"inline": got[p.get("id")]}} if p.get("id") in got else {})}
+                if isinstance(p, dict) else p for p in pictures]
+    if isinstance(table.get("pictures"), list):
+        table = {**table, "pictures": bare(table["pictures"])}
+    filled = table.get("filled")
+    if isinstance(filled, dict) and isinstance(filled.get("pictures"), list):
+        table = {**table, "filled": {**filled, "pictures": bare(filled["pictures"])}}
+    return table
 
 
 def _resolve_object(payload):
@@ -263,8 +338,8 @@ def _resolve_object(payload):
     if ("table" in payload) == ("object" in payload):
         raise BadInput("table 与 object 二选一：给表的内容，或给要处理的表", "table")
     if "object" in payload:
-        payload = {**payload, "$marks_expect": _marks_expect(payload["object"])}
         table, name0 = _from_object(payload["object"])
+        table = _object_pictures(table, payload["object"])
         payload = {k: v for k, v in payload.items() if k != "object"}
         payload["table"] = table
         if "name" not in payload and isinstance(name0, str):
@@ -280,7 +355,6 @@ def table_check(payload, workdir=None):
     from model import BadInput
     _allowed(payload, ["table", "object", "expect"])
     payload = _resolve_object(payload)
-    payload.pop("$marks_expect", None)
     expect = payload.get("expect")
     if expect is not None and (not isinstance(expect, str) or len(expect) > 20000):
         raise BadInput("expect 是期望清单字符串（一行一条，最多 20000 个字符）", "expect")
@@ -289,11 +363,19 @@ def table_check(payload, workdir=None):
         checks, assumptions = run_checks(t, expect)
     except ExpectError as e:
         raise BadInput("期望清单：" + e.message, "expect", e.hint, line=e.line) from None
+    from model import write_places
+    write_places(t, payload["table"], checks)
     v = overall(checks)
     from checker import contract_checks, failed_items, public_checks
     full = {"verdict": v, "covered": v != "unknown", "checks": public_checks(checks), "table_sha256": t.sha, "summary": summary(checks), "failed": failed_items(checks)}
     if assumptions:
         full["assumptions"] = assumptions
+    # 2.11.1：空着而写明了原因的格，给引擎用（原因是谁写的由引擎看那一行的来处），不给模型看
+    from checker import reasoned_cells
+    from model import blank_reasoned
+    blanks = blank_reasoned(t, reasoned_cells(checks))
+    if blanks:
+        full["blank_reasoned"] = blanks
     files = []
     if workdir:
         _check_workdir(workdir)
@@ -309,7 +391,6 @@ def table_export(payload, workdir=None):
     from model import BadInput
     _allowed(payload, ["table", "object", "name", "formats", "format"])
     payload = _resolve_object(payload)
-    marks_expect = payload.pop("$marks_expect", None)
     if "format" in payload:
         if "formats" in payload:
             raise BadInput("format 与 formats 二选一", "format")
@@ -317,17 +398,65 @@ def table_export(payload, workdir=None):
         payload = {k: v for k, v in payload.items() if k != "format"}
         payload["formats"] = [f] if isinstance(f, str) else f
     t = _table(payload)
-    from model import export_marks
-    t.export_marks = export_marks(t, marks_expect)      # r19（B3）：只在导出的工作簿里标黄
     name = _name(payload, t)
     formats = _formats(payload, EXPORT_FORMATS, [])
     if not formats:
         raise BadInput("formats 不能为空", "formats")
     # 2.6.5（17 TL-4c）：告警不进 output，全文写进 <名>.diagnostics.json
-    return {"table_sha256": t.sha, "name": name, "files": _write(t, formats, name, workdir, _diagnostics(name, _warnings(t)))}
+    nt = _not_in_csv(t, formats)
+    pictures = _pictures(t, name, workdir)
+    return {"table_sha256": t.sha, "name": name, "files": _write(t, formats, name, workdir, lambda: _diagnostics(name, _warnings(t)) + pictures),
+            **({"notices": nt} if nt else {})}
 
 
-TOOLS = {"table.build": table_build, "table.check": table_check, "table.export": table_export}
+def _pairs(payload, key, value):
+    """[{name, <value>}…] → {名字: [值…]}（同名的几项照次序都留着）。"""
+    from model import BadInput
+    raw, out = payload.get(key, []), {}
+    if not isinstance(raw, list):
+        raise BadInput(f"{key} 是数组，每项写 {{name, {value}}}", key)
+    for i, x in enumerate(raw):
+        if not isinstance(x, dict) or set(x) != {"name", value} or not isinstance(x["name"], str) or not x["name"]:
+            raise BadInput(f"{key} 的每一项写 {{name, {value}}}", f"{key}[{i}]")
+        out.setdefault(x["name"], []).append(x[value])
+    return out
+
+
+def table_fill(payload, workdir=None):
+    """一份清单 + 几块材料 → 填好的各表行（2.10.0）。只出行，不出成品；每一格的出处全表写进 fill-report.json。"""
+    from fill import GIVEN, fill, places_of, sources_of
+    from model import BadInput
+    _allowed(payload, ["plan", "package", "version", "sources", "without", "given"])
+    for k in ("package", "version"):
+        if not isinstance(payload.get(k), str) or not payload[k]:
+            raise BadInput(f"缺少 {k}（清单出自哪个包、哪一版）", k)
+    given = _pairs(payload, "given", "value")
+    twice = [k for k, v in given.items() if len(v) > 1]
+    if twice:
+        raise BadInput(f"given 里“{twice[0]}”写了两次", "given")
+    sources, without = sources_of(_pairs(payload, "sources", "block")), payload.get("without", [])
+    if not isinstance(without, list) or not all(isinstance(x, str) and x for x in without):
+        raise BadInput("without 是名字的数组", "without")
+    both = [x for x in without if x in sources]
+    if both:
+        raise BadInput(f"“{both[0]}”既在 sources 里给了，又写在 without 里", "without")
+    out, report = fill(payload.get("plan"), payload["package"], payload["version"], {**sources, **{x: [] for x in without}},
+                       {k: v[0] for k, v in given.items()},
+                       {**places_of(payload["sources"], "sources", "block"), **{GIVEN + n: at for n, at in places_of(payload.get("given"), "given", "value").items()}})
+    from filled import book_of
+    out["book"] = book_of(out, {**sources, **{x: [] for x in without}}, payload["plan"].get("closed", False))      # 2.11.15：整本，交 table.build 只引这一处
+    out.pop("pictures", None)                                   # 图的清单只在整本里
+    files = []
+    if workdir:
+        _check_workdir(workdir)
+        fn, data, media, f, role = _json_file(FILL_REPORT_NAME, {"plan": out["plan"], **report}, FILL_REPORT_ROLE)
+        with open(os.path.join(workdir, fn), "wb") as fh:
+            fh.write(data)
+        files = [{"path": fn, "format": f, "role": role, "media_type": media, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}]
+    return {**out, "files": files}
+
+
+TOOLS = {"table.fill": table_fill, "table.build": table_build, "table.check": table_check, "table.export": table_export}
 
 
 def run(envelope, tool_from_argv=None, workdir_from_argv=None) -> dict:

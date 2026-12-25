@@ -168,7 +168,7 @@
   "expect": {
    "xlsx_contains": {
     "xl/worksheets/sheet1.xml": [
-     "<f>B3*C3</f><v>2501</v>",
+     "<f>IF(COUNT(B3,C3)=2,B3*C3,\"\")</f><v>2501</v>",
      "<f>SUM(D2:D4)</f><v>3741</v>"
     ]
    }
@@ -542,8 +542,8 @@
    "stats.empty_cells": 1,
    "xlsx_contains": {
     "xl/worksheets/sheet1.xml": [
-     "<f>IFERROR(A3/B3,\"\")</f>",
-     "<f>IFERROR(A2/B2,\"\")</f><v>25</v>"
+     "<f>IF(COUNT(A3,B3)=2,IFERROR(A3/B3,\"\"),\"\")</f>",
+     "<f>IF(COUNT(A2,B2)=2,IFERROR(A2/B2,\"\"),\"\")</f><v>25</v>"
     ]
    },
    "md_contains": [
@@ -1363,7 +1363,7 @@
    ],
    "xlsx_contains": {
     "xl/worksheets/sheet1.xml": [
-     "<f>IF(ROUND(F2,14-INT(LOG10(ABS(F2)+(F2=0))))&gt;1,\"超支\",\"正常\")</f><v>超支</v>"
+     "<f>IF(COUNT(F2)=1,IF(ROUND(F2,14-INT(LOG10(ABS(F2)+(F2=0))))&gt;1,\"超支\",\"正常\"),\"\")</f><v>超支</v>"
     ]
    }
   }
@@ -1486,7 +1486,7 @@
    ],
    "xlsx_contains": {
     "xl/worksheets/sheet1.xml": [
-     "<f>IFERROR(ROUND(D2/SUM($D$2:$D$7),3),\"\")</f>"
+     "<f>IF(COUNT(D2)=1,IFERROR(ROUND(D2/SUM($D$2:$D$7),3),\"\"),\"\")</f>"
     ]
    }
   }
@@ -2118,8 +2118,8 @@
    },
    "xlsx_contains": {
     "xl/worksheets/sheet1.xml": [
-     "<f>IFERROR(ROUND(D8/C8,3),\"\")</f><v>1.015</v>",
-     "<f>IFERROR(ROUND(D2/C2,3),\"\")</f><v>1.15</v>"
+     "<f>IF(COUNT(C8,D8)=2,IFERROR(ROUND(D8/C8,3),\"\"),\"\")</f><v>1.015</v>",
+     "<f>IF(COUNT(C2,D2)=2,IFERROR(ROUND(D2/C2,3),\"\"),\"\")</f><v>1.15</v>"
     ]
    }
   }
@@ -8552,7 +8552,7 @@
    "warning_codes": [],
    "xlsx_contains": {
     "xl/worksheets/sheet1.xml": [
-     "<f>SUMPRODUCT(--('费用明细'!$B$2:$B$13=A2),'费用明细'!$D$2:$D$13)</f><v>34500</v>"
+     "<f>IF(LEN(A2)&gt;0,SUMPRODUCT(--('费用明细'!$B$2:$B$13=A2),'费用明细'!$D$2:$D$13),\"\")</f><v>34500</v>"
     ]
    }
   }
@@ -12268,7 +12268,7 @@
    "warning_codes": [],
    "xlsx_contains": {
     "xl/worksheets/sheet1.xml": [
-     "<f>CEILING(ROUND(((G2*4)*1.005),14-INT(LOG10(ABS(((G2*4)*1.005))+(((G2*4)*1.005)=0)))),1)</f><v>676</v>"
+     "<f>IF(COUNT(G2)=1,CEILING(ROUND(((G2*4)*1.005),14-INT(LOG10(ABS(((G2*4)*1.005))+(((G2*4)*1.005)=0)))),1),\"\")</f><v>676</v>"
     ]
    }
   }
@@ -13332,8 +13332,8 @@
    },
    "xlsx_contains": {
     "xl/worksheets/sheet1.xml": [
-     "<f>G2*2</f><v>336</v>",
-     "<f>G2</f><v>168</v>"
+     "<f>IF(COUNT(G2)=1,G2*2,\"\")</f><v>336</v>",
+     "<f>IF(COUNT(G2)=1,G2,\"\")</f><v>168</v>"
     ]
    }
   }
@@ -13769,15 +13769,15 @@
    },
    "xlsx_contains": {
     "xl/worksheets/sheet1.xml": [
-     "<f>'01立柱'!G2</f><v>168</v>",
-     "<f>'02横梁'!G5</f><v>24</v>"
+     "<f>IF(COUNT('01立柱'!G2)=1,'01立柱'!G2,\"\")</f><v>168</v>",
+     "<f>IF(COUNT('02横梁'!G5)=1,'02横梁'!G5,\"\")</f><v>24</v>"
     ],
     "xl/worksheets/sheet2.xml": [
      "<f>6*28</f><v>168</v>"
     ],
     "xl/worksheets/sheet3.xml": [
      "<f>(6*27)*8</f><v>1296</v>",
-     "<f>G2*2</f><v>2592</v>"
+     "<f>IF(COUNT(G2)=1,G2*2,\"\")</f><v>2592</v>"
     ]
    }
   }
@@ -19378,6 +19378,10611 @@
   "expect": {
    "error.code": "BAD_INPUT",
    "error.where": "name"
+  }
+ },
+ {
+  "id": "f_book",
+  "note": "照清单填一本，两次一样",
+  "tool": "table.fill",
+  "payload": {
+   "plan": {
+    "format": 2,
+    "title": "书桌{入参.订单号?}下料单",
+    "given": {
+     "订单号": {
+      "about": "任务原话里的订单号，照原样写；没有写的给空",
+      "from": [
+       "B1"
+      ]
+     },
+     "装箱": {
+      "about": "任务原话说了怎么装箱的，一箱一条，次序照原话；没有说的写空",
+      "from": [
+       "B6"
+      ],
+      "each": {
+       "箱": "箱子的名字，照原话",
+       "装": [
+        "装进这一箱的件，照原话的先后，一件一个"
+       ]
+      }
+     }
+    },
+    "readings": "读数",
+    "sources": {
+     "读数": {
+      "as": "图上读的",
+      "tool": "drawq.query",
+      "at": "/readings/rows",
+      "name": "name",
+      "value": "value",
+      "why": "where",
+      "id": "$id"
+     },
+     "规格文字": {
+      "as": "图上读的",
+      "tool": "drawq.spec",
+      "at": "/spec"
+     },
+     "件表": {
+      "as": "图上认的",
+      "tool": "stdlib.parts",
+      "at": "/parts"
+     }
+    },
+    "constants": [
+     {
+      "name": "桌面厚",
+      "value": 25,
+      "basis": "企业约定",
+      "about": "图上没标桌面厚才用",
+      "from": [
+       "B2/①"
+      ]
+     },
+     {
+      "name": "每张桌子脚垫数",
+      "value": 4,
+      "basis": "企业约定",
+      "from": [
+       "B2/②"
+      ]
+     }
+    ],
+    "groups": {
+     "件": {
+      "in": "件表",
+      "only": {
+       "件.state": "matched"
+      }
+     },
+     "孔": {
+      "rows": "孔距#{k} {cell}",
+      "must": "值"
+     },
+     "没落行的字": {
+      "in": "规格文字",
+      "unused": true
+     },
+     "没用到的件": {
+      "rows": "图上件#{k} {cell}",
+      "must": "数",
+      "unused": true
+     },
+     "要对照的": {
+      "table": "calc",
+      "has": "drawn"
+     },
+     "装箱": {
+      "in": "入参.装箱"
+     },
+     "没装的名字": {
+      "in": "入参.装箱",
+      "at": "/*/装",
+      "unused": true
+     }
+    },
+    "words": {
+     "reason": "{格}空：{原因}",
+     "no_reason": "没有写原因",
+     "no_row": "‘{名}’这一行没有出",
+     "sep": "；",
+     "and": "、",
+     "no_text": "图上没有写‘{@who}’的规格",
+     "head": "订单号：{入参.订单号?}",
+     "loose": "任务没有说装进哪一箱"
+    },
+    "tables": [
+     {
+      "id": "readings",
+      "name": "读数表",
+      "columns": [
+       {
+        "key": "name",
+        "title": "量名"
+       },
+       {
+        "key": "how",
+        "title": "读法"
+       },
+       {
+        "key": "state",
+        "title": "来历"
+       },
+       {
+        "key": "where",
+        "title": "出处"
+       },
+       {
+        "key": "value",
+        "title": "读数"
+       }
+      ],
+      "rows": {
+       "ref": "读数"
+      },
+      "caption": "head"
+     },
+     {
+      "id": "calc",
+      "name": "推算",
+      "as": "",
+      "value": "值",
+      "row_id": "f",
+      "columns": [
+       {
+        "title": "项名",
+        "fill": [
+         {
+          "text": "{@name}"
+         }
+        ]
+       },
+       {
+        "title": "值",
+        "fill": "@value"
+       },
+       {
+        "title": "缺数原因",
+        "collect": "reasons"
+       }
+      ],
+      "rows": [
+       {
+        "name": "桌高",
+        "value": [
+         {
+          "read": "桌高"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "name": "桌面厚",
+        "value": [
+         {
+          "read": "桌面厚"
+         },
+         {
+          "expr": "[定.桌面厚]"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "name": "桌腿长",
+        "value": [
+         {
+          "if": {
+           "[桌面厚]": "有"
+          },
+          "expr": "[桌高] - [桌面厚]"
+         },
+         {
+          "expr": "[桌高] - [定.桌面厚]"
+         }
+        ],
+        "from": [
+         "B2"
+        ],
+        "agree": [
+         {
+          "must": "[图上腿长] = [桌高] - [桌面厚]",
+          "say": "图上腿长是{[图上腿长]}，桌高减桌面厚对不上，不能给数"
+         }
+        ],
+        "drawn": {
+         "件": "桌腿",
+         "长": "图上腿长",
+         "算": "桌腿长"
+        }
+       },
+       {
+        "name": "图上腿长",
+        "value": [
+         {
+          "read": "图上腿长"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "each": "孔",
+        "rows": [
+         {
+          "name": "孔距{k}",
+          "value": [
+           {
+            "expr": "[值]"
+           }
+          ],
+          "from": [
+           "B3"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "孔距合计",
+        "value": [
+         {
+          "expr": "0",
+          "add": {
+           "each": "孔",
+           "terms": [
+            "[孔距{k}]"
+           ]
+          }
+         }
+        ],
+        "from": [
+         "B3"
+        ]
+       }
+      ],
+      "caption": "head"
+     },
+     {
+      "id": "list",
+      "name": "下料单",
+      "as": "单",
+      "value": "数量",
+      "row_id": "p",
+      "links": {
+       "字": {
+        "in": "规格文字",
+        "called": [
+         "件名"
+        ],
+        "by": [
+         {
+          "same": "{@who}"
+         }
+        ],
+        "usable": {
+         "state": "read"
+        }
+       },
+       "装进": {
+        "in": "入参.装箱",
+        "at": "/*/装",
+        "called": [
+         "字"
+        ],
+        "by": [
+         {
+          "same": "{@name}"
+         },
+         {
+          "same": "各{@name}"
+         }
+        ]
+       }
+      },
+      "columns": [
+       {
+        "title": "序号",
+        "fill": [
+         {
+          "index": 1
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "名称",
+        "fill": [
+         {
+          "text": "{@name}"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "图号",
+        "fill": [
+         {
+          "pick": "件.drawing_no"
+         },
+         {
+          "blank": "件表这一行没有图号"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "规格",
+        "type": "text",
+        "fill": [
+         {
+          "pick": "字.尺寸"
+         },
+         {
+          "blank": "no_text"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "数量",
+        "fill": "@count",
+        "type": "number"
+       },
+       {
+        "title": "备注",
+        "collect": "notes"
+       },
+       {
+        "title": "缺数原因",
+        "collect": "reasons"
+       }
+      ],
+      "rows": [
+       {
+        "each": "件",
+        "rows": [
+         {
+          "name": "{件.name}",
+          "who": "{件.name}",
+          "count": [
+           {
+            "pick": "件.count"
+           }
+          ],
+          "from": [
+           "B4"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "脚垫",
+        "when": {
+         "组.件": "有"
+        },
+        "who": "脚垫",
+        "count": [
+         {
+          "expr": "[单.桌腿] / [单.桌腿] * [定.每张桌子脚垫数]"
+         }
+        ],
+        "basis": "企业约定：每条腿 1 个",
+        "from": [
+         "B2/②"
+        ]
+       }
+      ],
+      "caption": "head",
+      "order": "装进",
+      "notes": [
+       {
+        "if": {
+         "入参.装箱": "有",
+         "装进": "没有"
+        },
+        "say": "loose",
+        "from": [
+         "B6"
+        ]
+       }
+      ],
+      "issues": [
+       {
+        "if": {
+         "入参.装箱": "有",
+         "装进": "没有"
+        },
+        "say": "loose",
+        "source": "B6",
+        "from": [
+         "B6"
+        ]
+       },
+       {
+        "if": {
+         "装进": "不止一条"
+        },
+        "say": "任务把这一件装进了不止一箱",
+        "source": "B6",
+        "from": [
+         "B6"
+        ]
+       }
+      ]
+     },
+     {
+      "each": "装箱",
+      "id": "box{k}",
+      "name": "{装箱.箱}",
+      "row_id": "x{k}r",
+      "caption": [
+       "{装箱.箱}装箱单；",
+       "head"
+      ],
+      "from": [
+       "B6"
+      ],
+      "columns": [
+       {
+        "title": "序号",
+        "fill": [
+         {
+          "index": 1
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "名称",
+        "fill": [
+         {
+          "copy": "名称"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "图号",
+        "fill": [
+         {
+          "copy": "图号"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "规格",
+        "type": "text",
+        "fill": [
+         {
+          "copy": "规格"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "数量",
+        "fill": [
+         {
+          "copy": "数量"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "备注",
+        "fill": [
+         {
+          "copy": "备注"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "缺数原因",
+        "fill": [
+         {
+          "copy": "缺数原因"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       }
+      ],
+      "rows": [
+       {
+        "take": "list",
+        "by": "装进",
+        "from": [
+         "B7"
+        ]
+       }
+      ]
+     },
+     {
+      "id": "issues",
+      "name": "问题表",
+      "row_id": "q",
+      "columns": [
+       {
+        "title": "问题",
+        "fill": [
+         {
+          "text": "{@say}"
+         }
+        ]
+       },
+       {
+        "title": "涉及的行",
+        "fill": [
+         {
+          "text": "{@where}"
+         }
+        ]
+       },
+       {
+        "title": "依据",
+        "fill": [
+         {
+          "if": {
+           "@detail": "有"
+          },
+          "text": "{@source}：{@detail}"
+         },
+         {
+          "text": "{@source}"
+         }
+        ]
+       }
+      ],
+      "rows": [
+       {
+        "collect": "issues"
+       },
+       {
+        "each": "没落行的字",
+        "rows": [
+         {
+          "say": "图上有‘{没落行的字.text}’，清单里没有对应的行",
+          "where": "下料单",
+          "source": "B5",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "没用到的件",
+        "rows": [
+         {
+          "say": "图上数出 {[数]} 个件，清单里没有对应的行",
+          "where": "下料单",
+          "source": "B5",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "要对照的",
+        "rows": [
+         {
+          "when": {
+           "[@长]": "有"
+          },
+          "say": "{@件}图上画的长和算出来的对照",
+          "where": "下料单/{@件}",
+          "source": "{@条文}",
+          "detail": "图上{[@长]}，算出来{[@算]?定不下来}",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "没装的名字",
+        "rows": [
+         {
+          "say": "任务点名要装箱的件，下料单里没有",
+          "where": "下料单",
+          "source": "B7",
+          "detail": "‘{没装的名字.字}’",
+          "from": [
+           "B7"
+          ]
+         }
+        ]
+       }
+      ],
+      "caption": "head"
+     }
+    ]
+   },
+   "package": "desk-cutting-list",
+   "version": "1.0.0",
+   "sources": [
+    {
+     "name": "读数",
+     "block": [
+      {
+       "$id": "r1",
+       "name": "桌高",
+       "how": "桌高.a",
+       "state": "read",
+       "where": "主视图 1 处",
+       "value": 750
+      },
+      {
+       "$id": "r2",
+       "name": "桌面厚",
+       "how": "桌面厚.a",
+       "state": "empty",
+       "where": "图纸主视图上没有标桌面的厚度",
+       "value": null
+      },
+      {
+       "$id": "r3",
+       "name": "图上腿长",
+       "how": "图上腿长.a",
+       "state": "read",
+       "where": "主视图 4 处",
+       "value": 725
+      },
+      {
+       "$id": "r4",
+       "name": "孔距#1 值",
+       "how": "孔距.a",
+       "state": "read",
+       "where": "主视图 2 处",
+       "value": 32
+      },
+      {
+       "$id": "r5",
+       "name": "孔距#2 值",
+       "how": "孔距.a",
+       "state": "read",
+       "where": "主视图 1 处",
+       "value": 64.5
+      },
+      {
+       "$id": "r6",
+       "name": "图上件#1 数",
+       "how": "图上件.a",
+       "state": "read",
+       "where": "主视图 2 处",
+       "value": 2
+      }
+     ]
+    },
+    {
+     "name": "规格文字",
+     "block": [
+      {
+       "$id": "s1",
+       "text": "桌腿 50*50*2",
+       "state": "read",
+       "件名": "桌腿",
+       "尺寸": "50*50*2"
+      },
+      {
+       "$id": "s2",
+       "text": "抽屉滑轨 450",
+       "state": "read",
+       "件名": "抽屉滑轨",
+       "尺寸": "450"
+      }
+     ]
+    },
+    {
+     "name": "件表",
+     "block": [
+      {
+       "$id": "p1",
+       "name": "桌腿",
+       "state": "matched",
+       "count": 4,
+       "drawing_no": "SZ-01"
+      },
+      {
+       "$id": "p2",
+       "name": "横档",
+       "state": "matched",
+       "count": 2,
+       "drawing_no": null
+      },
+      {
+       "$id": "p3",
+       "name": "块7",
+       "state": "unmatched",
+       "count": 9,
+       "drawing_no": null
+      }
+     ]
+    }
+   ],
+   "without": [],
+   "given": [
+    {
+     "name": "订单号",
+     "value": "DD-7"
+    },
+    {
+     "name": "装箱",
+     "value": [
+      {
+       "箱": "A箱",
+       "装": [
+        "桌腿"
+       ]
+      },
+      {
+       "箱": "B箱",
+       "装": [
+        "横档",
+        "脚垫"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "expect": {
+   "title": "书桌DD-7下料单",
+   "sheets[0].source": "读数",
+   "sheets[1].rows": 7,
+   "sheets[2].rows": 3,
+   "sheets[1].parts[0][0].值": {
+    "$expr": "读数表/r1/value"
+   },
+   "sheets[1].parts[0][1].值": 25,
+   "sheets[2].parts[0][0].规格": "50*50*2",
+   "file_count": 1,
+   "twice": true
+  }
+ },
+ {
+  "id": "f_blank_root",
+  "note": "读不出的数，用到它的格留空，原因一路追下去",
+  "tool": "table.fill",
+  "payload": {
+   "plan": {
+    "format": 2,
+    "title": "书桌{入参.订单号?}下料单",
+    "given": {
+     "订单号": {
+      "about": "任务原话里的订单号，照原样写；没有写的给空",
+      "from": [
+       "B1"
+      ]
+     },
+     "装箱": {
+      "about": "任务原话说了怎么装箱的，一箱一条，次序照原话；没有说的写空",
+      "from": [
+       "B6"
+      ],
+      "each": {
+       "箱": "箱子的名字，照原话",
+       "装": [
+        "装进这一箱的件，照原话的先后，一件一个"
+       ]
+      }
+     }
+    },
+    "readings": "读数",
+    "sources": {
+     "读数": {
+      "as": "图上读的",
+      "tool": "drawq.query",
+      "at": "/readings/rows",
+      "name": "name",
+      "value": "value",
+      "why": "where",
+      "id": "$id"
+     },
+     "规格文字": {
+      "as": "图上读的",
+      "tool": "drawq.spec",
+      "at": "/spec"
+     },
+     "件表": {
+      "as": "图上认的",
+      "tool": "stdlib.parts",
+      "at": "/parts"
+     }
+    },
+    "constants": [
+     {
+      "name": "桌面厚",
+      "value": 25,
+      "basis": "企业约定",
+      "about": "图上没标桌面厚才用",
+      "from": [
+       "B2/①"
+      ]
+     },
+     {
+      "name": "每张桌子脚垫数",
+      "value": 4,
+      "basis": "企业约定",
+      "from": [
+       "B2/②"
+      ]
+     }
+    ],
+    "groups": {
+     "件": {
+      "in": "件表",
+      "only": {
+       "件.state": "matched"
+      }
+     },
+     "孔": {
+      "rows": "孔距#{k} {cell}",
+      "must": "值"
+     },
+     "没落行的字": {
+      "in": "规格文字",
+      "unused": true
+     },
+     "没用到的件": {
+      "rows": "图上件#{k} {cell}",
+      "must": "数",
+      "unused": true
+     },
+     "要对照的": {
+      "table": "calc",
+      "has": "drawn"
+     },
+     "装箱": {
+      "in": "入参.装箱"
+     },
+     "没装的名字": {
+      "in": "入参.装箱",
+      "at": "/*/装",
+      "unused": true
+     }
+    },
+    "words": {
+     "reason": "{格}空：{原因}",
+     "no_reason": "没有写原因",
+     "no_row": "‘{名}’这一行没有出",
+     "sep": "；",
+     "and": "、",
+     "no_text": "图上没有写‘{@who}’的规格",
+     "head": "订单号：{入参.订单号?}",
+     "loose": "任务没有说装进哪一箱"
+    },
+    "tables": [
+     {
+      "id": "readings",
+      "name": "读数表",
+      "columns": [
+       {
+        "key": "name",
+        "title": "量名"
+       },
+       {
+        "key": "how",
+        "title": "读法"
+       },
+       {
+        "key": "state",
+        "title": "来历"
+       },
+       {
+        "key": "where",
+        "title": "出处"
+       },
+       {
+        "key": "value",
+        "title": "读数"
+       }
+      ],
+      "rows": {
+       "ref": "读数"
+      },
+      "caption": "head"
+     },
+     {
+      "id": "calc",
+      "name": "推算",
+      "as": "",
+      "value": "值",
+      "row_id": "f",
+      "columns": [
+       {
+        "title": "项名",
+        "fill": [
+         {
+          "text": "{@name}"
+         }
+        ]
+       },
+       {
+        "title": "值",
+        "fill": "@value"
+       },
+       {
+        "title": "缺数原因",
+        "collect": "reasons"
+       }
+      ],
+      "rows": [
+       {
+        "name": "桌高",
+        "value": [
+         {
+          "read": "桌高"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "name": "桌面厚",
+        "value": [
+         {
+          "read": "桌面厚"
+         },
+         {
+          "expr": "[定.桌面厚]"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "name": "桌腿长",
+        "value": [
+         {
+          "if": {
+           "[桌面厚]": "有"
+          },
+          "expr": "[桌高] - [桌面厚]"
+         },
+         {
+          "expr": "[桌高] - [定.桌面厚]"
+         }
+        ],
+        "from": [
+         "B2"
+        ],
+        "agree": [
+         {
+          "must": "[图上腿长] = [桌高] - [桌面厚]",
+          "say": "图上腿长是{[图上腿长]}，桌高减桌面厚对不上，不能给数"
+         }
+        ],
+        "drawn": {
+         "件": "桌腿",
+         "长": "图上腿长",
+         "算": "桌腿长"
+        }
+       },
+       {
+        "name": "图上腿长",
+        "value": [
+         {
+          "read": "图上腿长"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "each": "孔",
+        "rows": [
+         {
+          "name": "孔距{k}",
+          "value": [
+           {
+            "expr": "[值]"
+           }
+          ],
+          "from": [
+           "B3"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "孔距合计",
+        "value": [
+         {
+          "expr": "0",
+          "add": {
+           "each": "孔",
+           "terms": [
+            "[孔距{k}]"
+           ]
+          }
+         }
+        ],
+        "from": [
+         "B3"
+        ]
+       }
+      ],
+      "caption": "head"
+     },
+     {
+      "id": "list",
+      "name": "下料单",
+      "as": "单",
+      "value": "数量",
+      "row_id": "p",
+      "links": {
+       "字": {
+        "in": "规格文字",
+        "called": [
+         "件名"
+        ],
+        "by": [
+         {
+          "same": "{@who}"
+         }
+        ],
+        "usable": {
+         "state": "read"
+        }
+       },
+       "装进": {
+        "in": "入参.装箱",
+        "at": "/*/装",
+        "called": [
+         "字"
+        ],
+        "by": [
+         {
+          "same": "{@name}"
+         },
+         {
+          "same": "各{@name}"
+         }
+        ]
+       }
+      },
+      "columns": [
+       {
+        "title": "序号",
+        "fill": [
+         {
+          "index": 1
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "名称",
+        "fill": [
+         {
+          "text": "{@name}"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "图号",
+        "fill": [
+         {
+          "pick": "件.drawing_no"
+         },
+         {
+          "blank": "件表这一行没有图号"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "规格",
+        "type": "text",
+        "fill": [
+         {
+          "pick": "字.尺寸"
+         },
+         {
+          "blank": "no_text"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "数量",
+        "fill": "@count",
+        "type": "number"
+       },
+       {
+        "title": "备注",
+        "collect": "notes"
+       },
+       {
+        "title": "缺数原因",
+        "collect": "reasons"
+       }
+      ],
+      "rows": [
+       {
+        "each": "件",
+        "rows": [
+         {
+          "name": "{件.name}",
+          "who": "{件.name}",
+          "count": [
+           {
+            "pick": "件.count"
+           }
+          ],
+          "from": [
+           "B4"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "脚垫",
+        "when": {
+         "组.件": "有"
+        },
+        "who": "脚垫",
+        "count": [
+         {
+          "expr": "[单.桌腿] / [单.桌腿] * [定.每张桌子脚垫数]"
+         }
+        ],
+        "basis": "企业约定：每条腿 1 个",
+        "from": [
+         "B2/②"
+        ]
+       }
+      ],
+      "caption": "head",
+      "order": "装进",
+      "notes": [
+       {
+        "if": {
+         "入参.装箱": "有",
+         "装进": "没有"
+        },
+        "say": "loose",
+        "from": [
+         "B6"
+        ]
+       }
+      ],
+      "issues": [
+       {
+        "if": {
+         "入参.装箱": "有",
+         "装进": "没有"
+        },
+        "say": "loose",
+        "source": "B6",
+        "from": [
+         "B6"
+        ]
+       },
+       {
+        "if": {
+         "装进": "不止一条"
+        },
+        "say": "任务把这一件装进了不止一箱",
+        "source": "B6",
+        "from": [
+         "B6"
+        ]
+       }
+      ]
+     },
+     {
+      "each": "装箱",
+      "id": "box{k}",
+      "name": "{装箱.箱}",
+      "row_id": "x{k}r",
+      "caption": [
+       "{装箱.箱}装箱单；",
+       "head"
+      ],
+      "from": [
+       "B6"
+      ],
+      "columns": [
+       {
+        "title": "序号",
+        "fill": [
+         {
+          "index": 1
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "名称",
+        "fill": [
+         {
+          "copy": "名称"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "图号",
+        "fill": [
+         {
+          "copy": "图号"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "规格",
+        "type": "text",
+        "fill": [
+         {
+          "copy": "规格"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "数量",
+        "fill": [
+         {
+          "copy": "数量"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "备注",
+        "fill": [
+         {
+          "copy": "备注"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "缺数原因",
+        "fill": [
+         {
+          "copy": "缺数原因"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       }
+      ],
+      "rows": [
+       {
+        "take": "list",
+        "by": "装进",
+        "from": [
+         "B7"
+        ]
+       }
+      ]
+     },
+     {
+      "id": "issues",
+      "name": "问题表",
+      "row_id": "q",
+      "columns": [
+       {
+        "title": "问题",
+        "fill": [
+         {
+          "text": "{@say}"
+         }
+        ]
+       },
+       {
+        "title": "涉及的行",
+        "fill": [
+         {
+          "text": "{@where}"
+         }
+        ]
+       },
+       {
+        "title": "依据",
+        "fill": [
+         {
+          "if": {
+           "@detail": "有"
+          },
+          "text": "{@source}：{@detail}"
+         },
+         {
+          "text": "{@source}"
+         }
+        ]
+       }
+      ],
+      "rows": [
+       {
+        "collect": "issues"
+       },
+       {
+        "each": "没落行的字",
+        "rows": [
+         {
+          "say": "图上有‘{没落行的字.text}’，清单里没有对应的行",
+          "where": "下料单",
+          "source": "B5",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "没用到的件",
+        "rows": [
+         {
+          "say": "图上数出 {[数]} 个件，清单里没有对应的行",
+          "where": "下料单",
+          "source": "B5",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "要对照的",
+        "rows": [
+         {
+          "when": {
+           "[@长]": "有"
+          },
+          "say": "{@件}图上画的长和算出来的对照",
+          "where": "下料单/{@件}",
+          "source": "{@条文}",
+          "detail": "图上{[@长]}，算出来{[@算]?定不下来}",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "没装的名字",
+        "rows": [
+         {
+          "say": "任务点名要装箱的件，下料单里没有",
+          "where": "下料单",
+          "source": "B7",
+          "detail": "‘{没装的名字.字}’",
+          "from": [
+           "B7"
+          ]
+         }
+        ]
+       }
+      ],
+      "caption": "head"
+     }
+    ]
+   },
+   "package": "desk-cutting-list",
+   "version": "1.0.0",
+   "sources": [
+    {
+     "name": "读数",
+     "block": [
+      {
+       "$id": "r1",
+       "name": "桌高",
+       "how": "桌高.a",
+       "state": "read",
+       "where": "图纸上没有标桌高",
+       "value": null
+      },
+      {
+       "$id": "r2",
+       "name": "桌面厚",
+       "how": "桌面厚.a",
+       "state": "empty",
+       "where": "图纸主视图上没有标桌面的厚度",
+       "value": null
+      },
+      {
+       "$id": "r3",
+       "name": "图上腿长",
+       "how": "图上腿长.a",
+       "state": "read",
+       "where": "主视图 4 处",
+       "value": 725
+      },
+      {
+       "$id": "r4",
+       "name": "孔距#1 值",
+       "how": "孔距.a",
+       "state": "read",
+       "where": "主视图 2 处",
+       "value": 32
+      },
+      {
+       "$id": "r5",
+       "name": "孔距#2 值",
+       "how": "孔距.a",
+       "state": "read",
+       "where": "主视图 1 处",
+       "value": 64.5
+      },
+      {
+       "$id": "r6",
+       "name": "图上件#1 数",
+       "how": "图上件.a",
+       "state": "read",
+       "where": "主视图 2 处",
+       "value": 2
+      }
+     ]
+    },
+    {
+     "name": "规格文字",
+     "block": [
+      {
+       "$id": "s1",
+       "text": "桌腿 50*50*2",
+       "state": "read",
+       "件名": "桌腿",
+       "尺寸": "50*50*2"
+      },
+      {
+       "$id": "s2",
+       "text": "抽屉滑轨 450",
+       "state": "read",
+       "件名": "抽屉滑轨",
+       "尺寸": "450"
+      }
+     ]
+    },
+    {
+     "name": "件表",
+     "block": [
+      {
+       "$id": "p1",
+       "name": "桌腿",
+       "state": "matched",
+       "count": 4,
+       "drawing_no": "SZ-01"
+      },
+      {
+       "$id": "p2",
+       "name": "横档",
+       "state": "matched",
+       "count": 2,
+       "drawing_no": null
+      },
+      {
+       "$id": "p3",
+       "name": "块7",
+       "state": "unmatched",
+       "count": 9,
+       "drawing_no": null
+      }
+     ]
+    }
+   ],
+   "without": [],
+   "given": [
+    {
+     "name": "订单号",
+     "value": "DD-7"
+    },
+    {
+     "name": "装箱",
+     "value": [
+      {
+       "箱": "A箱",
+       "装": [
+        "桌腿"
+       ]
+      },
+      {
+       "箱": "B箱",
+       "装": [
+        "横档",
+        "脚垫"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "expect": {
+   "sheets[1].parts[0][2].缺数原因": "值空：图纸上没有标桌高",
+   "roots_why[0].cell": "推算/桌高/值"
+  }
+ },
+ {
+  "id": "f_agree",
+  "note": "图上另有一个数对不上，不给数",
+  "tool": "table.fill",
+  "payload": {
+   "plan": {
+    "format": 2,
+    "title": "书桌{入参.订单号?}下料单",
+    "given": {
+     "订单号": {
+      "about": "任务原话里的订单号，照原样写；没有写的给空",
+      "from": [
+       "B1"
+      ]
+     },
+     "装箱": {
+      "about": "任务原话说了怎么装箱的，一箱一条，次序照原话；没有说的写空",
+      "from": [
+       "B6"
+      ],
+      "each": {
+       "箱": "箱子的名字，照原话",
+       "装": [
+        "装进这一箱的件，照原话的先后，一件一个"
+       ]
+      }
+     }
+    },
+    "readings": "读数",
+    "sources": {
+     "读数": {
+      "as": "图上读的",
+      "tool": "drawq.query",
+      "at": "/readings/rows",
+      "name": "name",
+      "value": "value",
+      "why": "where",
+      "id": "$id"
+     },
+     "规格文字": {
+      "as": "图上读的",
+      "tool": "drawq.spec",
+      "at": "/spec"
+     },
+     "件表": {
+      "as": "图上认的",
+      "tool": "stdlib.parts",
+      "at": "/parts"
+     }
+    },
+    "constants": [
+     {
+      "name": "桌面厚",
+      "value": 25,
+      "basis": "企业约定",
+      "about": "图上没标桌面厚才用",
+      "from": [
+       "B2/①"
+      ]
+     },
+     {
+      "name": "每张桌子脚垫数",
+      "value": 4,
+      "basis": "企业约定",
+      "from": [
+       "B2/②"
+      ]
+     }
+    ],
+    "groups": {
+     "件": {
+      "in": "件表",
+      "only": {
+       "件.state": "matched"
+      }
+     },
+     "孔": {
+      "rows": "孔距#{k} {cell}",
+      "must": "值"
+     },
+     "没落行的字": {
+      "in": "规格文字",
+      "unused": true
+     },
+     "没用到的件": {
+      "rows": "图上件#{k} {cell}",
+      "must": "数",
+      "unused": true
+     },
+     "要对照的": {
+      "table": "calc",
+      "has": "drawn"
+     },
+     "装箱": {
+      "in": "入参.装箱"
+     },
+     "没装的名字": {
+      "in": "入参.装箱",
+      "at": "/*/装",
+      "unused": true
+     }
+    },
+    "words": {
+     "reason": "{格}空：{原因}",
+     "no_reason": "没有写原因",
+     "no_row": "‘{名}’这一行没有出",
+     "sep": "；",
+     "and": "、",
+     "no_text": "图上没有写‘{@who}’的规格",
+     "head": "订单号：{入参.订单号?}",
+     "loose": "任务没有说装进哪一箱"
+    },
+    "tables": [
+     {
+      "id": "readings",
+      "name": "读数表",
+      "columns": [
+       {
+        "key": "name",
+        "title": "量名"
+       },
+       {
+        "key": "how",
+        "title": "读法"
+       },
+       {
+        "key": "state",
+        "title": "来历"
+       },
+       {
+        "key": "where",
+        "title": "出处"
+       },
+       {
+        "key": "value",
+        "title": "读数"
+       }
+      ],
+      "rows": {
+       "ref": "读数"
+      },
+      "caption": "head"
+     },
+     {
+      "id": "calc",
+      "name": "推算",
+      "as": "",
+      "value": "值",
+      "row_id": "f",
+      "columns": [
+       {
+        "title": "项名",
+        "fill": [
+         {
+          "text": "{@name}"
+         }
+        ]
+       },
+       {
+        "title": "值",
+        "fill": "@value"
+       },
+       {
+        "title": "缺数原因",
+        "collect": "reasons"
+       }
+      ],
+      "rows": [
+       {
+        "name": "桌高",
+        "value": [
+         {
+          "read": "桌高"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "name": "桌面厚",
+        "value": [
+         {
+          "read": "桌面厚"
+         },
+         {
+          "expr": "[定.桌面厚]"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "name": "桌腿长",
+        "value": [
+         {
+          "if": {
+           "[桌面厚]": "有"
+          },
+          "expr": "[桌高] - [桌面厚]"
+         },
+         {
+          "expr": "[桌高] - [定.桌面厚]"
+         }
+        ],
+        "from": [
+         "B2"
+        ],
+        "agree": [
+         {
+          "must": "[图上腿长] = [桌高] - [桌面厚]",
+          "say": "图上腿长是{[图上腿长]}，桌高减桌面厚对不上，不能给数"
+         }
+        ],
+        "drawn": {
+         "件": "桌腿",
+         "长": "图上腿长",
+         "算": "桌腿长"
+        }
+       },
+       {
+        "name": "图上腿长",
+        "value": [
+         {
+          "read": "图上腿长"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "each": "孔",
+        "rows": [
+         {
+          "name": "孔距{k}",
+          "value": [
+           {
+            "expr": "[值]"
+           }
+          ],
+          "from": [
+           "B3"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "孔距合计",
+        "value": [
+         {
+          "expr": "0",
+          "add": {
+           "each": "孔",
+           "terms": [
+            "[孔距{k}]"
+           ]
+          }
+         }
+        ],
+        "from": [
+         "B3"
+        ]
+       }
+      ],
+      "caption": "head"
+     },
+     {
+      "id": "list",
+      "name": "下料单",
+      "as": "单",
+      "value": "数量",
+      "row_id": "p",
+      "links": {
+       "字": {
+        "in": "规格文字",
+        "called": [
+         "件名"
+        ],
+        "by": [
+         {
+          "same": "{@who}"
+         }
+        ],
+        "usable": {
+         "state": "read"
+        }
+       },
+       "装进": {
+        "in": "入参.装箱",
+        "at": "/*/装",
+        "called": [
+         "字"
+        ],
+        "by": [
+         {
+          "same": "{@name}"
+         },
+         {
+          "same": "各{@name}"
+         }
+        ]
+       }
+      },
+      "columns": [
+       {
+        "title": "序号",
+        "fill": [
+         {
+          "index": 1
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "名称",
+        "fill": [
+         {
+          "text": "{@name}"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "图号",
+        "fill": [
+         {
+          "pick": "件.drawing_no"
+         },
+         {
+          "blank": "件表这一行没有图号"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "规格",
+        "type": "text",
+        "fill": [
+         {
+          "pick": "字.尺寸"
+         },
+         {
+          "blank": "no_text"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "数量",
+        "fill": "@count",
+        "type": "number"
+       },
+       {
+        "title": "备注",
+        "collect": "notes"
+       },
+       {
+        "title": "缺数原因",
+        "collect": "reasons"
+       }
+      ],
+      "rows": [
+       {
+        "each": "件",
+        "rows": [
+         {
+          "name": "{件.name}",
+          "who": "{件.name}",
+          "count": [
+           {
+            "pick": "件.count"
+           }
+          ],
+          "from": [
+           "B4"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "脚垫",
+        "when": {
+         "组.件": "有"
+        },
+        "who": "脚垫",
+        "count": [
+         {
+          "expr": "[单.桌腿] / [单.桌腿] * [定.每张桌子脚垫数]"
+         }
+        ],
+        "basis": "企业约定：每条腿 1 个",
+        "from": [
+         "B2/②"
+        ]
+       }
+      ],
+      "caption": "head",
+      "order": "装进",
+      "notes": [
+       {
+        "if": {
+         "入参.装箱": "有",
+         "装进": "没有"
+        },
+        "say": "loose",
+        "from": [
+         "B6"
+        ]
+       }
+      ],
+      "issues": [
+       {
+        "if": {
+         "入参.装箱": "有",
+         "装进": "没有"
+        },
+        "say": "loose",
+        "source": "B6",
+        "from": [
+         "B6"
+        ]
+       },
+       {
+        "if": {
+         "装进": "不止一条"
+        },
+        "say": "任务把这一件装进了不止一箱",
+        "source": "B6",
+        "from": [
+         "B6"
+        ]
+       }
+      ]
+     },
+     {
+      "each": "装箱",
+      "id": "box{k}",
+      "name": "{装箱.箱}",
+      "row_id": "x{k}r",
+      "caption": [
+       "{装箱.箱}装箱单；",
+       "head"
+      ],
+      "from": [
+       "B6"
+      ],
+      "columns": [
+       {
+        "title": "序号",
+        "fill": [
+         {
+          "index": 1
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "名称",
+        "fill": [
+         {
+          "copy": "名称"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "图号",
+        "fill": [
+         {
+          "copy": "图号"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "规格",
+        "type": "text",
+        "fill": [
+         {
+          "copy": "规格"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "数量",
+        "fill": [
+         {
+          "copy": "数量"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "备注",
+        "fill": [
+         {
+          "copy": "备注"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "缺数原因",
+        "fill": [
+         {
+          "copy": "缺数原因"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       }
+      ],
+      "rows": [
+       {
+        "take": "list",
+        "by": "装进",
+        "from": [
+         "B7"
+        ]
+       }
+      ]
+     },
+     {
+      "id": "issues",
+      "name": "问题表",
+      "row_id": "q",
+      "columns": [
+       {
+        "title": "问题",
+        "fill": [
+         {
+          "text": "{@say}"
+         }
+        ]
+       },
+       {
+        "title": "涉及的行",
+        "fill": [
+         {
+          "text": "{@where}"
+         }
+        ]
+       },
+       {
+        "title": "依据",
+        "fill": [
+         {
+          "if": {
+           "@detail": "有"
+          },
+          "text": "{@source}：{@detail}"
+         },
+         {
+          "text": "{@source}"
+         }
+        ]
+       }
+      ],
+      "rows": [
+       {
+        "collect": "issues"
+       },
+       {
+        "each": "没落行的字",
+        "rows": [
+         {
+          "say": "图上有‘{没落行的字.text}’，清单里没有对应的行",
+          "where": "下料单",
+          "source": "B5",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "没用到的件",
+        "rows": [
+         {
+          "say": "图上数出 {[数]} 个件，清单里没有对应的行",
+          "where": "下料单",
+          "source": "B5",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "要对照的",
+        "rows": [
+         {
+          "when": {
+           "[@长]": "有"
+          },
+          "say": "{@件}图上画的长和算出来的对照",
+          "where": "下料单/{@件}",
+          "source": "{@条文}",
+          "detail": "图上{[@长]}，算出来{[@算]?定不下来}",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "没装的名字",
+        "rows": [
+         {
+          "say": "任务点名要装箱的件，下料单里没有",
+          "where": "下料单",
+          "source": "B7",
+          "detail": "‘{没装的名字.字}’",
+          "from": [
+           "B7"
+          ]
+         }
+        ]
+       }
+      ],
+      "caption": "head"
+     }
+    ]
+   },
+   "package": "desk-cutting-list",
+   "version": "1.0.0",
+   "sources": [
+    {
+     "name": "读数",
+     "block": [
+      {
+       "$id": "r1",
+       "name": "桌高",
+       "how": "桌高.a",
+       "state": "read",
+       "where": "主视图 1 处",
+       "value": 750
+      },
+      {
+       "$id": "r2",
+       "name": "桌面厚",
+       "how": "桌面厚.a",
+       "state": "empty",
+       "where": "图纸主视图上没有标桌面的厚度",
+       "value": null
+      },
+      {
+       "$id": "r3",
+       "name": "图上腿长",
+       "how": "图上腿长.a",
+       "state": "read",
+       "where": "主视图 4 处",
+       "value": 700
+      },
+      {
+       "$id": "r4",
+       "name": "孔距#1 值",
+       "how": "孔距.a",
+       "state": "read",
+       "where": "主视图 2 处",
+       "value": 32
+      },
+      {
+       "$id": "r5",
+       "name": "孔距#2 值",
+       "how": "孔距.a",
+       "state": "read",
+       "where": "主视图 1 处",
+       "value": 64.5
+      },
+      {
+       "$id": "r6",
+       "name": "图上件#1 数",
+       "how": "图上件.a",
+       "state": "read",
+       "where": "主视图 2 处",
+       "value": 2
+      }
+     ]
+    },
+    {
+     "name": "规格文字",
+     "block": [
+      {
+       "$id": "s1",
+       "text": "桌腿 50*50*2",
+       "state": "read",
+       "件名": "桌腿",
+       "尺寸": "50*50*2"
+      },
+      {
+       "$id": "s2",
+       "text": "抽屉滑轨 450",
+       "state": "read",
+       "件名": "抽屉滑轨",
+       "尺寸": "450"
+      }
+     ]
+    },
+    {
+     "name": "件表",
+     "block": [
+      {
+       "$id": "p1",
+       "name": "桌腿",
+       "state": "matched",
+       "count": 4,
+       "drawing_no": "SZ-01"
+      },
+      {
+       "$id": "p2",
+       "name": "横档",
+       "state": "matched",
+       "count": 2,
+       "drawing_no": null
+      },
+      {
+       "$id": "p3",
+       "name": "块7",
+       "state": "unmatched",
+       "count": 9,
+       "drawing_no": null
+      }
+     ]
+    }
+   ],
+   "without": [],
+   "given": [
+    {
+     "name": "订单号",
+     "value": "DD-7"
+    },
+    {
+     "name": "装箱",
+     "value": [
+      {
+       "箱": "A箱",
+       "装": [
+        "桌腿"
+       ]
+      },
+      {
+       "箱": "B箱",
+       "装": [
+        "横档",
+        "脚垫"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "expect": {
+   "sheets[1].parts[0][2].缺数原因": "值空：图上腿长是700，桌高减桌面厚对不上，不能给数"
+  }
+ },
+ {
+  "id": "f_read_wins",
+  "note": "图上标了就用图上的，不用定值",
+  "tool": "table.fill",
+  "payload": {
+   "plan": {
+    "format": 2,
+    "title": "书桌{入参.订单号?}下料单",
+    "given": {
+     "订单号": {
+      "about": "任务原话里的订单号，照原样写；没有写的给空",
+      "from": [
+       "B1"
+      ]
+     },
+     "装箱": {
+      "about": "任务原话说了怎么装箱的，一箱一条，次序照原话；没有说的写空",
+      "from": [
+       "B6"
+      ],
+      "each": {
+       "箱": "箱子的名字，照原话",
+       "装": [
+        "装进这一箱的件，照原话的先后，一件一个"
+       ]
+      }
+     }
+    },
+    "readings": "读数",
+    "sources": {
+     "读数": {
+      "as": "图上读的",
+      "tool": "drawq.query",
+      "at": "/readings/rows",
+      "name": "name",
+      "value": "value",
+      "why": "where",
+      "id": "$id"
+     },
+     "规格文字": {
+      "as": "图上读的",
+      "tool": "drawq.spec",
+      "at": "/spec"
+     },
+     "件表": {
+      "as": "图上认的",
+      "tool": "stdlib.parts",
+      "at": "/parts"
+     }
+    },
+    "constants": [
+     {
+      "name": "桌面厚",
+      "value": 25,
+      "basis": "企业约定",
+      "about": "图上没标桌面厚才用",
+      "from": [
+       "B2/①"
+      ]
+     },
+     {
+      "name": "每张桌子脚垫数",
+      "value": 4,
+      "basis": "企业约定",
+      "from": [
+       "B2/②"
+      ]
+     }
+    ],
+    "groups": {
+     "件": {
+      "in": "件表",
+      "only": {
+       "件.state": "matched"
+      }
+     },
+     "孔": {
+      "rows": "孔距#{k} {cell}",
+      "must": "值"
+     },
+     "没落行的字": {
+      "in": "规格文字",
+      "unused": true
+     },
+     "没用到的件": {
+      "rows": "图上件#{k} {cell}",
+      "must": "数",
+      "unused": true
+     },
+     "要对照的": {
+      "table": "calc",
+      "has": "drawn"
+     },
+     "装箱": {
+      "in": "入参.装箱"
+     },
+     "没装的名字": {
+      "in": "入参.装箱",
+      "at": "/*/装",
+      "unused": true
+     }
+    },
+    "words": {
+     "reason": "{格}空：{原因}",
+     "no_reason": "没有写原因",
+     "no_row": "‘{名}’这一行没有出",
+     "sep": "；",
+     "and": "、",
+     "no_text": "图上没有写‘{@who}’的规格",
+     "head": "订单号：{入参.订单号?}",
+     "loose": "任务没有说装进哪一箱"
+    },
+    "tables": [
+     {
+      "id": "readings",
+      "name": "读数表",
+      "columns": [
+       {
+        "key": "name",
+        "title": "量名"
+       },
+       {
+        "key": "how",
+        "title": "读法"
+       },
+       {
+        "key": "state",
+        "title": "来历"
+       },
+       {
+        "key": "where",
+        "title": "出处"
+       },
+       {
+        "key": "value",
+        "title": "读数"
+       }
+      ],
+      "rows": {
+       "ref": "读数"
+      },
+      "caption": "head"
+     },
+     {
+      "id": "calc",
+      "name": "推算",
+      "as": "",
+      "value": "值",
+      "row_id": "f",
+      "columns": [
+       {
+        "title": "项名",
+        "fill": [
+         {
+          "text": "{@name}"
+         }
+        ]
+       },
+       {
+        "title": "值",
+        "fill": "@value"
+       },
+       {
+        "title": "缺数原因",
+        "collect": "reasons"
+       }
+      ],
+      "rows": [
+       {
+        "name": "桌高",
+        "value": [
+         {
+          "read": "桌高"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "name": "桌面厚",
+        "value": [
+         {
+          "read": "桌面厚"
+         },
+         {
+          "expr": "[定.桌面厚]"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "name": "桌腿长",
+        "value": [
+         {
+          "if": {
+           "[桌面厚]": "有"
+          },
+          "expr": "[桌高] - [桌面厚]"
+         },
+         {
+          "expr": "[桌高] - [定.桌面厚]"
+         }
+        ],
+        "from": [
+         "B2"
+        ],
+        "agree": [
+         {
+          "must": "[图上腿长] = [桌高] - [桌面厚]",
+          "say": "图上腿长是{[图上腿长]}，桌高减桌面厚对不上，不能给数"
+         }
+        ],
+        "drawn": {
+         "件": "桌腿",
+         "长": "图上腿长",
+         "算": "桌腿长"
+        }
+       },
+       {
+        "name": "图上腿长",
+        "value": [
+         {
+          "read": "图上腿长"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "each": "孔",
+        "rows": [
+         {
+          "name": "孔距{k}",
+          "value": [
+           {
+            "expr": "[值]"
+           }
+          ],
+          "from": [
+           "B3"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "孔距合计",
+        "value": [
+         {
+          "expr": "0",
+          "add": {
+           "each": "孔",
+           "terms": [
+            "[孔距{k}]"
+           ]
+          }
+         }
+        ],
+        "from": [
+         "B3"
+        ]
+       }
+      ],
+      "caption": "head"
+     },
+     {
+      "id": "list",
+      "name": "下料单",
+      "as": "单",
+      "value": "数量",
+      "row_id": "p",
+      "links": {
+       "字": {
+        "in": "规格文字",
+        "called": [
+         "件名"
+        ],
+        "by": [
+         {
+          "same": "{@who}"
+         }
+        ],
+        "usable": {
+         "state": "read"
+        }
+       },
+       "装进": {
+        "in": "入参.装箱",
+        "at": "/*/装",
+        "called": [
+         "字"
+        ],
+        "by": [
+         {
+          "same": "{@name}"
+         },
+         {
+          "same": "各{@name}"
+         }
+        ]
+       }
+      },
+      "columns": [
+       {
+        "title": "序号",
+        "fill": [
+         {
+          "index": 1
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "名称",
+        "fill": [
+         {
+          "text": "{@name}"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "图号",
+        "fill": [
+         {
+          "pick": "件.drawing_no"
+         },
+         {
+          "blank": "件表这一行没有图号"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "规格",
+        "type": "text",
+        "fill": [
+         {
+          "pick": "字.尺寸"
+         },
+         {
+          "blank": "no_text"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "数量",
+        "fill": "@count",
+        "type": "number"
+       },
+       {
+        "title": "备注",
+        "collect": "notes"
+       },
+       {
+        "title": "缺数原因",
+        "collect": "reasons"
+       }
+      ],
+      "rows": [
+       {
+        "each": "件",
+        "rows": [
+         {
+          "name": "{件.name}",
+          "who": "{件.name}",
+          "count": [
+           {
+            "pick": "件.count"
+           }
+          ],
+          "from": [
+           "B4"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "脚垫",
+        "when": {
+         "组.件": "有"
+        },
+        "who": "脚垫",
+        "count": [
+         {
+          "expr": "[单.桌腿] / [单.桌腿] * [定.每张桌子脚垫数]"
+         }
+        ],
+        "basis": "企业约定：每条腿 1 个",
+        "from": [
+         "B2/②"
+        ]
+       }
+      ],
+      "caption": "head",
+      "order": "装进",
+      "notes": [
+       {
+        "if": {
+         "入参.装箱": "有",
+         "装进": "没有"
+        },
+        "say": "loose",
+        "from": [
+         "B6"
+        ]
+       }
+      ],
+      "issues": [
+       {
+        "if": {
+         "入参.装箱": "有",
+         "装进": "没有"
+        },
+        "say": "loose",
+        "source": "B6",
+        "from": [
+         "B6"
+        ]
+       },
+       {
+        "if": {
+         "装进": "不止一条"
+        },
+        "say": "任务把这一件装进了不止一箱",
+        "source": "B6",
+        "from": [
+         "B6"
+        ]
+       }
+      ]
+     },
+     {
+      "each": "装箱",
+      "id": "box{k}",
+      "name": "{装箱.箱}",
+      "row_id": "x{k}r",
+      "caption": [
+       "{装箱.箱}装箱单；",
+       "head"
+      ],
+      "from": [
+       "B6"
+      ],
+      "columns": [
+       {
+        "title": "序号",
+        "fill": [
+         {
+          "index": 1
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "名称",
+        "fill": [
+         {
+          "copy": "名称"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "图号",
+        "fill": [
+         {
+          "copy": "图号"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "规格",
+        "type": "text",
+        "fill": [
+         {
+          "copy": "规格"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "数量",
+        "fill": [
+         {
+          "copy": "数量"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "备注",
+        "fill": [
+         {
+          "copy": "备注"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "缺数原因",
+        "fill": [
+         {
+          "copy": "缺数原因"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       }
+      ],
+      "rows": [
+       {
+        "take": "list",
+        "by": "装进",
+        "from": [
+         "B7"
+        ]
+       }
+      ]
+     },
+     {
+      "id": "issues",
+      "name": "问题表",
+      "row_id": "q",
+      "columns": [
+       {
+        "title": "问题",
+        "fill": [
+         {
+          "text": "{@say}"
+         }
+        ]
+       },
+       {
+        "title": "涉及的行",
+        "fill": [
+         {
+          "text": "{@where}"
+         }
+        ]
+       },
+       {
+        "title": "依据",
+        "fill": [
+         {
+          "if": {
+           "@detail": "有"
+          },
+          "text": "{@source}：{@detail}"
+         },
+         {
+          "text": "{@source}"
+         }
+        ]
+       }
+      ],
+      "rows": [
+       {
+        "collect": "issues"
+       },
+       {
+        "each": "没落行的字",
+        "rows": [
+         {
+          "say": "图上有‘{没落行的字.text}’，清单里没有对应的行",
+          "where": "下料单",
+          "source": "B5",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "没用到的件",
+        "rows": [
+         {
+          "say": "图上数出 {[数]} 个件，清单里没有对应的行",
+          "where": "下料单",
+          "source": "B5",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "要对照的",
+        "rows": [
+         {
+          "when": {
+           "[@长]": "有"
+          },
+          "say": "{@件}图上画的长和算出来的对照",
+          "where": "下料单/{@件}",
+          "source": "{@条文}",
+          "detail": "图上{[@长]}，算出来{[@算]?定不下来}",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "没装的名字",
+        "rows": [
+         {
+          "say": "任务点名要装箱的件，下料单里没有",
+          "where": "下料单",
+          "source": "B7",
+          "detail": "‘{没装的名字.字}’",
+          "from": [
+           "B7"
+          ]
+         }
+        ]
+       }
+      ],
+      "caption": "head"
+     }
+    ]
+   },
+   "package": "desk-cutting-list",
+   "version": "1.0.0",
+   "sources": [
+    {
+     "name": "读数",
+     "block": [
+      {
+       "$id": "r1",
+       "name": "桌高",
+       "how": "桌高.a",
+       "state": "read",
+       "where": "主视图 1 处",
+       "value": 750
+      },
+      {
+       "$id": "r2",
+       "name": "桌面厚",
+       "how": "桌面厚.a",
+       "state": "empty",
+       "where": "图纸主视图上没有标桌面的厚度",
+       "value": 25
+      },
+      {
+       "$id": "r3",
+       "name": "图上腿长",
+       "how": "图上腿长.a",
+       "state": "read",
+       "where": "主视图 4 处",
+       "value": 725
+      },
+      {
+       "$id": "r4",
+       "name": "孔距#1 值",
+       "how": "孔距.a",
+       "state": "read",
+       "where": "主视图 2 处",
+       "value": 32
+      },
+      {
+       "$id": "r5",
+       "name": "孔距#2 值",
+       "how": "孔距.a",
+       "state": "read",
+       "where": "主视图 1 处",
+       "value": 64.5
+      },
+      {
+       "$id": "r6",
+       "name": "图上件#1 数",
+       "how": "图上件.a",
+       "state": "read",
+       "where": "主视图 2 处",
+       "value": 2
+      }
+     ]
+    },
+    {
+     "name": "规格文字",
+     "block": [
+      {
+       "$id": "s1",
+       "text": "桌腿 50*50*2",
+       "state": "read",
+       "件名": "桌腿",
+       "尺寸": "50*50*2"
+      },
+      {
+       "$id": "s2",
+       "text": "抽屉滑轨 450",
+       "state": "read",
+       "件名": "抽屉滑轨",
+       "尺寸": "450"
+      }
+     ]
+    },
+    {
+     "name": "件表",
+     "block": [
+      {
+       "$id": "p1",
+       "name": "桌腿",
+       "state": "matched",
+       "count": 4,
+       "drawing_no": "SZ-01"
+      },
+      {
+       "$id": "p2",
+       "name": "横档",
+       "state": "matched",
+       "count": 2,
+       "drawing_no": null
+      },
+      {
+       "$id": "p3",
+       "name": "块7",
+       "state": "unmatched",
+       "count": 9,
+       "drawing_no": null
+      }
+     ]
+    }
+   ],
+   "without": [],
+   "given": [
+    {
+     "name": "订单号",
+     "value": "DD-7"
+    },
+    {
+     "name": "装箱",
+     "value": [
+      {
+       "箱": "A箱",
+       "装": [
+        "桌腿"
+       ]
+      },
+      {
+       "箱": "B箱",
+       "装": [
+        "横档",
+        "脚垫"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "expect": {
+   "sheets[1].parts[0][1].值": {
+    "$expr": "读数表/r2/value"
+   },
+   "stats.图上读的": 6
+  }
+ },
+ {
+  "id": "f_no_records",
+  "note": "件表是空的，没有行",
+  "tool": "table.fill",
+  "payload": {
+   "plan": {
+    "format": 2,
+    "title": "书桌{入参.订单号?}下料单",
+    "given": {
+     "订单号": {
+      "about": "任务原话里的订单号，照原样写；没有写的给空",
+      "from": [
+       "B1"
+      ]
+     },
+     "装箱": {
+      "about": "任务原话说了怎么装箱的，一箱一条，次序照原话；没有说的写空",
+      "from": [
+       "B6"
+      ],
+      "each": {
+       "箱": "箱子的名字，照原话",
+       "装": [
+        "装进这一箱的件，照原话的先后，一件一个"
+       ]
+      }
+     }
+    },
+    "readings": "读数",
+    "sources": {
+     "读数": {
+      "as": "图上读的",
+      "tool": "drawq.query",
+      "at": "/readings/rows",
+      "name": "name",
+      "value": "value",
+      "why": "where",
+      "id": "$id"
+     },
+     "规格文字": {
+      "as": "图上读的",
+      "tool": "drawq.spec",
+      "at": "/spec"
+     },
+     "件表": {
+      "as": "图上认的",
+      "tool": "stdlib.parts",
+      "at": "/parts"
+     }
+    },
+    "constants": [
+     {
+      "name": "桌面厚",
+      "value": 25,
+      "basis": "企业约定",
+      "about": "图上没标桌面厚才用",
+      "from": [
+       "B2/①"
+      ]
+     },
+     {
+      "name": "每张桌子脚垫数",
+      "value": 4,
+      "basis": "企业约定",
+      "from": [
+       "B2/②"
+      ]
+     }
+    ],
+    "groups": {
+     "件": {
+      "in": "件表",
+      "only": {
+       "件.state": "matched"
+      }
+     },
+     "孔": {
+      "rows": "孔距#{k} {cell}",
+      "must": "值"
+     },
+     "没落行的字": {
+      "in": "规格文字",
+      "unused": true
+     },
+     "没用到的件": {
+      "rows": "图上件#{k} {cell}",
+      "must": "数",
+      "unused": true
+     },
+     "要对照的": {
+      "table": "calc",
+      "has": "drawn"
+     },
+     "装箱": {
+      "in": "入参.装箱"
+     },
+     "没装的名字": {
+      "in": "入参.装箱",
+      "at": "/*/装",
+      "unused": true
+     }
+    },
+    "words": {
+     "reason": "{格}空：{原因}",
+     "no_reason": "没有写原因",
+     "no_row": "‘{名}’这一行没有出",
+     "sep": "；",
+     "and": "、",
+     "no_text": "图上没有写‘{@who}’的规格",
+     "head": "订单号：{入参.订单号?}",
+     "loose": "任务没有说装进哪一箱"
+    },
+    "tables": [
+     {
+      "id": "readings",
+      "name": "读数表",
+      "columns": [
+       {
+        "key": "name",
+        "title": "量名"
+       },
+       {
+        "key": "how",
+        "title": "读法"
+       },
+       {
+        "key": "state",
+        "title": "来历"
+       },
+       {
+        "key": "where",
+        "title": "出处"
+       },
+       {
+        "key": "value",
+        "title": "读数"
+       }
+      ],
+      "rows": {
+       "ref": "读数"
+      },
+      "caption": "head"
+     },
+     {
+      "id": "calc",
+      "name": "推算",
+      "as": "",
+      "value": "值",
+      "row_id": "f",
+      "columns": [
+       {
+        "title": "项名",
+        "fill": [
+         {
+          "text": "{@name}"
+         }
+        ]
+       },
+       {
+        "title": "值",
+        "fill": "@value"
+       },
+       {
+        "title": "缺数原因",
+        "collect": "reasons"
+       }
+      ],
+      "rows": [
+       {
+        "name": "桌高",
+        "value": [
+         {
+          "read": "桌高"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "name": "桌面厚",
+        "value": [
+         {
+          "read": "桌面厚"
+         },
+         {
+          "expr": "[定.桌面厚]"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "name": "桌腿长",
+        "value": [
+         {
+          "if": {
+           "[桌面厚]": "有"
+          },
+          "expr": "[桌高] - [桌面厚]"
+         },
+         {
+          "expr": "[桌高] - [定.桌面厚]"
+         }
+        ],
+        "from": [
+         "B2"
+        ],
+        "agree": [
+         {
+          "must": "[图上腿长] = [桌高] - [桌面厚]",
+          "say": "图上腿长是{[图上腿长]}，桌高减桌面厚对不上，不能给数"
+         }
+        ],
+        "drawn": {
+         "件": "桌腿",
+         "长": "图上腿长",
+         "算": "桌腿长"
+        }
+       },
+       {
+        "name": "图上腿长",
+        "value": [
+         {
+          "read": "图上腿长"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "each": "孔",
+        "rows": [
+         {
+          "name": "孔距{k}",
+          "value": [
+           {
+            "expr": "[值]"
+           }
+          ],
+          "from": [
+           "B3"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "孔距合计",
+        "value": [
+         {
+          "expr": "0",
+          "add": {
+           "each": "孔",
+           "terms": [
+            "[孔距{k}]"
+           ]
+          }
+         }
+        ],
+        "from": [
+         "B3"
+        ]
+       }
+      ],
+      "caption": "head"
+     },
+     {
+      "id": "list",
+      "name": "下料单",
+      "as": "单",
+      "value": "数量",
+      "row_id": "p",
+      "links": {
+       "字": {
+        "in": "规格文字",
+        "called": [
+         "件名"
+        ],
+        "by": [
+         {
+          "same": "{@who}"
+         }
+        ],
+        "usable": {
+         "state": "read"
+        }
+       },
+       "装进": {
+        "in": "入参.装箱",
+        "at": "/*/装",
+        "called": [
+         "字"
+        ],
+        "by": [
+         {
+          "same": "{@name}"
+         },
+         {
+          "same": "各{@name}"
+         }
+        ]
+       }
+      },
+      "columns": [
+       {
+        "title": "序号",
+        "fill": [
+         {
+          "index": 1
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "名称",
+        "fill": [
+         {
+          "text": "{@name}"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "图号",
+        "fill": [
+         {
+          "pick": "件.drawing_no"
+         },
+         {
+          "blank": "件表这一行没有图号"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "规格",
+        "type": "text",
+        "fill": [
+         {
+          "pick": "字.尺寸"
+         },
+         {
+          "blank": "no_text"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "数量",
+        "fill": "@count",
+        "type": "number"
+       },
+       {
+        "title": "备注",
+        "collect": "notes"
+       },
+       {
+        "title": "缺数原因",
+        "collect": "reasons"
+       }
+      ],
+      "rows": [
+       {
+        "each": "件",
+        "rows": [
+         {
+          "name": "{件.name}",
+          "who": "{件.name}",
+          "count": [
+           {
+            "pick": "件.count"
+           }
+          ],
+          "from": [
+           "B4"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "脚垫",
+        "when": {
+         "组.件": "有"
+        },
+        "who": "脚垫",
+        "count": [
+         {
+          "expr": "[单.桌腿] / [单.桌腿] * [定.每张桌子脚垫数]"
+         }
+        ],
+        "basis": "企业约定：每条腿 1 个",
+        "from": [
+         "B2/②"
+        ]
+       }
+      ],
+      "caption": "head",
+      "order": "装进",
+      "notes": [
+       {
+        "if": {
+         "入参.装箱": "有",
+         "装进": "没有"
+        },
+        "say": "loose",
+        "from": [
+         "B6"
+        ]
+       }
+      ],
+      "issues": [
+       {
+        "if": {
+         "入参.装箱": "有",
+         "装进": "没有"
+        },
+        "say": "loose",
+        "source": "B6",
+        "from": [
+         "B6"
+        ]
+       },
+       {
+        "if": {
+         "装进": "不止一条"
+        },
+        "say": "任务把这一件装进了不止一箱",
+        "source": "B6",
+        "from": [
+         "B6"
+        ]
+       }
+      ]
+     },
+     {
+      "each": "装箱",
+      "id": "box{k}",
+      "name": "{装箱.箱}",
+      "row_id": "x{k}r",
+      "caption": [
+       "{装箱.箱}装箱单；",
+       "head"
+      ],
+      "from": [
+       "B6"
+      ],
+      "columns": [
+       {
+        "title": "序号",
+        "fill": [
+         {
+          "index": 1
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "名称",
+        "fill": [
+         {
+          "copy": "名称"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "图号",
+        "fill": [
+         {
+          "copy": "图号"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "规格",
+        "type": "text",
+        "fill": [
+         {
+          "copy": "规格"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "数量",
+        "fill": [
+         {
+          "copy": "数量"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "备注",
+        "fill": [
+         {
+          "copy": "备注"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "缺数原因",
+        "fill": [
+         {
+          "copy": "缺数原因"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       }
+      ],
+      "rows": [
+       {
+        "take": "list",
+        "by": "装进",
+        "from": [
+         "B7"
+        ]
+       }
+      ]
+     },
+     {
+      "id": "issues",
+      "name": "问题表",
+      "row_id": "q",
+      "columns": [
+       {
+        "title": "问题",
+        "fill": [
+         {
+          "text": "{@say}"
+         }
+        ]
+       },
+       {
+        "title": "涉及的行",
+        "fill": [
+         {
+          "text": "{@where}"
+         }
+        ]
+       },
+       {
+        "title": "依据",
+        "fill": [
+         {
+          "if": {
+           "@detail": "有"
+          },
+          "text": "{@source}：{@detail}"
+         },
+         {
+          "text": "{@source}"
+         }
+        ]
+       }
+      ],
+      "rows": [
+       {
+        "collect": "issues"
+       },
+       {
+        "each": "没落行的字",
+        "rows": [
+         {
+          "say": "图上有‘{没落行的字.text}’，清单里没有对应的行",
+          "where": "下料单",
+          "source": "B5",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "没用到的件",
+        "rows": [
+         {
+          "say": "图上数出 {[数]} 个件，清单里没有对应的行",
+          "where": "下料单",
+          "source": "B5",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "要对照的",
+        "rows": [
+         {
+          "when": {
+           "[@长]": "有"
+          },
+          "say": "{@件}图上画的长和算出来的对照",
+          "where": "下料单/{@件}",
+          "source": "{@条文}",
+          "detail": "图上{[@长]}，算出来{[@算]?定不下来}",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "没装的名字",
+        "rows": [
+         {
+          "say": "任务点名要装箱的件，下料单里没有",
+          "where": "下料单",
+          "source": "B7",
+          "detail": "‘{没装的名字.字}’",
+          "from": [
+           "B7"
+          ]
+         }
+        ]
+       }
+      ],
+      "caption": "head"
+     }
+    ]
+   },
+   "package": "desk-cutting-list",
+   "version": "1.0.0",
+   "sources": [
+    {
+     "name": "读数",
+     "block": [
+      {
+       "$id": "r1",
+       "name": "桌高",
+       "how": "桌高.a",
+       "state": "read",
+       "where": "主视图 1 处",
+       "value": 750
+      },
+      {
+       "$id": "r2",
+       "name": "桌面厚",
+       "how": "桌面厚.a",
+       "state": "empty",
+       "where": "图纸主视图上没有标桌面的厚度",
+       "value": null
+      },
+      {
+       "$id": "r3",
+       "name": "图上腿长",
+       "how": "图上腿长.a",
+       "state": "read",
+       "where": "主视图 4 处",
+       "value": 725
+      },
+      {
+       "$id": "r4",
+       "name": "孔距#1 值",
+       "how": "孔距.a",
+       "state": "read",
+       "where": "主视图 2 处",
+       "value": 32
+      },
+      {
+       "$id": "r5",
+       "name": "孔距#2 值",
+       "how": "孔距.a",
+       "state": "read",
+       "where": "主视图 1 处",
+       "value": 64.5
+      },
+      {
+       "$id": "r6",
+       "name": "图上件#1 数",
+       "how": "图上件.a",
+       "state": "read",
+       "where": "主视图 2 处",
+       "value": 2
+      }
+     ]
+    },
+    {
+     "name": "规格文字",
+     "block": [
+      {
+       "$id": "s1",
+       "text": "桌腿 50*50*2",
+       "state": "read",
+       "件名": "桌腿",
+       "尺寸": "50*50*2"
+      },
+      {
+       "$id": "s2",
+       "text": "抽屉滑轨 450",
+       "state": "read",
+       "件名": "抽屉滑轨",
+       "尺寸": "450"
+      }
+     ]
+    },
+    {
+     "name": "件表",
+     "block": []
+    }
+   ],
+   "without": [],
+   "given": [
+    {
+     "name": "订单号",
+     "value": "DD-7"
+    },
+    {
+     "name": "装箱",
+     "value": [
+      {
+       "箱": "A箱",
+       "装": [
+        "桌腿"
+       ]
+      },
+      {
+       "箱": "B箱",
+       "装": [
+        "横档",
+        "脚垫"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "expect": {
+   "sheets[2].rows": 0,
+   "sheets[2].empty": [],
+   "not_applied[0].item": "list/{件.name}",
+   "not_applied[0].why": "none"
+  }
+ },
+ {
+  "id": "f_without",
+  "note": "几份材料这次都没有",
+  "tool": "table.fill",
+  "payload": {
+   "plan": {
+    "format": 2,
+    "title": "书桌{入参.订单号?}下料单",
+    "given": {
+     "订单号": {
+      "about": "任务原话里的订单号，照原样写；没有写的给空",
+      "from": [
+       "B1"
+      ]
+     },
+     "装箱": {
+      "about": "任务原话说了怎么装箱的，一箱一条，次序照原话；没有说的写空",
+      "from": [
+       "B6"
+      ],
+      "each": {
+       "箱": "箱子的名字，照原话",
+       "装": [
+        "装进这一箱的件，照原话的先后，一件一个"
+       ]
+      }
+     }
+    },
+    "readings": "读数",
+    "sources": {
+     "读数": {
+      "as": "图上读的",
+      "tool": "drawq.query",
+      "at": "/readings/rows",
+      "name": "name",
+      "value": "value",
+      "why": "where",
+      "id": "$id"
+     },
+     "规格文字": {
+      "as": "图上读的",
+      "tool": "drawq.spec",
+      "at": "/spec"
+     },
+     "件表": {
+      "as": "图上认的",
+      "tool": "stdlib.parts",
+      "at": "/parts"
+     }
+    },
+    "constants": [
+     {
+      "name": "桌面厚",
+      "value": 25,
+      "basis": "企业约定",
+      "about": "图上没标桌面厚才用",
+      "from": [
+       "B2/①"
+      ]
+     },
+     {
+      "name": "每张桌子脚垫数",
+      "value": 4,
+      "basis": "企业约定",
+      "from": [
+       "B2/②"
+      ]
+     }
+    ],
+    "groups": {
+     "件": {
+      "in": "件表",
+      "only": {
+       "件.state": "matched"
+      }
+     },
+     "孔": {
+      "rows": "孔距#{k} {cell}",
+      "must": "值"
+     },
+     "没落行的字": {
+      "in": "规格文字",
+      "unused": true
+     },
+     "没用到的件": {
+      "rows": "图上件#{k} {cell}",
+      "must": "数",
+      "unused": true
+     },
+     "要对照的": {
+      "table": "calc",
+      "has": "drawn"
+     },
+     "装箱": {
+      "in": "入参.装箱"
+     },
+     "没装的名字": {
+      "in": "入参.装箱",
+      "at": "/*/装",
+      "unused": true
+     }
+    },
+    "words": {
+     "reason": "{格}空：{原因}",
+     "no_reason": "没有写原因",
+     "no_row": "‘{名}’这一行没有出",
+     "sep": "；",
+     "and": "、",
+     "no_text": "图上没有写‘{@who}’的规格",
+     "head": "订单号：{入参.订单号?}",
+     "loose": "任务没有说装进哪一箱"
+    },
+    "tables": [
+     {
+      "id": "readings",
+      "name": "读数表",
+      "columns": [
+       {
+        "key": "name",
+        "title": "量名"
+       },
+       {
+        "key": "how",
+        "title": "读法"
+       },
+       {
+        "key": "state",
+        "title": "来历"
+       },
+       {
+        "key": "where",
+        "title": "出处"
+       },
+       {
+        "key": "value",
+        "title": "读数"
+       }
+      ],
+      "rows": {
+       "ref": "读数"
+      },
+      "caption": "head"
+     },
+     {
+      "id": "calc",
+      "name": "推算",
+      "as": "",
+      "value": "值",
+      "row_id": "f",
+      "columns": [
+       {
+        "title": "项名",
+        "fill": [
+         {
+          "text": "{@name}"
+         }
+        ]
+       },
+       {
+        "title": "值",
+        "fill": "@value"
+       },
+       {
+        "title": "缺数原因",
+        "collect": "reasons"
+       }
+      ],
+      "rows": [
+       {
+        "name": "桌高",
+        "value": [
+         {
+          "read": "桌高"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "name": "桌面厚",
+        "value": [
+         {
+          "read": "桌面厚"
+         },
+         {
+          "expr": "[定.桌面厚]"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "name": "桌腿长",
+        "value": [
+         {
+          "if": {
+           "[桌面厚]": "有"
+          },
+          "expr": "[桌高] - [桌面厚]"
+         },
+         {
+          "expr": "[桌高] - [定.桌面厚]"
+         }
+        ],
+        "from": [
+         "B2"
+        ],
+        "agree": [
+         {
+          "must": "[图上腿长] = [桌高] - [桌面厚]",
+          "say": "图上腿长是{[图上腿长]}，桌高减桌面厚对不上，不能给数"
+         }
+        ],
+        "drawn": {
+         "件": "桌腿",
+         "长": "图上腿长",
+         "算": "桌腿长"
+        }
+       },
+       {
+        "name": "图上腿长",
+        "value": [
+         {
+          "read": "图上腿长"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "each": "孔",
+        "rows": [
+         {
+          "name": "孔距{k}",
+          "value": [
+           {
+            "expr": "[值]"
+           }
+          ],
+          "from": [
+           "B3"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "孔距合计",
+        "value": [
+         {
+          "expr": "0",
+          "add": {
+           "each": "孔",
+           "terms": [
+            "[孔距{k}]"
+           ]
+          }
+         }
+        ],
+        "from": [
+         "B3"
+        ]
+       }
+      ],
+      "caption": "head"
+     },
+     {
+      "id": "list",
+      "name": "下料单",
+      "as": "单",
+      "value": "数量",
+      "row_id": "p",
+      "links": {
+       "字": {
+        "in": "规格文字",
+        "called": [
+         "件名"
+        ],
+        "by": [
+         {
+          "same": "{@who}"
+         }
+        ],
+        "usable": {
+         "state": "read"
+        }
+       },
+       "装进": {
+        "in": "入参.装箱",
+        "at": "/*/装",
+        "called": [
+         "字"
+        ],
+        "by": [
+         {
+          "same": "{@name}"
+         },
+         {
+          "same": "各{@name}"
+         }
+        ]
+       }
+      },
+      "columns": [
+       {
+        "title": "序号",
+        "fill": [
+         {
+          "index": 1
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "名称",
+        "fill": [
+         {
+          "text": "{@name}"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "图号",
+        "fill": [
+         {
+          "pick": "件.drawing_no"
+         },
+         {
+          "blank": "件表这一行没有图号"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "规格",
+        "type": "text",
+        "fill": [
+         {
+          "pick": "字.尺寸"
+         },
+         {
+          "blank": "no_text"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "数量",
+        "fill": "@count",
+        "type": "number"
+       },
+       {
+        "title": "备注",
+        "collect": "notes"
+       },
+       {
+        "title": "缺数原因",
+        "collect": "reasons"
+       }
+      ],
+      "rows": [
+       {
+        "each": "件",
+        "rows": [
+         {
+          "name": "{件.name}",
+          "who": "{件.name}",
+          "count": [
+           {
+            "pick": "件.count"
+           }
+          ],
+          "from": [
+           "B4"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "脚垫",
+        "when": {
+         "组.件": "有"
+        },
+        "who": "脚垫",
+        "count": [
+         {
+          "expr": "[单.桌腿] / [单.桌腿] * [定.每张桌子脚垫数]"
+         }
+        ],
+        "basis": "企业约定：每条腿 1 个",
+        "from": [
+         "B2/②"
+        ]
+       }
+      ],
+      "caption": "head",
+      "order": "装进",
+      "notes": [
+       {
+        "if": {
+         "入参.装箱": "有",
+         "装进": "没有"
+        },
+        "say": "loose",
+        "from": [
+         "B6"
+        ]
+       }
+      ],
+      "issues": [
+       {
+        "if": {
+         "入参.装箱": "有",
+         "装进": "没有"
+        },
+        "say": "loose",
+        "source": "B6",
+        "from": [
+         "B6"
+        ]
+       },
+       {
+        "if": {
+         "装进": "不止一条"
+        },
+        "say": "任务把这一件装进了不止一箱",
+        "source": "B6",
+        "from": [
+         "B6"
+        ]
+       }
+      ]
+     },
+     {
+      "each": "装箱",
+      "id": "box{k}",
+      "name": "{装箱.箱}",
+      "row_id": "x{k}r",
+      "caption": [
+       "{装箱.箱}装箱单；",
+       "head"
+      ],
+      "from": [
+       "B6"
+      ],
+      "columns": [
+       {
+        "title": "序号",
+        "fill": [
+         {
+          "index": 1
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "名称",
+        "fill": [
+         {
+          "copy": "名称"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "图号",
+        "fill": [
+         {
+          "copy": "图号"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "规格",
+        "type": "text",
+        "fill": [
+         {
+          "copy": "规格"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "数量",
+        "fill": [
+         {
+          "copy": "数量"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "备注",
+        "fill": [
+         {
+          "copy": "备注"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "缺数原因",
+        "fill": [
+         {
+          "copy": "缺数原因"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       }
+      ],
+      "rows": [
+       {
+        "take": "list",
+        "by": "装进",
+        "from": [
+         "B7"
+        ]
+       }
+      ]
+     },
+     {
+      "id": "issues",
+      "name": "问题表",
+      "row_id": "q",
+      "columns": [
+       {
+        "title": "问题",
+        "fill": [
+         {
+          "text": "{@say}"
+         }
+        ]
+       },
+       {
+        "title": "涉及的行",
+        "fill": [
+         {
+          "text": "{@where}"
+         }
+        ]
+       },
+       {
+        "title": "依据",
+        "fill": [
+         {
+          "if": {
+           "@detail": "有"
+          },
+          "text": "{@source}：{@detail}"
+         },
+         {
+          "text": "{@source}"
+         }
+        ]
+       }
+      ],
+      "rows": [
+       {
+        "collect": "issues"
+       },
+       {
+        "each": "没落行的字",
+        "rows": [
+         {
+          "say": "图上有‘{没落行的字.text}’，清单里没有对应的行",
+          "where": "下料单",
+          "source": "B5",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "没用到的件",
+        "rows": [
+         {
+          "say": "图上数出 {[数]} 个件，清单里没有对应的行",
+          "where": "下料单",
+          "source": "B5",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "要对照的",
+        "rows": [
+         {
+          "when": {
+           "[@长]": "有"
+          },
+          "say": "{@件}图上画的长和算出来的对照",
+          "where": "下料单/{@件}",
+          "source": "{@条文}",
+          "detail": "图上{[@长]}，算出来{[@算]?定不下来}",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "没装的名字",
+        "rows": [
+         {
+          "say": "任务点名要装箱的件，下料单里没有",
+          "where": "下料单",
+          "source": "B7",
+          "detail": "‘{没装的名字.字}’",
+          "from": [
+           "B7"
+          ]
+         }
+        ]
+       }
+      ],
+      "caption": "head"
+     }
+    ]
+   },
+   "package": "desk-cutting-list",
+   "version": "1.0.0",
+   "sources": [],
+   "without": [
+    "读数",
+    "规格文字",
+    "件表"
+   ],
+   "given": [
+    {
+     "name": "订单号",
+     "value": "DD-7"
+    },
+    {
+     "name": "装箱",
+     "value": [
+      {
+       "箱": "A箱",
+       "装": [
+        "桌腿"
+       ]
+      },
+      {
+       "箱": "B箱",
+       "装": [
+        "横档",
+        "脚垫"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "expect": {
+   "sheets[2].rows": 0,
+   "tally[1].column": "值",
+   "tally[1].filled": 2
+  }
+ },
+ {
+  "id": "f_given_null",
+  "note": "任务没说的值写空",
+  "tool": "table.fill",
+  "payload": {
+   "plan": {
+    "format": 2,
+    "title": "书桌{入参.订单号?}下料单",
+    "given": {
+     "订单号": {
+      "about": "任务原话里的订单号，照原样写；没有写的给空",
+      "from": [
+       "B1"
+      ]
+     },
+     "装箱": {
+      "about": "任务原话说了怎么装箱的，一箱一条，次序照原话；没有说的写空",
+      "from": [
+       "B6"
+      ],
+      "each": {
+       "箱": "箱子的名字，照原话",
+       "装": [
+        "装进这一箱的件，照原话的先后，一件一个"
+       ]
+      }
+     }
+    },
+    "readings": "读数",
+    "sources": {
+     "读数": {
+      "as": "图上读的",
+      "tool": "drawq.query",
+      "at": "/readings/rows",
+      "name": "name",
+      "value": "value",
+      "why": "where",
+      "id": "$id"
+     },
+     "规格文字": {
+      "as": "图上读的",
+      "tool": "drawq.spec",
+      "at": "/spec"
+     },
+     "件表": {
+      "as": "图上认的",
+      "tool": "stdlib.parts",
+      "at": "/parts"
+     }
+    },
+    "constants": [
+     {
+      "name": "桌面厚",
+      "value": 25,
+      "basis": "企业约定",
+      "about": "图上没标桌面厚才用",
+      "from": [
+       "B2/①"
+      ]
+     },
+     {
+      "name": "每张桌子脚垫数",
+      "value": 4,
+      "basis": "企业约定",
+      "from": [
+       "B2/②"
+      ]
+     }
+    ],
+    "groups": {
+     "件": {
+      "in": "件表",
+      "only": {
+       "件.state": "matched"
+      }
+     },
+     "孔": {
+      "rows": "孔距#{k} {cell}",
+      "must": "值"
+     },
+     "没落行的字": {
+      "in": "规格文字",
+      "unused": true
+     },
+     "没用到的件": {
+      "rows": "图上件#{k} {cell}",
+      "must": "数",
+      "unused": true
+     },
+     "要对照的": {
+      "table": "calc",
+      "has": "drawn"
+     },
+     "装箱": {
+      "in": "入参.装箱"
+     },
+     "没装的名字": {
+      "in": "入参.装箱",
+      "at": "/*/装",
+      "unused": true
+     }
+    },
+    "words": {
+     "reason": "{格}空：{原因}",
+     "no_reason": "没有写原因",
+     "no_row": "‘{名}’这一行没有出",
+     "sep": "；",
+     "and": "、",
+     "no_text": "图上没有写‘{@who}’的规格",
+     "head": "订单号：{入参.订单号?}",
+     "loose": "任务没有说装进哪一箱"
+    },
+    "tables": [
+     {
+      "id": "readings",
+      "name": "读数表",
+      "columns": [
+       {
+        "key": "name",
+        "title": "量名"
+       },
+       {
+        "key": "how",
+        "title": "读法"
+       },
+       {
+        "key": "state",
+        "title": "来历"
+       },
+       {
+        "key": "where",
+        "title": "出处"
+       },
+       {
+        "key": "value",
+        "title": "读数"
+       }
+      ],
+      "rows": {
+       "ref": "读数"
+      },
+      "caption": "head"
+     },
+     {
+      "id": "calc",
+      "name": "推算",
+      "as": "",
+      "value": "值",
+      "row_id": "f",
+      "columns": [
+       {
+        "title": "项名",
+        "fill": [
+         {
+          "text": "{@name}"
+         }
+        ]
+       },
+       {
+        "title": "值",
+        "fill": "@value"
+       },
+       {
+        "title": "缺数原因",
+        "collect": "reasons"
+       }
+      ],
+      "rows": [
+       {
+        "name": "桌高",
+        "value": [
+         {
+          "read": "桌高"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "name": "桌面厚",
+        "value": [
+         {
+          "read": "桌面厚"
+         },
+         {
+          "expr": "[定.桌面厚]"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "name": "桌腿长",
+        "value": [
+         {
+          "if": {
+           "[桌面厚]": "有"
+          },
+          "expr": "[桌高] - [桌面厚]"
+         },
+         {
+          "expr": "[桌高] - [定.桌面厚]"
+         }
+        ],
+        "from": [
+         "B2"
+        ],
+        "agree": [
+         {
+          "must": "[图上腿长] = [桌高] - [桌面厚]",
+          "say": "图上腿长是{[图上腿长]}，桌高减桌面厚对不上，不能给数"
+         }
+        ],
+        "drawn": {
+         "件": "桌腿",
+         "长": "图上腿长",
+         "算": "桌腿长"
+        }
+       },
+       {
+        "name": "图上腿长",
+        "value": [
+         {
+          "read": "图上腿长"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "each": "孔",
+        "rows": [
+         {
+          "name": "孔距{k}",
+          "value": [
+           {
+            "expr": "[值]"
+           }
+          ],
+          "from": [
+           "B3"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "孔距合计",
+        "value": [
+         {
+          "expr": "0",
+          "add": {
+           "each": "孔",
+           "terms": [
+            "[孔距{k}]"
+           ]
+          }
+         }
+        ],
+        "from": [
+         "B3"
+        ]
+       }
+      ],
+      "caption": "head"
+     },
+     {
+      "id": "list",
+      "name": "下料单",
+      "as": "单",
+      "value": "数量",
+      "row_id": "p",
+      "links": {
+       "字": {
+        "in": "规格文字",
+        "called": [
+         "件名"
+        ],
+        "by": [
+         {
+          "same": "{@who}"
+         }
+        ],
+        "usable": {
+         "state": "read"
+        }
+       },
+       "装进": {
+        "in": "入参.装箱",
+        "at": "/*/装",
+        "called": [
+         "字"
+        ],
+        "by": [
+         {
+          "same": "{@name}"
+         },
+         {
+          "same": "各{@name}"
+         }
+        ]
+       }
+      },
+      "columns": [
+       {
+        "title": "序号",
+        "fill": [
+         {
+          "index": 1
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "名称",
+        "fill": [
+         {
+          "text": "{@name}"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "图号",
+        "fill": [
+         {
+          "pick": "件.drawing_no"
+         },
+         {
+          "blank": "件表这一行没有图号"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "规格",
+        "type": "text",
+        "fill": [
+         {
+          "pick": "字.尺寸"
+         },
+         {
+          "blank": "no_text"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "数量",
+        "fill": "@count",
+        "type": "number"
+       },
+       {
+        "title": "备注",
+        "collect": "notes"
+       },
+       {
+        "title": "缺数原因",
+        "collect": "reasons"
+       }
+      ],
+      "rows": [
+       {
+        "each": "件",
+        "rows": [
+         {
+          "name": "{件.name}",
+          "who": "{件.name}",
+          "count": [
+           {
+            "pick": "件.count"
+           }
+          ],
+          "from": [
+           "B4"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "脚垫",
+        "when": {
+         "组.件": "有"
+        },
+        "who": "脚垫",
+        "count": [
+         {
+          "expr": "[单.桌腿] / [单.桌腿] * [定.每张桌子脚垫数]"
+         }
+        ],
+        "basis": "企业约定：每条腿 1 个",
+        "from": [
+         "B2/②"
+        ]
+       }
+      ],
+      "caption": "head",
+      "order": "装进",
+      "notes": [
+       {
+        "if": {
+         "入参.装箱": "有",
+         "装进": "没有"
+        },
+        "say": "loose",
+        "from": [
+         "B6"
+        ]
+       }
+      ],
+      "issues": [
+       {
+        "if": {
+         "入参.装箱": "有",
+         "装进": "没有"
+        },
+        "say": "loose",
+        "source": "B6",
+        "from": [
+         "B6"
+        ]
+       },
+       {
+        "if": {
+         "装进": "不止一条"
+        },
+        "say": "任务把这一件装进了不止一箱",
+        "source": "B6",
+        "from": [
+         "B6"
+        ]
+       }
+      ]
+     },
+     {
+      "each": "装箱",
+      "id": "box{k}",
+      "name": "{装箱.箱}",
+      "row_id": "x{k}r",
+      "caption": [
+       "{装箱.箱}装箱单；",
+       "head"
+      ],
+      "from": [
+       "B6"
+      ],
+      "columns": [
+       {
+        "title": "序号",
+        "fill": [
+         {
+          "index": 1
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "名称",
+        "fill": [
+         {
+          "copy": "名称"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "图号",
+        "fill": [
+         {
+          "copy": "图号"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "规格",
+        "type": "text",
+        "fill": [
+         {
+          "copy": "规格"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "数量",
+        "fill": [
+         {
+          "copy": "数量"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "备注",
+        "fill": [
+         {
+          "copy": "备注"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "缺数原因",
+        "fill": [
+         {
+          "copy": "缺数原因"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       }
+      ],
+      "rows": [
+       {
+        "take": "list",
+        "by": "装进",
+        "from": [
+         "B7"
+        ]
+       }
+      ]
+     },
+     {
+      "id": "issues",
+      "name": "问题表",
+      "row_id": "q",
+      "columns": [
+       {
+        "title": "问题",
+        "fill": [
+         {
+          "text": "{@say}"
+         }
+        ]
+       },
+       {
+        "title": "涉及的行",
+        "fill": [
+         {
+          "text": "{@where}"
+         }
+        ]
+       },
+       {
+        "title": "依据",
+        "fill": [
+         {
+          "if": {
+           "@detail": "有"
+          },
+          "text": "{@source}：{@detail}"
+         },
+         {
+          "text": "{@source}"
+         }
+        ]
+       }
+      ],
+      "rows": [
+       {
+        "collect": "issues"
+       },
+       {
+        "each": "没落行的字",
+        "rows": [
+         {
+          "say": "图上有‘{没落行的字.text}’，清单里没有对应的行",
+          "where": "下料单",
+          "source": "B5",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "没用到的件",
+        "rows": [
+         {
+          "say": "图上数出 {[数]} 个件，清单里没有对应的行",
+          "where": "下料单",
+          "source": "B5",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "要对照的",
+        "rows": [
+         {
+          "when": {
+           "[@长]": "有"
+          },
+          "say": "{@件}图上画的长和算出来的对照",
+          "where": "下料单/{@件}",
+          "source": "{@条文}",
+          "detail": "图上{[@长]}，算出来{[@算]?定不下来}",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "没装的名字",
+        "rows": [
+         {
+          "say": "任务点名要装箱的件，下料单里没有",
+          "where": "下料单",
+          "source": "B7",
+          "detail": "‘{没装的名字.字}’",
+          "from": [
+           "B7"
+          ]
+         }
+        ]
+       }
+      ],
+      "caption": "head"
+     }
+    ]
+   },
+   "package": "desk-cutting-list",
+   "version": "1.0.0",
+   "sources": [
+    {
+     "name": "读数",
+     "block": [
+      {
+       "$id": "r1",
+       "name": "桌高",
+       "how": "桌高.a",
+       "state": "read",
+       "where": "主视图 1 处",
+       "value": 750
+      },
+      {
+       "$id": "r2",
+       "name": "桌面厚",
+       "how": "桌面厚.a",
+       "state": "empty",
+       "where": "图纸主视图上没有标桌面的厚度",
+       "value": null
+      },
+      {
+       "$id": "r3",
+       "name": "图上腿长",
+       "how": "图上腿长.a",
+       "state": "read",
+       "where": "主视图 4 处",
+       "value": 725
+      },
+      {
+       "$id": "r4",
+       "name": "孔距#1 值",
+       "how": "孔距.a",
+       "state": "read",
+       "where": "主视图 2 处",
+       "value": 32
+      },
+      {
+       "$id": "r5",
+       "name": "孔距#2 值",
+       "how": "孔距.a",
+       "state": "read",
+       "where": "主视图 1 处",
+       "value": 64.5
+      },
+      {
+       "$id": "r6",
+       "name": "图上件#1 数",
+       "how": "图上件.a",
+       "state": "read",
+       "where": "主视图 2 处",
+       "value": 2
+      }
+     ]
+    },
+    {
+     "name": "规格文字",
+     "block": [
+      {
+       "$id": "s1",
+       "text": "桌腿 50*50*2",
+       "state": "read",
+       "件名": "桌腿",
+       "尺寸": "50*50*2"
+      },
+      {
+       "$id": "s2",
+       "text": "抽屉滑轨 450",
+       "state": "read",
+       "件名": "抽屉滑轨",
+       "尺寸": "450"
+      }
+     ]
+    },
+    {
+     "name": "件表",
+     "block": [
+      {
+       "$id": "p1",
+       "name": "桌腿",
+       "state": "matched",
+       "count": 4,
+       "drawing_no": "SZ-01"
+      },
+      {
+       "$id": "p2",
+       "name": "横档",
+       "state": "matched",
+       "count": 2,
+       "drawing_no": null
+      },
+      {
+       "$id": "p3",
+       "name": "块7",
+       "state": "unmatched",
+       "count": 9,
+       "drawing_no": null
+      }
+     ]
+    }
+   ],
+   "without": [],
+   "given": [
+    {
+     "name": "订单号",
+     "value": null
+    },
+    {
+     "name": "装箱",
+     "value": [
+      {
+       "箱": "A箱",
+       "装": [
+        "桌腿"
+       ]
+      },
+      {
+       "箱": "B箱",
+       "装": [
+        "横档",
+        "脚垫"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "expect": {
+   "title": "书桌下料单"
+  }
+ },
+ {
+  "id": "f_unused",
+  "note": "没用到的读数和记录列出来",
+  "tool": "table.fill",
+  "payload": {
+   "plan": {
+    "format": 2,
+    "title": "书桌{入参.订单号?}下料单",
+    "given": {
+     "订单号": {
+      "about": "任务原话里的订单号，照原样写；没有写的给空",
+      "from": [
+       "B1"
+      ]
+     },
+     "装箱": {
+      "about": "任务原话说了怎么装箱的，一箱一条，次序照原话；没有说的写空",
+      "from": [
+       "B6"
+      ],
+      "each": {
+       "箱": "箱子的名字，照原话",
+       "装": [
+        "装进这一箱的件，照原话的先后，一件一个"
+       ]
+      }
+     }
+    },
+    "readings": "读数",
+    "sources": {
+     "读数": {
+      "as": "图上读的",
+      "tool": "drawq.query",
+      "at": "/readings/rows",
+      "name": "name",
+      "value": "value",
+      "why": "where",
+      "id": "$id"
+     },
+     "规格文字": {
+      "as": "图上读的",
+      "tool": "drawq.spec",
+      "at": "/spec"
+     },
+     "件表": {
+      "as": "图上认的",
+      "tool": "stdlib.parts",
+      "at": "/parts"
+     }
+    },
+    "constants": [
+     {
+      "name": "桌面厚",
+      "value": 25,
+      "basis": "企业约定",
+      "about": "图上没标桌面厚才用",
+      "from": [
+       "B2/①"
+      ]
+     },
+     {
+      "name": "每张桌子脚垫数",
+      "value": 4,
+      "basis": "企业约定",
+      "from": [
+       "B2/②"
+      ]
+     }
+    ],
+    "groups": {
+     "件": {
+      "in": "件表",
+      "only": {
+       "件.state": "matched"
+      }
+     },
+     "孔": {
+      "rows": "孔距#{k} {cell}",
+      "must": "值"
+     },
+     "没落行的字": {
+      "in": "规格文字",
+      "unused": true
+     },
+     "没用到的件": {
+      "rows": "图上件#{k} {cell}",
+      "must": "数",
+      "unused": true
+     },
+     "要对照的": {
+      "table": "calc",
+      "has": "drawn"
+     },
+     "装箱": {
+      "in": "入参.装箱"
+     },
+     "没装的名字": {
+      "in": "入参.装箱",
+      "at": "/*/装",
+      "unused": true
+     }
+    },
+    "words": {
+     "reason": "{格}空：{原因}",
+     "no_reason": "没有写原因",
+     "no_row": "‘{名}’这一行没有出",
+     "sep": "；",
+     "and": "、",
+     "no_text": "图上没有写‘{@who}’的规格",
+     "head": "订单号：{入参.订单号?}",
+     "loose": "任务没有说装进哪一箱"
+    },
+    "tables": [
+     {
+      "id": "readings",
+      "name": "读数表",
+      "columns": [
+       {
+        "key": "name",
+        "title": "量名"
+       },
+       {
+        "key": "how",
+        "title": "读法"
+       },
+       {
+        "key": "state",
+        "title": "来历"
+       },
+       {
+        "key": "where",
+        "title": "出处"
+       },
+       {
+        "key": "value",
+        "title": "读数"
+       }
+      ],
+      "rows": {
+       "ref": "读数"
+      },
+      "caption": "head"
+     },
+     {
+      "id": "calc",
+      "name": "推算",
+      "as": "",
+      "value": "值",
+      "row_id": "f",
+      "columns": [
+       {
+        "title": "项名",
+        "fill": [
+         {
+          "text": "{@name}"
+         }
+        ]
+       },
+       {
+        "title": "值",
+        "fill": "@value"
+       },
+       {
+        "title": "缺数原因",
+        "collect": "reasons"
+       }
+      ],
+      "rows": [
+       {
+        "name": "桌高",
+        "value": [
+         {
+          "read": "桌高"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "name": "桌面厚",
+        "value": [
+         {
+          "read": "桌面厚"
+         },
+         {
+          "expr": "[定.桌面厚]"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "name": "桌腿长",
+        "value": [
+         {
+          "if": {
+           "[桌面厚]": "有"
+          },
+          "expr": "[桌高] - [桌面厚]"
+         },
+         {
+          "expr": "[桌高] - [定.桌面厚]"
+         }
+        ],
+        "from": [
+         "B2"
+        ],
+        "agree": [
+         {
+          "must": "[图上腿长] = [桌高] - [桌面厚]",
+          "say": "图上腿长是{[图上腿长]}，桌高减桌面厚对不上，不能给数"
+         }
+        ],
+        "drawn": {
+         "件": "桌腿",
+         "长": "图上腿长",
+         "算": "桌腿长"
+        }
+       },
+       {
+        "name": "图上腿长",
+        "value": [
+         {
+          "read": "图上腿长"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "each": "孔",
+        "rows": [
+         {
+          "name": "孔距{k}",
+          "value": [
+           {
+            "expr": "[值]"
+           }
+          ],
+          "from": [
+           "B3"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "孔距合计",
+        "value": [
+         {
+          "expr": "0",
+          "add": {
+           "each": "孔",
+           "terms": [
+            "[孔距{k}]"
+           ]
+          }
+         }
+        ],
+        "from": [
+         "B3"
+        ]
+       }
+      ],
+      "caption": "head"
+     },
+     {
+      "id": "list",
+      "name": "下料单",
+      "as": "单",
+      "value": "数量",
+      "row_id": "p",
+      "links": {
+       "字": {
+        "in": "规格文字",
+        "called": [
+         "件名"
+        ],
+        "by": [
+         {
+          "same": "{@who}"
+         }
+        ],
+        "usable": {
+         "state": "read"
+        }
+       },
+       "装进": {
+        "in": "入参.装箱",
+        "at": "/*/装",
+        "called": [
+         "字"
+        ],
+        "by": [
+         {
+          "same": "{@name}"
+         },
+         {
+          "same": "各{@name}"
+         }
+        ]
+       }
+      },
+      "columns": [
+       {
+        "title": "序号",
+        "fill": [
+         {
+          "index": 1
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "名称",
+        "fill": [
+         {
+          "text": "{@name}"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "图号",
+        "fill": [
+         {
+          "pick": "件.drawing_no"
+         },
+         {
+          "blank": "件表这一行没有图号"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "规格",
+        "type": "text",
+        "fill": [
+         {
+          "pick": "字.尺寸"
+         },
+         {
+          "blank": "no_text"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "数量",
+        "fill": "@count",
+        "type": "number"
+       },
+       {
+        "title": "备注",
+        "collect": "notes"
+       },
+       {
+        "title": "缺数原因",
+        "collect": "reasons"
+       }
+      ],
+      "rows": [
+       {
+        "each": "件",
+        "rows": [
+         {
+          "name": "{件.name}",
+          "who": "{件.name}",
+          "count": [
+           {
+            "pick": "件.count"
+           }
+          ],
+          "from": [
+           "B4"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "脚垫",
+        "when": {
+         "组.件": "有"
+        },
+        "who": "脚垫",
+        "count": [
+         {
+          "expr": "[单.桌腿] / [单.桌腿] * [定.每张桌子脚垫数]"
+         }
+        ],
+        "basis": "企业约定：每条腿 1 个",
+        "from": [
+         "B2/②"
+        ]
+       }
+      ],
+      "caption": "head",
+      "order": "装进",
+      "notes": [
+       {
+        "if": {
+         "入参.装箱": "有",
+         "装进": "没有"
+        },
+        "say": "loose",
+        "from": [
+         "B6"
+        ]
+       }
+      ],
+      "issues": [
+       {
+        "if": {
+         "入参.装箱": "有",
+         "装进": "没有"
+        },
+        "say": "loose",
+        "source": "B6",
+        "from": [
+         "B6"
+        ]
+       },
+       {
+        "if": {
+         "装进": "不止一条"
+        },
+        "say": "任务把这一件装进了不止一箱",
+        "source": "B6",
+        "from": [
+         "B6"
+        ]
+       }
+      ]
+     },
+     {
+      "each": "装箱",
+      "id": "box{k}",
+      "name": "{装箱.箱}",
+      "row_id": "x{k}r",
+      "caption": [
+       "{装箱.箱}装箱单；",
+       "head"
+      ],
+      "from": [
+       "B6"
+      ],
+      "columns": [
+       {
+        "title": "序号",
+        "fill": [
+         {
+          "index": 1
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "名称",
+        "fill": [
+         {
+          "copy": "名称"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "图号",
+        "fill": [
+         {
+          "copy": "图号"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "规格",
+        "type": "text",
+        "fill": [
+         {
+          "copy": "规格"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "数量",
+        "fill": [
+         {
+          "copy": "数量"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "备注",
+        "fill": [
+         {
+          "copy": "备注"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "缺数原因",
+        "fill": [
+         {
+          "copy": "缺数原因"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       }
+      ],
+      "rows": [
+       {
+        "take": "list",
+        "by": "装进",
+        "from": [
+         "B7"
+        ]
+       }
+      ]
+     },
+     {
+      "id": "issues",
+      "name": "问题表",
+      "row_id": "q",
+      "columns": [
+       {
+        "title": "问题",
+        "fill": [
+         {
+          "text": "{@say}"
+         }
+        ]
+       },
+       {
+        "title": "涉及的行",
+        "fill": [
+         {
+          "text": "{@where}"
+         }
+        ]
+       },
+       {
+        "title": "依据",
+        "fill": [
+         {
+          "if": {
+           "@detail": "有"
+          },
+          "text": "{@source}：{@detail}"
+         },
+         {
+          "text": "{@source}"
+         }
+        ]
+       }
+      ],
+      "rows": [
+       {
+        "collect": "issues"
+       },
+       {
+        "each": "没落行的字",
+        "rows": [
+         {
+          "say": "图上有‘{没落行的字.text}’，清单里没有对应的行",
+          "where": "下料单",
+          "source": "B5",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "没用到的件",
+        "rows": [
+         {
+          "say": "图上数出 {[数]} 个件，清单里没有对应的行",
+          "where": "下料单",
+          "source": "B5",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "要对照的",
+        "rows": [
+         {
+          "when": {
+           "[@长]": "有"
+          },
+          "say": "{@件}图上画的长和算出来的对照",
+          "where": "下料单/{@件}",
+          "source": "{@条文}",
+          "detail": "图上{[@长]}，算出来{[@算]?定不下来}",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "没装的名字",
+        "rows": [
+         {
+          "say": "任务点名要装箱的件，下料单里没有",
+          "where": "下料单",
+          "source": "B7",
+          "detail": "‘{没装的名字.字}’",
+          "from": [
+           "B7"
+          ]
+         }
+        ]
+       }
+      ],
+      "caption": "head"
+     }
+    ]
+   },
+   "package": "desk-cutting-list",
+   "version": "1.0.0",
+   "sources": [
+    {
+     "name": "读数",
+     "block": [
+      {
+       "$id": "r1",
+       "name": "桌高",
+       "how": "桌高.a",
+       "state": "read",
+       "where": "主视图 1 处",
+       "value": 750
+      },
+      {
+       "$id": "r2",
+       "name": "桌面厚",
+       "how": "桌面厚.a",
+       "state": "empty",
+       "where": "图纸主视图上没有标桌面的厚度",
+       "value": null
+      },
+      {
+       "$id": "r3",
+       "name": "图上腿长",
+       "how": "图上腿长.a",
+       "state": "read",
+       "where": "主视图 4 处",
+       "value": 725
+      },
+      {
+       "$id": "r4",
+       "name": "孔距#1 值",
+       "how": "孔距.a",
+       "state": "read",
+       "where": "主视图 2 处",
+       "value": 32
+      },
+      {
+       "$id": "r5",
+       "name": "孔距#2 值",
+       "how": "孔距.a",
+       "state": "read",
+       "where": "主视图 1 处",
+       "value": 64.5
+      },
+      {
+       "$id": "r6",
+       "name": "图上件#1 数",
+       "how": "图上件.a",
+       "state": "read",
+       "where": "主视图 2 处",
+       "value": 2
+      }
+     ]
+    },
+    {
+     "name": "规格文字",
+     "block": [
+      {
+       "$id": "s1",
+       "text": "桌腿 50*50*2",
+       "state": "read",
+       "件名": "桌腿",
+       "尺寸": "50*50*2"
+      },
+      {
+       "$id": "s2",
+       "text": "抽屉滑轨 450",
+       "state": "read",
+       "件名": "抽屉滑轨",
+       "尺寸": "450"
+      }
+     ]
+    },
+    {
+     "name": "件表",
+     "block": [
+      {
+       "$id": "p1",
+       "name": "桌腿",
+       "state": "matched",
+       "count": 4,
+       "drawing_no": "SZ-01"
+      },
+      {
+       "$id": "p2",
+       "name": "横档",
+       "state": "matched",
+       "count": 2,
+       "drawing_no": null
+      },
+      {
+       "$id": "p3",
+       "name": "块7",
+       "state": "unmatched",
+       "count": 9,
+       "drawing_no": null
+      }
+     ]
+    }
+   ],
+   "without": [],
+   "given": [
+    {
+     "name": "订单号",
+     "value": "DD-7"
+    },
+    {
+     "name": "装箱",
+     "value": [
+      {
+       "箱": "A箱",
+       "装": [
+        "桌腿"
+       ]
+      },
+      {
+       "箱": "B箱",
+       "装": [
+        "横档",
+        "脚垫"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "expect": {
+   "unused[0].items": [
+    "图上件#1 数"
+   ],
+   "unused[1].items": [
+    "/1"
+   ],
+   "sheets[5].parts[0][0].问题": "图上有‘抽屉滑轨 450’，清单里没有对应的行"
+  }
+ },
+ {
+  "id": "f_boxes",
+  "note": "照任务分几张表，次序照原话，没点到的写进备注",
+  "tool": "table.fill",
+  "payload": {
+   "plan": {
+    "format": 2,
+    "title": "书桌{入参.订单号?}下料单",
+    "given": {
+     "订单号": {
+      "about": "任务原话里的订单号，照原样写；没有写的给空",
+      "from": [
+       "B1"
+      ]
+     },
+     "装箱": {
+      "about": "任务原话说了怎么装箱的，一箱一条，次序照原话；没有说的写空",
+      "from": [
+       "B6"
+      ],
+      "each": {
+       "箱": "箱子的名字，照原话",
+       "装": [
+        "装进这一箱的件，照原话的先后，一件一个"
+       ]
+      }
+     }
+    },
+    "readings": "读数",
+    "sources": {
+     "读数": {
+      "as": "图上读的",
+      "tool": "drawq.query",
+      "at": "/readings/rows",
+      "name": "name",
+      "value": "value",
+      "why": "where",
+      "id": "$id"
+     },
+     "规格文字": {
+      "as": "图上读的",
+      "tool": "drawq.spec",
+      "at": "/spec"
+     },
+     "件表": {
+      "as": "图上认的",
+      "tool": "stdlib.parts",
+      "at": "/parts"
+     }
+    },
+    "constants": [
+     {
+      "name": "桌面厚",
+      "value": 25,
+      "basis": "企业约定",
+      "about": "图上没标桌面厚才用",
+      "from": [
+       "B2/①"
+      ]
+     },
+     {
+      "name": "每张桌子脚垫数",
+      "value": 4,
+      "basis": "企业约定",
+      "from": [
+       "B2/②"
+      ]
+     }
+    ],
+    "groups": {
+     "件": {
+      "in": "件表",
+      "only": {
+       "件.state": "matched"
+      }
+     },
+     "孔": {
+      "rows": "孔距#{k} {cell}",
+      "must": "值"
+     },
+     "没落行的字": {
+      "in": "规格文字",
+      "unused": true
+     },
+     "没用到的件": {
+      "rows": "图上件#{k} {cell}",
+      "must": "数",
+      "unused": true
+     },
+     "要对照的": {
+      "table": "calc",
+      "has": "drawn"
+     },
+     "装箱": {
+      "in": "入参.装箱"
+     },
+     "没装的名字": {
+      "in": "入参.装箱",
+      "at": "/*/装",
+      "unused": true
+     }
+    },
+    "words": {
+     "reason": "{格}空：{原因}",
+     "no_reason": "没有写原因",
+     "no_row": "‘{名}’这一行没有出",
+     "sep": "；",
+     "and": "、",
+     "no_text": "图上没有写‘{@who}’的规格",
+     "head": "订单号：{入参.订单号?}",
+     "loose": "任务没有说装进哪一箱"
+    },
+    "tables": [
+     {
+      "id": "readings",
+      "name": "读数表",
+      "columns": [
+       {
+        "key": "name",
+        "title": "量名"
+       },
+       {
+        "key": "how",
+        "title": "读法"
+       },
+       {
+        "key": "state",
+        "title": "来历"
+       },
+       {
+        "key": "where",
+        "title": "出处"
+       },
+       {
+        "key": "value",
+        "title": "读数"
+       }
+      ],
+      "rows": {
+       "ref": "读数"
+      },
+      "caption": "head"
+     },
+     {
+      "id": "calc",
+      "name": "推算",
+      "as": "",
+      "value": "值",
+      "row_id": "f",
+      "columns": [
+       {
+        "title": "项名",
+        "fill": [
+         {
+          "text": "{@name}"
+         }
+        ]
+       },
+       {
+        "title": "值",
+        "fill": "@value"
+       },
+       {
+        "title": "缺数原因",
+        "collect": "reasons"
+       }
+      ],
+      "rows": [
+       {
+        "name": "桌高",
+        "value": [
+         {
+          "read": "桌高"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "name": "桌面厚",
+        "value": [
+         {
+          "read": "桌面厚"
+         },
+         {
+          "expr": "[定.桌面厚]"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "name": "桌腿长",
+        "value": [
+         {
+          "if": {
+           "[桌面厚]": "有"
+          },
+          "expr": "[桌高] - [桌面厚]"
+         },
+         {
+          "expr": "[桌高] - [定.桌面厚]"
+         }
+        ],
+        "from": [
+         "B2"
+        ],
+        "agree": [
+         {
+          "must": "[图上腿长] = [桌高] - [桌面厚]",
+          "say": "图上腿长是{[图上腿长]}，桌高减桌面厚对不上，不能给数"
+         }
+        ],
+        "drawn": {
+         "件": "桌腿",
+         "长": "图上腿长",
+         "算": "桌腿长"
+        }
+       },
+       {
+        "name": "图上腿长",
+        "value": [
+         {
+          "read": "图上腿长"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "each": "孔",
+        "rows": [
+         {
+          "name": "孔距{k}",
+          "value": [
+           {
+            "expr": "[值]"
+           }
+          ],
+          "from": [
+           "B3"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "孔距合计",
+        "value": [
+         {
+          "expr": "0",
+          "add": {
+           "each": "孔",
+           "terms": [
+            "[孔距{k}]"
+           ]
+          }
+         }
+        ],
+        "from": [
+         "B3"
+        ]
+       }
+      ],
+      "caption": "head"
+     },
+     {
+      "id": "list",
+      "name": "下料单",
+      "as": "单",
+      "value": "数量",
+      "row_id": "p",
+      "links": {
+       "字": {
+        "in": "规格文字",
+        "called": [
+         "件名"
+        ],
+        "by": [
+         {
+          "same": "{@who}"
+         }
+        ],
+        "usable": {
+         "state": "read"
+        }
+       },
+       "装进": {
+        "in": "入参.装箱",
+        "at": "/*/装",
+        "called": [
+         "字"
+        ],
+        "by": [
+         {
+          "same": "{@name}"
+         },
+         {
+          "same": "各{@name}"
+         }
+        ]
+       }
+      },
+      "columns": [
+       {
+        "title": "序号",
+        "fill": [
+         {
+          "index": 1
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "名称",
+        "fill": [
+         {
+          "text": "{@name}"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "图号",
+        "fill": [
+         {
+          "pick": "件.drawing_no"
+         },
+         {
+          "blank": "件表这一行没有图号"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "规格",
+        "type": "text",
+        "fill": [
+         {
+          "pick": "字.尺寸"
+         },
+         {
+          "blank": "no_text"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "数量",
+        "fill": "@count",
+        "type": "number"
+       },
+       {
+        "title": "备注",
+        "collect": "notes"
+       },
+       {
+        "title": "缺数原因",
+        "collect": "reasons"
+       }
+      ],
+      "rows": [
+       {
+        "each": "件",
+        "rows": [
+         {
+          "name": "{件.name}",
+          "who": "{件.name}",
+          "count": [
+           {
+            "pick": "件.count"
+           }
+          ],
+          "from": [
+           "B4"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "脚垫",
+        "when": {
+         "组.件": "有"
+        },
+        "who": "脚垫",
+        "count": [
+         {
+          "expr": "[单.桌腿] / [单.桌腿] * [定.每张桌子脚垫数]"
+         }
+        ],
+        "basis": "企业约定：每条腿 1 个",
+        "from": [
+         "B2/②"
+        ]
+       }
+      ],
+      "caption": "head",
+      "order": "装进",
+      "notes": [
+       {
+        "if": {
+         "入参.装箱": "有",
+         "装进": "没有"
+        },
+        "say": "loose",
+        "from": [
+         "B6"
+        ]
+       }
+      ],
+      "issues": [
+       {
+        "if": {
+         "入参.装箱": "有",
+         "装进": "没有"
+        },
+        "say": "loose",
+        "source": "B6",
+        "from": [
+         "B6"
+        ]
+       },
+       {
+        "if": {
+         "装进": "不止一条"
+        },
+        "say": "任务把这一件装进了不止一箱",
+        "source": "B6",
+        "from": [
+         "B6"
+        ]
+       }
+      ]
+     },
+     {
+      "each": "装箱",
+      "id": "box{k}",
+      "name": "{装箱.箱}",
+      "row_id": "x{k}r",
+      "caption": [
+       "{装箱.箱}装箱单；",
+       "head"
+      ],
+      "from": [
+       "B6"
+      ],
+      "columns": [
+       {
+        "title": "序号",
+        "fill": [
+         {
+          "index": 1
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "名称",
+        "fill": [
+         {
+          "copy": "名称"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "图号",
+        "fill": [
+         {
+          "copy": "图号"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "规格",
+        "type": "text",
+        "fill": [
+         {
+          "copy": "规格"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "数量",
+        "fill": [
+         {
+          "copy": "数量"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "备注",
+        "fill": [
+         {
+          "copy": "备注"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "缺数原因",
+        "fill": [
+         {
+          "copy": "缺数原因"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       }
+      ],
+      "rows": [
+       {
+        "take": "list",
+        "by": "装进",
+        "from": [
+         "B7"
+        ]
+       }
+      ]
+     },
+     {
+      "id": "issues",
+      "name": "问题表",
+      "row_id": "q",
+      "columns": [
+       {
+        "title": "问题",
+        "fill": [
+         {
+          "text": "{@say}"
+         }
+        ]
+       },
+       {
+        "title": "涉及的行",
+        "fill": [
+         {
+          "text": "{@where}"
+         }
+        ]
+       },
+       {
+        "title": "依据",
+        "fill": [
+         {
+          "if": {
+           "@detail": "有"
+          },
+          "text": "{@source}：{@detail}"
+         },
+         {
+          "text": "{@source}"
+         }
+        ]
+       }
+      ],
+      "rows": [
+       {
+        "collect": "issues"
+       },
+       {
+        "each": "没落行的字",
+        "rows": [
+         {
+          "say": "图上有‘{没落行的字.text}’，清单里没有对应的行",
+          "where": "下料单",
+          "source": "B5",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "没用到的件",
+        "rows": [
+         {
+          "say": "图上数出 {[数]} 个件，清单里没有对应的行",
+          "where": "下料单",
+          "source": "B5",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "要对照的",
+        "rows": [
+         {
+          "when": {
+           "[@长]": "有"
+          },
+          "say": "{@件}图上画的长和算出来的对照",
+          "where": "下料单/{@件}",
+          "source": "{@条文}",
+          "detail": "图上{[@长]}，算出来{[@算]?定不下来}",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "没装的名字",
+        "rows": [
+         {
+          "say": "任务点名要装箱的件，下料单里没有",
+          "where": "下料单",
+          "source": "B7",
+          "detail": "‘{没装的名字.字}’",
+          "from": [
+           "B7"
+          ]
+         }
+        ]
+       }
+      ],
+      "caption": "head"
+     }
+    ]
+   },
+   "package": "desk-cutting-list",
+   "version": "1.0.0",
+   "sources": [
+    {
+     "name": "读数",
+     "block": [
+      {
+       "$id": "r1",
+       "name": "桌高",
+       "how": "桌高.a",
+       "state": "read",
+       "where": "主视图 1 处",
+       "value": 750
+      },
+      {
+       "$id": "r2",
+       "name": "桌面厚",
+       "how": "桌面厚.a",
+       "state": "empty",
+       "where": "图纸主视图上没有标桌面的厚度",
+       "value": null
+      },
+      {
+       "$id": "r3",
+       "name": "图上腿长",
+       "how": "图上腿长.a",
+       "state": "read",
+       "where": "主视图 4 处",
+       "value": 725
+      },
+      {
+       "$id": "r4",
+       "name": "孔距#1 值",
+       "how": "孔距.a",
+       "state": "read",
+       "where": "主视图 2 处",
+       "value": 32
+      },
+      {
+       "$id": "r5",
+       "name": "孔距#2 值",
+       "how": "孔距.a",
+       "state": "read",
+       "where": "主视图 1 处",
+       "value": 64.5
+      },
+      {
+       "$id": "r6",
+       "name": "图上件#1 数",
+       "how": "图上件.a",
+       "state": "read",
+       "where": "主视图 2 处",
+       "value": 2
+      }
+     ]
+    },
+    {
+     "name": "规格文字",
+     "block": [
+      {
+       "$id": "s1",
+       "text": "桌腿 50*50*2",
+       "state": "read",
+       "件名": "桌腿",
+       "尺寸": "50*50*2"
+      },
+      {
+       "$id": "s2",
+       "text": "抽屉滑轨 450",
+       "state": "read",
+       "件名": "抽屉滑轨",
+       "尺寸": "450"
+      }
+     ]
+    },
+    {
+     "name": "件表",
+     "block": [
+      {
+       "$id": "p1",
+       "name": "桌腿",
+       "state": "matched",
+       "count": 4,
+       "drawing_no": "SZ-01"
+      },
+      {
+       "$id": "p2",
+       "name": "横档",
+       "state": "matched",
+       "count": 2,
+       "drawing_no": null
+      },
+      {
+       "$id": "p3",
+       "name": "块7",
+       "state": "unmatched",
+       "count": 9,
+       "drawing_no": null
+      }
+     ]
+    }
+   ],
+   "without": [],
+   "given": [
+    {
+     "name": "订单号",
+     "value": "DD-7"
+    },
+    {
+     "name": "装箱",
+     "value": [
+      {
+       "箱": "甲",
+       "装": [
+        "脚垫",
+        "桌腿"
+       ]
+      },
+      {
+       "箱": "乙",
+       "装": []
+      }
+     ]
+    }
+   ]
+  },
+  "expect": {
+   "sheets[3].name": "甲",
+   "sheets[3].rows": 2,
+   "sheets[4].rows": 0,
+   "sheets[2].parts[0][0].名称": "脚垫",
+   "sheets[2].parts[0][2].备注": "任务没有说装进哪一箱"
+  }
+ },
+ {
+  "id": "f_missing_source",
+  "note": "少给一份材料，拒收",
+  "tool": "table.fill",
+  "payload": {
+   "plan": {
+    "format": 2,
+    "title": "书桌{入参.订单号?}下料单",
+    "given": {
+     "订单号": {
+      "about": "任务原话里的订单号，照原样写；没有写的给空",
+      "from": [
+       "B1"
+      ]
+     },
+     "装箱": {
+      "about": "任务原话说了怎么装箱的，一箱一条，次序照原话；没有说的写空",
+      "from": [
+       "B6"
+      ],
+      "each": {
+       "箱": "箱子的名字，照原话",
+       "装": [
+        "装进这一箱的件，照原话的先后，一件一个"
+       ]
+      }
+     }
+    },
+    "readings": "读数",
+    "sources": {
+     "读数": {
+      "as": "图上读的",
+      "tool": "drawq.query",
+      "at": "/readings/rows",
+      "name": "name",
+      "value": "value",
+      "why": "where",
+      "id": "$id"
+     },
+     "规格文字": {
+      "as": "图上读的",
+      "tool": "drawq.spec",
+      "at": "/spec"
+     },
+     "件表": {
+      "as": "图上认的",
+      "tool": "stdlib.parts",
+      "at": "/parts"
+     }
+    },
+    "constants": [
+     {
+      "name": "桌面厚",
+      "value": 25,
+      "basis": "企业约定",
+      "about": "图上没标桌面厚才用",
+      "from": [
+       "B2/①"
+      ]
+     },
+     {
+      "name": "每张桌子脚垫数",
+      "value": 4,
+      "basis": "企业约定",
+      "from": [
+       "B2/②"
+      ]
+     }
+    ],
+    "groups": {
+     "件": {
+      "in": "件表",
+      "only": {
+       "件.state": "matched"
+      }
+     },
+     "孔": {
+      "rows": "孔距#{k} {cell}",
+      "must": "值"
+     },
+     "没落行的字": {
+      "in": "规格文字",
+      "unused": true
+     },
+     "没用到的件": {
+      "rows": "图上件#{k} {cell}",
+      "must": "数",
+      "unused": true
+     },
+     "要对照的": {
+      "table": "calc",
+      "has": "drawn"
+     },
+     "装箱": {
+      "in": "入参.装箱"
+     },
+     "没装的名字": {
+      "in": "入参.装箱",
+      "at": "/*/装",
+      "unused": true
+     }
+    },
+    "words": {
+     "reason": "{格}空：{原因}",
+     "no_reason": "没有写原因",
+     "no_row": "‘{名}’这一行没有出",
+     "sep": "；",
+     "and": "、",
+     "no_text": "图上没有写‘{@who}’的规格",
+     "head": "订单号：{入参.订单号?}",
+     "loose": "任务没有说装进哪一箱"
+    },
+    "tables": [
+     {
+      "id": "readings",
+      "name": "读数表",
+      "columns": [
+       {
+        "key": "name",
+        "title": "量名"
+       },
+       {
+        "key": "how",
+        "title": "读法"
+       },
+       {
+        "key": "state",
+        "title": "来历"
+       },
+       {
+        "key": "where",
+        "title": "出处"
+       },
+       {
+        "key": "value",
+        "title": "读数"
+       }
+      ],
+      "rows": {
+       "ref": "读数"
+      },
+      "caption": "head"
+     },
+     {
+      "id": "calc",
+      "name": "推算",
+      "as": "",
+      "value": "值",
+      "row_id": "f",
+      "columns": [
+       {
+        "title": "项名",
+        "fill": [
+         {
+          "text": "{@name}"
+         }
+        ]
+       },
+       {
+        "title": "值",
+        "fill": "@value"
+       },
+       {
+        "title": "缺数原因",
+        "collect": "reasons"
+       }
+      ],
+      "rows": [
+       {
+        "name": "桌高",
+        "value": [
+         {
+          "read": "桌高"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "name": "桌面厚",
+        "value": [
+         {
+          "read": "桌面厚"
+         },
+         {
+          "expr": "[定.桌面厚]"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "name": "桌腿长",
+        "value": [
+         {
+          "if": {
+           "[桌面厚]": "有"
+          },
+          "expr": "[桌高] - [桌面厚]"
+         },
+         {
+          "expr": "[桌高] - [定.桌面厚]"
+         }
+        ],
+        "from": [
+         "B2"
+        ],
+        "agree": [
+         {
+          "must": "[图上腿长] = [桌高] - [桌面厚]",
+          "say": "图上腿长是{[图上腿长]}，桌高减桌面厚对不上，不能给数"
+         }
+        ],
+        "drawn": {
+         "件": "桌腿",
+         "长": "图上腿长",
+         "算": "桌腿长"
+        }
+       },
+       {
+        "name": "图上腿长",
+        "value": [
+         {
+          "read": "图上腿长"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "each": "孔",
+        "rows": [
+         {
+          "name": "孔距{k}",
+          "value": [
+           {
+            "expr": "[值]"
+           }
+          ],
+          "from": [
+           "B3"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "孔距合计",
+        "value": [
+         {
+          "expr": "0",
+          "add": {
+           "each": "孔",
+           "terms": [
+            "[孔距{k}]"
+           ]
+          }
+         }
+        ],
+        "from": [
+         "B3"
+        ]
+       }
+      ],
+      "caption": "head"
+     },
+     {
+      "id": "list",
+      "name": "下料单",
+      "as": "单",
+      "value": "数量",
+      "row_id": "p",
+      "links": {
+       "字": {
+        "in": "规格文字",
+        "called": [
+         "件名"
+        ],
+        "by": [
+         {
+          "same": "{@who}"
+         }
+        ],
+        "usable": {
+         "state": "read"
+        }
+       },
+       "装进": {
+        "in": "入参.装箱",
+        "at": "/*/装",
+        "called": [
+         "字"
+        ],
+        "by": [
+         {
+          "same": "{@name}"
+         },
+         {
+          "same": "各{@name}"
+         }
+        ]
+       }
+      },
+      "columns": [
+       {
+        "title": "序号",
+        "fill": [
+         {
+          "index": 1
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "名称",
+        "fill": [
+         {
+          "text": "{@name}"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "图号",
+        "fill": [
+         {
+          "pick": "件.drawing_no"
+         },
+         {
+          "blank": "件表这一行没有图号"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "规格",
+        "type": "text",
+        "fill": [
+         {
+          "pick": "字.尺寸"
+         },
+         {
+          "blank": "no_text"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "数量",
+        "fill": "@count",
+        "type": "number"
+       },
+       {
+        "title": "备注",
+        "collect": "notes"
+       },
+       {
+        "title": "缺数原因",
+        "collect": "reasons"
+       }
+      ],
+      "rows": [
+       {
+        "each": "件",
+        "rows": [
+         {
+          "name": "{件.name}",
+          "who": "{件.name}",
+          "count": [
+           {
+            "pick": "件.count"
+           }
+          ],
+          "from": [
+           "B4"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "脚垫",
+        "when": {
+         "组.件": "有"
+        },
+        "who": "脚垫",
+        "count": [
+         {
+          "expr": "[单.桌腿] / [单.桌腿] * [定.每张桌子脚垫数]"
+         }
+        ],
+        "basis": "企业约定：每条腿 1 个",
+        "from": [
+         "B2/②"
+        ]
+       }
+      ],
+      "caption": "head",
+      "order": "装进",
+      "notes": [
+       {
+        "if": {
+         "入参.装箱": "有",
+         "装进": "没有"
+        },
+        "say": "loose",
+        "from": [
+         "B6"
+        ]
+       }
+      ],
+      "issues": [
+       {
+        "if": {
+         "入参.装箱": "有",
+         "装进": "没有"
+        },
+        "say": "loose",
+        "source": "B6",
+        "from": [
+         "B6"
+        ]
+       },
+       {
+        "if": {
+         "装进": "不止一条"
+        },
+        "say": "任务把这一件装进了不止一箱",
+        "source": "B6",
+        "from": [
+         "B6"
+        ]
+       }
+      ]
+     },
+     {
+      "each": "装箱",
+      "id": "box{k}",
+      "name": "{装箱.箱}",
+      "row_id": "x{k}r",
+      "caption": [
+       "{装箱.箱}装箱单；",
+       "head"
+      ],
+      "from": [
+       "B6"
+      ],
+      "columns": [
+       {
+        "title": "序号",
+        "fill": [
+         {
+          "index": 1
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "名称",
+        "fill": [
+         {
+          "copy": "名称"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "图号",
+        "fill": [
+         {
+          "copy": "图号"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "规格",
+        "type": "text",
+        "fill": [
+         {
+          "copy": "规格"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "数量",
+        "fill": [
+         {
+          "copy": "数量"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "备注",
+        "fill": [
+         {
+          "copy": "备注"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "缺数原因",
+        "fill": [
+         {
+          "copy": "缺数原因"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       }
+      ],
+      "rows": [
+       {
+        "take": "list",
+        "by": "装进",
+        "from": [
+         "B7"
+        ]
+       }
+      ]
+     },
+     {
+      "id": "issues",
+      "name": "问题表",
+      "row_id": "q",
+      "columns": [
+       {
+        "title": "问题",
+        "fill": [
+         {
+          "text": "{@say}"
+         }
+        ]
+       },
+       {
+        "title": "涉及的行",
+        "fill": [
+         {
+          "text": "{@where}"
+         }
+        ]
+       },
+       {
+        "title": "依据",
+        "fill": [
+         {
+          "if": {
+           "@detail": "有"
+          },
+          "text": "{@source}：{@detail}"
+         },
+         {
+          "text": "{@source}"
+         }
+        ]
+       }
+      ],
+      "rows": [
+       {
+        "collect": "issues"
+       },
+       {
+        "each": "没落行的字",
+        "rows": [
+         {
+          "say": "图上有‘{没落行的字.text}’，清单里没有对应的行",
+          "where": "下料单",
+          "source": "B5",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "没用到的件",
+        "rows": [
+         {
+          "say": "图上数出 {[数]} 个件，清单里没有对应的行",
+          "where": "下料单",
+          "source": "B5",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "要对照的",
+        "rows": [
+         {
+          "when": {
+           "[@长]": "有"
+          },
+          "say": "{@件}图上画的长和算出来的对照",
+          "where": "下料单/{@件}",
+          "source": "{@条文}",
+          "detail": "图上{[@长]}，算出来{[@算]?定不下来}",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "没装的名字",
+        "rows": [
+         {
+          "say": "任务点名要装箱的件，下料单里没有",
+          "where": "下料单",
+          "source": "B7",
+          "detail": "‘{没装的名字.字}’",
+          "from": [
+           "B7"
+          ]
+         }
+        ]
+       }
+      ],
+      "caption": "head"
+     }
+    ]
+   },
+   "package": "desk-cutting-list",
+   "version": "1.0.0",
+   "sources": [
+    {
+     "name": "读数",
+     "block": [
+      {
+       "$id": "r1",
+       "name": "桌高",
+       "how": "桌高.a",
+       "state": "read",
+       "where": "主视图 1 处",
+       "value": 750
+      },
+      {
+       "$id": "r2",
+       "name": "桌面厚",
+       "how": "桌面厚.a",
+       "state": "empty",
+       "where": "图纸主视图上没有标桌面的厚度",
+       "value": null
+      },
+      {
+       "$id": "r3",
+       "name": "图上腿长",
+       "how": "图上腿长.a",
+       "state": "read",
+       "where": "主视图 4 处",
+       "value": 725
+      },
+      {
+       "$id": "r4",
+       "name": "孔距#1 值",
+       "how": "孔距.a",
+       "state": "read",
+       "where": "主视图 2 处",
+       "value": 32
+      },
+      {
+       "$id": "r5",
+       "name": "孔距#2 值",
+       "how": "孔距.a",
+       "state": "read",
+       "where": "主视图 1 处",
+       "value": 64.5
+      },
+      {
+       "$id": "r6",
+       "name": "图上件#1 数",
+       "how": "图上件.a",
+       "state": "read",
+       "where": "主视图 2 处",
+       "value": 2
+      }
+     ]
+    },
+    {
+     "name": "规格文字",
+     "block": [
+      {
+       "$id": "s1",
+       "text": "桌腿 50*50*2",
+       "state": "read",
+       "件名": "桌腿",
+       "尺寸": "50*50*2"
+      },
+      {
+       "$id": "s2",
+       "text": "抽屉滑轨 450",
+       "state": "read",
+       "件名": "抽屉滑轨",
+       "尺寸": "450"
+      }
+     ]
+    }
+   ],
+   "without": [],
+   "given": [
+    {
+     "name": "订单号",
+     "value": "DD-7"
+    },
+    {
+     "name": "装箱",
+     "value": [
+      {
+       "箱": "A箱",
+       "装": [
+        "桌腿"
+       ]
+      },
+      {
+       "箱": "B箱",
+       "装": [
+        "横档",
+        "脚垫"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "expect": {
+   "error.code": "BAD_INPUT",
+   "error.where": "sources"
+  }
+ },
+ {
+  "id": "f_bad_plan",
+  "note": "清单没过自查，拒收",
+  "tool": "table.fill",
+  "payload": {
+   "plan": {
+    "format": 2,
+    "title": "书桌{入参.订单号?}下料单",
+    "given": {
+     "订单号": {
+      "about": "任务原话里的订单号，照原样写；没有写的给空",
+      "from": [
+       "B1"
+      ]
+     },
+     "装箱": {
+      "about": "任务原话说了怎么装箱的，一箱一条，次序照原话；没有说的写空",
+      "from": [
+       "B6"
+      ],
+      "each": {
+       "箱": "箱子的名字，照原话",
+       "装": [
+        "装进这一箱的件，照原话的先后，一件一个"
+       ]
+      }
+     }
+    },
+    "readings": "读数",
+    "sources": {
+     "读数": {
+      "as": "图上读的",
+      "tool": "drawq.query",
+      "at": "/readings/rows",
+      "name": "name",
+      "value": "value",
+      "why": "where",
+      "id": "$id"
+     },
+     "规格文字": {
+      "as": "图上读的",
+      "tool": "drawq.spec",
+      "at": "/spec"
+     },
+     "件表": {
+      "as": "图上认的",
+      "tool": "stdlib.parts",
+      "at": "/parts"
+     }
+    },
+    "constants": [
+     {
+      "name": "桌面厚",
+      "value": 25,
+      "basis": "",
+      "about": "图上没标桌面厚才用",
+      "from": [
+       "B2/①"
+      ]
+     },
+     {
+      "name": "每张桌子脚垫数",
+      "value": 4,
+      "basis": "企业约定",
+      "from": [
+       "B2/②"
+      ]
+     }
+    ],
+    "groups": {
+     "件": {
+      "in": "件表",
+      "only": {
+       "件.state": "matched"
+      }
+     },
+     "孔": {
+      "rows": "孔距#{k} {cell}",
+      "must": "值"
+     },
+     "没落行的字": {
+      "in": "规格文字",
+      "unused": true
+     },
+     "没用到的件": {
+      "rows": "图上件#{k} {cell}",
+      "must": "数",
+      "unused": true
+     },
+     "要对照的": {
+      "table": "calc",
+      "has": "drawn"
+     },
+     "装箱": {
+      "in": "入参.装箱"
+     },
+     "没装的名字": {
+      "in": "入参.装箱",
+      "at": "/*/装",
+      "unused": true
+     }
+    },
+    "words": {
+     "reason": "{格}空：{原因}",
+     "no_reason": "没有写原因",
+     "no_row": "‘{名}’这一行没有出",
+     "sep": "；",
+     "and": "、",
+     "no_text": "图上没有写‘{@who}’的规格",
+     "head": "订单号：{入参.订单号?}",
+     "loose": "任务没有说装进哪一箱"
+    },
+    "tables": [
+     {
+      "id": "readings",
+      "name": "读数表",
+      "columns": [
+       {
+        "key": "name",
+        "title": "量名"
+       },
+       {
+        "key": "how",
+        "title": "读法"
+       },
+       {
+        "key": "state",
+        "title": "来历"
+       },
+       {
+        "key": "where",
+        "title": "出处"
+       },
+       {
+        "key": "value",
+        "title": "读数"
+       }
+      ],
+      "rows": {
+       "ref": "读数"
+      },
+      "caption": "head"
+     },
+     {
+      "id": "calc",
+      "name": "推算",
+      "as": "",
+      "value": "值",
+      "row_id": "f",
+      "columns": [
+       {
+        "title": "项名",
+        "fill": [
+         {
+          "text": "{@name}"
+         }
+        ]
+       },
+       {
+        "title": "值",
+        "fill": "@value"
+       },
+       {
+        "title": "缺数原因",
+        "collect": "reasons"
+       }
+      ],
+      "rows": [
+       {
+        "name": "桌高",
+        "value": [
+         {
+          "read": "桌高"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "name": "桌面厚",
+        "value": [
+         {
+          "read": "桌面厚"
+         },
+         {
+          "expr": "[定.桌面厚]"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "name": "桌腿长",
+        "value": [
+         {
+          "if": {
+           "[桌面厚]": "有"
+          },
+          "expr": "[桌高] - [桌面厚]"
+         },
+         {
+          "expr": "[桌高] - [定.桌面厚]"
+         }
+        ],
+        "from": [
+         "B2"
+        ],
+        "agree": [
+         {
+          "must": "[图上腿长] = [桌高] - [桌面厚]",
+          "say": "图上腿长是{[图上腿长]}，桌高减桌面厚对不上，不能给数"
+         }
+        ],
+        "drawn": {
+         "件": "桌腿",
+         "长": "图上腿长",
+         "算": "桌腿长"
+        }
+       },
+       {
+        "name": "图上腿长",
+        "value": [
+         {
+          "read": "图上腿长"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "each": "孔",
+        "rows": [
+         {
+          "name": "孔距{k}",
+          "value": [
+           {
+            "expr": "[值]"
+           }
+          ],
+          "from": [
+           "B3"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "孔距合计",
+        "value": [
+         {
+          "expr": "0",
+          "add": {
+           "each": "孔",
+           "terms": [
+            "[孔距{k}]"
+           ]
+          }
+         }
+        ],
+        "from": [
+         "B3"
+        ]
+       }
+      ],
+      "caption": "head"
+     },
+     {
+      "id": "list",
+      "name": "下料单",
+      "as": "单",
+      "value": "数量",
+      "row_id": "p",
+      "links": {
+       "字": {
+        "in": "规格文字",
+        "called": [
+         "件名"
+        ],
+        "by": [
+         {
+          "same": "{@who}"
+         }
+        ],
+        "usable": {
+         "state": "read"
+        }
+       },
+       "装进": {
+        "in": "入参.装箱",
+        "at": "/*/装",
+        "called": [
+         "字"
+        ],
+        "by": [
+         {
+          "same": "{@name}"
+         },
+         {
+          "same": "各{@name}"
+         }
+        ]
+       }
+      },
+      "columns": [
+       {
+        "title": "序号",
+        "fill": [
+         {
+          "index": 1
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "名称",
+        "fill": [
+         {
+          "text": "{@name}"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "图号",
+        "fill": [
+         {
+          "pick": "件.drawing_no"
+         },
+         {
+          "blank": "件表这一行没有图号"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "规格",
+        "type": "text",
+        "fill": [
+         {
+          "pick": "字.尺寸"
+         },
+         {
+          "blank": "no_text"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "数量",
+        "fill": "@count",
+        "type": "number"
+       },
+       {
+        "title": "备注",
+        "collect": "notes"
+       },
+       {
+        "title": "缺数原因",
+        "collect": "reasons"
+       }
+      ],
+      "rows": [
+       {
+        "each": "件",
+        "rows": [
+         {
+          "name": "{件.name}",
+          "who": "{件.name}",
+          "count": [
+           {
+            "pick": "件.count"
+           }
+          ],
+          "from": [
+           "B4"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "脚垫",
+        "when": {
+         "组.件": "有"
+        },
+        "who": "脚垫",
+        "count": [
+         {
+          "expr": "[单.桌腿] / [单.桌腿] * [定.每张桌子脚垫数]"
+         }
+        ],
+        "basis": "企业约定：每条腿 1 个",
+        "from": [
+         "B2/②"
+        ]
+       }
+      ],
+      "caption": "head",
+      "order": "装进",
+      "notes": [
+       {
+        "if": {
+         "入参.装箱": "有",
+         "装进": "没有"
+        },
+        "say": "loose",
+        "from": [
+         "B6"
+        ]
+       }
+      ],
+      "issues": [
+       {
+        "if": {
+         "入参.装箱": "有",
+         "装进": "没有"
+        },
+        "say": "loose",
+        "source": "B6",
+        "from": [
+         "B6"
+        ]
+       },
+       {
+        "if": {
+         "装进": "不止一条"
+        },
+        "say": "任务把这一件装进了不止一箱",
+        "source": "B6",
+        "from": [
+         "B6"
+        ]
+       }
+      ]
+     },
+     {
+      "each": "装箱",
+      "id": "box{k}",
+      "name": "{装箱.箱}",
+      "row_id": "x{k}r",
+      "caption": [
+       "{装箱.箱}装箱单；",
+       "head"
+      ],
+      "from": [
+       "B6"
+      ],
+      "columns": [
+       {
+        "title": "序号",
+        "fill": [
+         {
+          "index": 1
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "名称",
+        "fill": [
+         {
+          "copy": "名称"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "图号",
+        "fill": [
+         {
+          "copy": "图号"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "规格",
+        "type": "text",
+        "fill": [
+         {
+          "copy": "规格"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "数量",
+        "fill": [
+         {
+          "copy": "数量"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "备注",
+        "fill": [
+         {
+          "copy": "备注"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "缺数原因",
+        "fill": [
+         {
+          "copy": "缺数原因"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       }
+      ],
+      "rows": [
+       {
+        "take": "list",
+        "by": "装进",
+        "from": [
+         "B7"
+        ]
+       }
+      ]
+     },
+     {
+      "id": "issues",
+      "name": "问题表",
+      "row_id": "q",
+      "columns": [
+       {
+        "title": "问题",
+        "fill": [
+         {
+          "text": "{@say}"
+         }
+        ]
+       },
+       {
+        "title": "涉及的行",
+        "fill": [
+         {
+          "text": "{@where}"
+         }
+        ]
+       },
+       {
+        "title": "依据",
+        "fill": [
+         {
+          "if": {
+           "@detail": "有"
+          },
+          "text": "{@source}：{@detail}"
+         },
+         {
+          "text": "{@source}"
+         }
+        ]
+       }
+      ],
+      "rows": [
+       {
+        "collect": "issues"
+       },
+       {
+        "each": "没落行的字",
+        "rows": [
+         {
+          "say": "图上有‘{没落行的字.text}’，清单里没有对应的行",
+          "where": "下料单",
+          "source": "B5",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "没用到的件",
+        "rows": [
+         {
+          "say": "图上数出 {[数]} 个件，清单里没有对应的行",
+          "where": "下料单",
+          "source": "B5",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "要对照的",
+        "rows": [
+         {
+          "when": {
+           "[@长]": "有"
+          },
+          "say": "{@件}图上画的长和算出来的对照",
+          "where": "下料单/{@件}",
+          "source": "{@条文}",
+          "detail": "图上{[@长]}，算出来{[@算]?定不下来}",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "没装的名字",
+        "rows": [
+         {
+          "say": "任务点名要装箱的件，下料单里没有",
+          "where": "下料单",
+          "source": "B7",
+          "detail": "‘{没装的名字.字}’",
+          "from": [
+           "B7"
+          ]
+         }
+        ]
+       }
+      ],
+      "caption": "head"
+     }
+    ]
+   },
+   "package": "desk-cutting-list",
+   "version": "1.0.0",
+   "sources": [
+    {
+     "name": "读数",
+     "block": [
+      {
+       "$id": "r1",
+       "name": "桌高",
+       "how": "桌高.a",
+       "state": "read",
+       "where": "主视图 1 处",
+       "value": 750
+      },
+      {
+       "$id": "r2",
+       "name": "桌面厚",
+       "how": "桌面厚.a",
+       "state": "empty",
+       "where": "图纸主视图上没有标桌面的厚度",
+       "value": null
+      },
+      {
+       "$id": "r3",
+       "name": "图上腿长",
+       "how": "图上腿长.a",
+       "state": "read",
+       "where": "主视图 4 处",
+       "value": 725
+      },
+      {
+       "$id": "r4",
+       "name": "孔距#1 值",
+       "how": "孔距.a",
+       "state": "read",
+       "where": "主视图 2 处",
+       "value": 32
+      },
+      {
+       "$id": "r5",
+       "name": "孔距#2 值",
+       "how": "孔距.a",
+       "state": "read",
+       "where": "主视图 1 处",
+       "value": 64.5
+      },
+      {
+       "$id": "r6",
+       "name": "图上件#1 数",
+       "how": "图上件.a",
+       "state": "read",
+       "where": "主视图 2 处",
+       "value": 2
+      }
+     ]
+    },
+    {
+     "name": "规格文字",
+     "block": [
+      {
+       "$id": "s1",
+       "text": "桌腿 50*50*2",
+       "state": "read",
+       "件名": "桌腿",
+       "尺寸": "50*50*2"
+      },
+      {
+       "$id": "s2",
+       "text": "抽屉滑轨 450",
+       "state": "read",
+       "件名": "抽屉滑轨",
+       "尺寸": "450"
+      }
+     ]
+    },
+    {
+     "name": "件表",
+     "block": [
+      {
+       "$id": "p1",
+       "name": "桌腿",
+       "state": "matched",
+       "count": 4,
+       "drawing_no": "SZ-01"
+      },
+      {
+       "$id": "p2",
+       "name": "横档",
+       "state": "matched",
+       "count": 2,
+       "drawing_no": null
+      },
+      {
+       "$id": "p3",
+       "name": "块7",
+       "state": "unmatched",
+       "count": 9,
+       "drawing_no": null
+      }
+     ]
+    }
+   ],
+   "without": [],
+   "given": [
+    {
+     "name": "订单号",
+     "value": "DD-7"
+    },
+    {
+     "name": "装箱",
+     "value": [
+      {
+       "箱": "A箱",
+       "装": [
+        "桌腿"
+       ]
+      },
+      {
+       "箱": "B箱",
+       "装": [
+        "横档",
+        "脚垫"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "expect": {
+   "error.code": "BAD_INPUT",
+   "error.where": "plan"
+  }
+ },
+ {
+  "id": "f_same_name",
+  "note": "两行同名，拒收",
+  "tool": "table.fill",
+  "payload": {
+   "plan": {
+    "format": 2,
+    "title": "书桌{入参.订单号?}下料单",
+    "given": {
+     "订单号": {
+      "about": "任务原话里的订单号，照原样写；没有写的给空",
+      "from": [
+       "B1"
+      ]
+     },
+     "装箱": {
+      "about": "任务原话说了怎么装箱的，一箱一条，次序照原话；没有说的写空",
+      "from": [
+       "B6"
+      ],
+      "each": {
+       "箱": "箱子的名字，照原话",
+       "装": [
+        "装进这一箱的件，照原话的先后，一件一个"
+       ]
+      }
+     }
+    },
+    "readings": "读数",
+    "sources": {
+     "读数": {
+      "as": "图上读的",
+      "tool": "drawq.query",
+      "at": "/readings/rows",
+      "name": "name",
+      "value": "value",
+      "why": "where",
+      "id": "$id"
+     },
+     "规格文字": {
+      "as": "图上读的",
+      "tool": "drawq.spec",
+      "at": "/spec"
+     },
+     "件表": {
+      "as": "图上认的",
+      "tool": "stdlib.parts",
+      "at": "/parts"
+     }
+    },
+    "constants": [
+     {
+      "name": "桌面厚",
+      "value": 25,
+      "basis": "企业约定",
+      "about": "图上没标桌面厚才用",
+      "from": [
+       "B2/①"
+      ]
+     },
+     {
+      "name": "每张桌子脚垫数",
+      "value": 4,
+      "basis": "企业约定",
+      "from": [
+       "B2/②"
+      ]
+     }
+    ],
+    "groups": {
+     "件": {
+      "in": "件表",
+      "only": {
+       "件.state": "matched"
+      }
+     },
+     "孔": {
+      "rows": "孔距#{k} {cell}",
+      "must": "值"
+     },
+     "没落行的字": {
+      "in": "规格文字",
+      "unused": true
+     },
+     "没用到的件": {
+      "rows": "图上件#{k} {cell}",
+      "must": "数",
+      "unused": true
+     },
+     "要对照的": {
+      "table": "calc",
+      "has": "drawn"
+     },
+     "装箱": {
+      "in": "入参.装箱"
+     },
+     "没装的名字": {
+      "in": "入参.装箱",
+      "at": "/*/装",
+      "unused": true
+     }
+    },
+    "words": {
+     "reason": "{格}空：{原因}",
+     "no_reason": "没有写原因",
+     "no_row": "‘{名}’这一行没有出",
+     "sep": "；",
+     "and": "、",
+     "no_text": "图上没有写‘{@who}’的规格",
+     "head": "订单号：{入参.订单号?}",
+     "loose": "任务没有说装进哪一箱"
+    },
+    "tables": [
+     {
+      "id": "readings",
+      "name": "读数表",
+      "columns": [
+       {
+        "key": "name",
+        "title": "量名"
+       },
+       {
+        "key": "how",
+        "title": "读法"
+       },
+       {
+        "key": "state",
+        "title": "来历"
+       },
+       {
+        "key": "where",
+        "title": "出处"
+       },
+       {
+        "key": "value",
+        "title": "读数"
+       }
+      ],
+      "rows": {
+       "ref": "读数"
+      },
+      "caption": "head"
+     },
+     {
+      "id": "calc",
+      "name": "推算",
+      "as": "",
+      "value": "值",
+      "row_id": "f",
+      "columns": [
+       {
+        "title": "项名",
+        "fill": [
+         {
+          "text": "{@name}"
+         }
+        ]
+       },
+       {
+        "title": "值",
+        "fill": "@value"
+       },
+       {
+        "title": "缺数原因",
+        "collect": "reasons"
+       }
+      ],
+      "rows": [
+       {
+        "name": "桌高",
+        "value": [
+         {
+          "read": "桌高"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "name": "桌面厚",
+        "value": [
+         {
+          "read": "桌面厚"
+         },
+         {
+          "expr": "[定.桌面厚]"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "name": "桌腿长",
+        "value": [
+         {
+          "if": {
+           "[桌面厚]": "有"
+          },
+          "expr": "[桌高] - [桌面厚]"
+         },
+         {
+          "expr": "[桌高] - [定.桌面厚]"
+         }
+        ],
+        "from": [
+         "B2"
+        ],
+        "agree": [
+         {
+          "must": "[图上腿长] = [桌高] - [桌面厚]",
+          "say": "图上腿长是{[图上腿长]}，桌高减桌面厚对不上，不能给数"
+         }
+        ],
+        "drawn": {
+         "件": "桌腿",
+         "长": "图上腿长",
+         "算": "桌腿长"
+        }
+       },
+       {
+        "name": "图上腿长",
+        "value": [
+         {
+          "read": "图上腿长"
+         }
+        ],
+        "from": [
+         "B2"
+        ]
+       },
+       {
+        "each": "孔",
+        "rows": [
+         {
+          "name": "孔距{k}",
+          "value": [
+           {
+            "expr": "[值]"
+           }
+          ],
+          "from": [
+           "B3"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "孔距合计",
+        "value": [
+         {
+          "expr": "0",
+          "add": {
+           "each": "孔",
+           "terms": [
+            "[孔距{k}]"
+           ]
+          }
+         }
+        ],
+        "from": [
+         "B3"
+        ]
+       }
+      ],
+      "caption": "head"
+     },
+     {
+      "id": "list",
+      "name": "下料单",
+      "as": "单",
+      "value": "数量",
+      "row_id": "p",
+      "links": {
+       "字": {
+        "in": "规格文字",
+        "called": [
+         "件名"
+        ],
+        "by": [
+         {
+          "same": "{@who}"
+         }
+        ],
+        "usable": {
+         "state": "read"
+        }
+       },
+       "装进": {
+        "in": "入参.装箱",
+        "at": "/*/装",
+        "called": [
+         "字"
+        ],
+        "by": [
+         {
+          "same": "{@name}"
+         },
+         {
+          "same": "各{@name}"
+         }
+        ]
+       }
+      },
+      "columns": [
+       {
+        "title": "序号",
+        "fill": [
+         {
+          "index": 1
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "名称",
+        "fill": [
+         {
+          "text": "{@name}"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "图号",
+        "fill": [
+         {
+          "pick": "件.drawing_no"
+         },
+         {
+          "blank": "件表这一行没有图号"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "规格",
+        "type": "text",
+        "fill": [
+         {
+          "pick": "字.尺寸"
+         },
+         {
+          "blank": "no_text"
+         }
+        ],
+        "from": [
+         "B4"
+        ]
+       },
+       {
+        "title": "数量",
+        "fill": "@count",
+        "type": "number"
+       },
+       {
+        "title": "备注",
+        "collect": "notes"
+       },
+       {
+        "title": "缺数原因",
+        "collect": "reasons"
+       }
+      ],
+      "rows": [
+       {
+        "each": "件",
+        "rows": [
+         {
+          "name": "{件.name}",
+          "who": "{件.name}",
+          "count": [
+           {
+            "pick": "件.count"
+           }
+          ],
+          "from": [
+           "B4"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "脚垫",
+        "when": {
+         "组.件": "有"
+        },
+        "who": "脚垫",
+        "count": [
+         {
+          "expr": "[单.桌腿] / [单.桌腿] * [定.每张桌子脚垫数]"
+         }
+        ],
+        "basis": "企业约定：每条腿 1 个",
+        "from": [
+         "B2/②"
+        ]
+       }
+      ],
+      "caption": "head",
+      "order": "装进",
+      "notes": [
+       {
+        "if": {
+         "入参.装箱": "有",
+         "装进": "没有"
+        },
+        "say": "loose",
+        "from": [
+         "B6"
+        ]
+       }
+      ],
+      "issues": [
+       {
+        "if": {
+         "入参.装箱": "有",
+         "装进": "没有"
+        },
+        "say": "loose",
+        "source": "B6",
+        "from": [
+         "B6"
+        ]
+       },
+       {
+        "if": {
+         "装进": "不止一条"
+        },
+        "say": "任务把这一件装进了不止一箱",
+        "source": "B6",
+        "from": [
+         "B6"
+        ]
+       }
+      ]
+     },
+     {
+      "each": "装箱",
+      "id": "box{k}",
+      "name": "{装箱.箱}",
+      "row_id": "x{k}r",
+      "caption": [
+       "{装箱.箱}装箱单；",
+       "head"
+      ],
+      "from": [
+       "B6"
+      ],
+      "columns": [
+       {
+        "title": "序号",
+        "fill": [
+         {
+          "index": 1
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "名称",
+        "fill": [
+         {
+          "copy": "名称"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "图号",
+        "fill": [
+         {
+          "copy": "图号"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "规格",
+        "type": "text",
+        "fill": [
+         {
+          "copy": "规格"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "数量",
+        "fill": [
+         {
+          "copy": "数量"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "备注",
+        "fill": [
+         {
+          "copy": "备注"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       },
+       {
+        "title": "缺数原因",
+        "fill": [
+         {
+          "copy": "缺数原因"
+         }
+        ],
+        "from": [
+         "B7"
+        ]
+       }
+      ],
+      "rows": [
+       {
+        "take": "list",
+        "by": "装进",
+        "from": [
+         "B7"
+        ]
+       }
+      ]
+     },
+     {
+      "id": "issues",
+      "name": "问题表",
+      "row_id": "q",
+      "columns": [
+       {
+        "title": "问题",
+        "fill": [
+         {
+          "text": "{@say}"
+         }
+        ]
+       },
+       {
+        "title": "涉及的行",
+        "fill": [
+         {
+          "text": "{@where}"
+         }
+        ]
+       },
+       {
+        "title": "依据",
+        "fill": [
+         {
+          "if": {
+           "@detail": "有"
+          },
+          "text": "{@source}：{@detail}"
+         },
+         {
+          "text": "{@source}"
+         }
+        ]
+       }
+      ],
+      "rows": [
+       {
+        "collect": "issues"
+       },
+       {
+        "each": "没落行的字",
+        "rows": [
+         {
+          "say": "图上有‘{没落行的字.text}’，清单里没有对应的行",
+          "where": "下料单",
+          "source": "B5",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "没用到的件",
+        "rows": [
+         {
+          "say": "图上数出 {[数]} 个件，清单里没有对应的行",
+          "where": "下料单",
+          "source": "B5",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "要对照的",
+        "rows": [
+         {
+          "when": {
+           "[@长]": "有"
+          },
+          "say": "{@件}图上画的长和算出来的对照",
+          "where": "下料单/{@件}",
+          "source": "{@条文}",
+          "detail": "图上{[@长]}，算出来{[@算]?定不下来}",
+          "from": [
+           "B5"
+          ]
+         }
+        ]
+       },
+       {
+        "each": "没装的名字",
+        "rows": [
+         {
+          "say": "任务点名要装箱的件，下料单里没有",
+          "where": "下料单",
+          "source": "B7",
+          "detail": "‘{没装的名字.字}’",
+          "from": [
+           "B7"
+          ]
+         }
+        ]
+       }
+      ],
+      "caption": "head"
+     }
+    ]
+   },
+   "package": "desk-cutting-list",
+   "version": "1.0.0",
+   "sources": [
+    {
+     "name": "读数",
+     "block": [
+      {
+       "$id": "r1",
+       "name": "桌高",
+       "how": "桌高.a",
+       "state": "read",
+       "where": "主视图 1 处",
+       "value": 750
+      },
+      {
+       "$id": "r2",
+       "name": "桌面厚",
+       "how": "桌面厚.a",
+       "state": "empty",
+       "where": "图纸主视图上没有标桌面的厚度",
+       "value": null
+      },
+      {
+       "$id": "r3",
+       "name": "图上腿长",
+       "how": "图上腿长.a",
+       "state": "read",
+       "where": "主视图 4 处",
+       "value": 725
+      },
+      {
+       "$id": "r4",
+       "name": "孔距#1 值",
+       "how": "孔距.a",
+       "state": "read",
+       "where": "主视图 2 处",
+       "value": 32
+      },
+      {
+       "$id": "r5",
+       "name": "孔距#2 值",
+       "how": "孔距.a",
+       "state": "read",
+       "where": "主视图 1 处",
+       "value": 64.5
+      },
+      {
+       "$id": "r6",
+       "name": "图上件#1 数",
+       "how": "图上件.a",
+       "state": "read",
+       "where": "主视图 2 处",
+       "value": 2
+      }
+     ]
+    },
+    {
+     "name": "规格文字",
+     "block": [
+      {
+       "$id": "s1",
+       "text": "桌腿 50*50*2",
+       "state": "read",
+       "件名": "桌腿",
+       "尺寸": "50*50*2"
+      },
+      {
+       "$id": "s2",
+       "text": "抽屉滑轨 450",
+       "state": "read",
+       "件名": "抽屉滑轨",
+       "尺寸": "450"
+      }
+     ]
+    },
+    {
+     "name": "件表",
+     "block": [
+      {
+       "$id": "p1",
+       "name": "桌腿",
+       "state": "matched",
+       "count": 4,
+       "drawing_no": "SZ-01"
+      },
+      {
+       "$id": "p2",
+       "name": "桌腿",
+       "state": "matched",
+       "count": 2,
+       "drawing_no": null
+      },
+      {
+       "$id": "p3",
+       "name": "块7",
+       "state": "unmatched",
+       "count": 9,
+       "drawing_no": null
+      }
+     ]
+    }
+   ],
+   "without": [],
+   "given": [
+    {
+     "name": "订单号",
+     "value": "DD-7"
+    },
+    {
+     "name": "装箱",
+     "value": [
+      {
+       "箱": "A箱",
+       "装": [
+        "桌腿"
+       ]
+      },
+      {
+       "箱": "B箱",
+       "装": [
+        "横档",
+        "脚垫"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "expect": {
+   "error.code": "BAD_INPUT",
+   "error.where": "plan"
+  }
+ },
+ {
+  "id": "g_all",
+  "note": "一组表、一组行和五种新的核对，全过，两次一样",
+  "tool": "table.check",
+  "payload": {
+   "table": {
+    "title": "登记册",
+    "sheets": [
+     {
+      "id": "total",
+      "name": "总册",
+      "columns": [
+       {
+        "title": "序号",
+        "type": "integer"
+       },
+       {
+        "title": "书名"
+       },
+       {
+        "title": "编号"
+       },
+       {
+        "title": "册数",
+        "type": "number"
+       },
+       {
+        "title": "单价",
+        "type": "number"
+       },
+       {
+        "title": "金额",
+        "type": "number"
+       },
+       {
+        "title": "状态"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "茶经",
+        "A-1",
+        2,
+        10,
+        20,
+        "在架"
+       ],
+       [
+        2,
+        "水经注",
+        "A-2",
+        3,
+        1.5,
+        4.5,
+        "在架"
+       ],
+       [
+        3,
+        "山海经",
+        "A-3",
+        1,
+        8,
+        8,
+        "借出"
+       ]
+      ]
+     },
+     {
+      "id": "f1",
+      "name": "一楼",
+      "columns": [
+       {
+        "title": "序号",
+        "type": "integer"
+       },
+       {
+        "title": "书名"
+       },
+       {
+        "title": "编号"
+       },
+       {
+        "title": "册数",
+        "type": "number"
+       },
+       {
+        "title": "单价",
+        "type": "number"
+       },
+       {
+        "title": "金额",
+        "type": "number"
+       },
+       {
+        "title": "状态"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "茶经",
+        "A-1",
+        2,
+        10,
+        20,
+        "在架"
+       ],
+       [
+        2,
+        "水经注",
+        "A-2",
+        3,
+        1.5,
+        4.5,
+        "在架"
+       ]
+      ]
+     },
+     {
+      "id": "f2",
+      "name": "二楼",
+      "columns": [
+       {
+        "title": "序号",
+        "type": "integer"
+       },
+       {
+        "title": "书名"
+       },
+       {
+        "title": "编号"
+       },
+       {
+        "title": "册数",
+        "type": "number"
+       },
+       {
+        "title": "单价",
+        "type": "number"
+       },
+       {
+        "title": "金额",
+        "type": "number"
+       },
+       {
+        "title": "状态"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "山海经",
+        "A-3",
+        1,
+        8,
+        8,
+        "借出"
+       ]
+      ]
+     },
+     {
+      "id": "count",
+      "name": "清点",
+      "columns": [
+       {
+        "title": "项"
+       },
+       {
+        "title": "数",
+        "type": "number"
+       }
+      ],
+      "rows": [
+       [
+        "茶经的册数",
+        2
+       ],
+       [
+        "水经注的册数",
+        3
+       ]
+      ]
+     }
+    ]
+   },
+   "expect": "unique 编号 sheet=f*\nmatch 册数 sheet=total key=编号 against=f*\nrows min=1 sheet=* except=count\nrange 册数 min=1 int sheet=f*\nfilled 册数 min=3 sheet=total\nnumbered 序号 from=1 sheet=f*\noneof 状态 在架 借出 sheet=total\nrow 金额 = 册数 * 单价 tol=0.01 sheet=f*\norder 序号 书名 编号 册数 单价 金额 状态 only sheet=f*\nsheet_order total f* count only\ncell 一楼/…/册数 = 清点/…的册数/数"
+  },
+  "expect": {
+   "verdict": "pass",
+   "failed": [],
+   "summary": "适用的核对项都已满足",
+   "twice": true
+  }
+ },
+ {
+  "id": "g_unique",
+  "note": "两张分册重号",
+  "tool": "table.check",
+  "payload": {
+   "table": {
+    "title": "登记册",
+    "sheets": [
+     {
+      "id": "total",
+      "name": "总册",
+      "columns": [
+       {
+        "title": "序号",
+        "type": "integer"
+       },
+       {
+        "title": "书名"
+       },
+       {
+        "title": "编号"
+       },
+       {
+        "title": "册数",
+        "type": "number"
+       },
+       {
+        "title": "单价",
+        "type": "number"
+       },
+       {
+        "title": "金额",
+        "type": "number"
+       },
+       {
+        "title": "状态"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "茶经",
+        "A-1",
+        2,
+        10,
+        20,
+        "在架"
+       ],
+       [
+        2,
+        "水经注",
+        "A-2",
+        3,
+        1.5,
+        4.5,
+        "在架"
+       ],
+       [
+        3,
+        "山海经",
+        "A-3",
+        1,
+        8,
+        8,
+        "借出"
+       ]
+      ]
+     },
+     {
+      "id": "f1",
+      "name": "一楼",
+      "columns": [
+       {
+        "title": "序号",
+        "type": "integer"
+       },
+       {
+        "title": "书名"
+       },
+       {
+        "title": "编号"
+       },
+       {
+        "title": "册数",
+        "type": "number"
+       },
+       {
+        "title": "单价",
+        "type": "number"
+       },
+       {
+        "title": "金额",
+        "type": "number"
+       },
+       {
+        "title": "状态"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "茶经",
+        "A-1",
+        2,
+        10,
+        20,
+        "在架"
+       ],
+       [
+        2,
+        "水经注",
+        "A-2",
+        3,
+        1.5,
+        4.5,
+        "在架"
+       ]
+      ]
+     },
+     {
+      "id": "f2",
+      "name": "二楼",
+      "columns": [
+       {
+        "title": "序号",
+        "type": "integer"
+       },
+       {
+        "title": "书名"
+       },
+       {
+        "title": "编号"
+       },
+       {
+        "title": "册数",
+        "type": "number"
+       },
+       {
+        "title": "单价",
+        "type": "number"
+       },
+       {
+        "title": "金额",
+        "type": "number"
+       },
+       {
+        "title": "状态"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "山海经",
+        "A-1",
+        1,
+        8,
+        8,
+        "借出"
+       ]
+      ]
+     },
+     {
+      "id": "count",
+      "name": "清点",
+      "columns": [
+       {
+        "title": "项"
+       },
+       {
+        "title": "数",
+        "type": "number"
+       }
+      ],
+      "rows": [
+       [
+        "茶经的册数",
+        2
+       ],
+       [
+        "水经注的册数",
+        3
+       ]
+      ]
+     }
+    ]
+   },
+   "expect": "unique 编号 sheet=f*"
+  },
+  "expect": {
+   "failed": [
+    "核对项“unique 编号 sheet=f*”未满足：一楼!C2、二楼!C2"
+   ]
+  }
+ },
+ {
+  "id": "g_row",
+  "note": "一行的数和同一行的算式对不上",
+  "tool": "table.check",
+  "payload": {
+   "table": {
+    "title": "登记册",
+    "sheets": [
+     {
+      "id": "total",
+      "name": "总册",
+      "columns": [
+       {
+        "title": "序号",
+        "type": "integer"
+       },
+       {
+        "title": "书名"
+       },
+       {
+        "title": "编号"
+       },
+       {
+        "title": "册数",
+        "type": "number"
+       },
+       {
+        "title": "单价",
+        "type": "number"
+       },
+       {
+        "title": "金额",
+        "type": "number"
+       },
+       {
+        "title": "状态"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "茶经",
+        "A-1",
+        2,
+        10,
+        20,
+        "在架"
+       ],
+       [
+        2,
+        "水经注",
+        "A-2",
+        3,
+        1.5,
+        4.5,
+        "在架"
+       ],
+       [
+        3,
+        "山海经",
+        "A-3",
+        1,
+        8,
+        8,
+        "借出"
+       ]
+      ]
+     },
+     {
+      "id": "f1",
+      "name": "一楼",
+      "columns": [
+       {
+        "title": "序号",
+        "type": "integer"
+       },
+       {
+        "title": "书名"
+       },
+       {
+        "title": "编号"
+       },
+       {
+        "title": "册数",
+        "type": "number"
+       },
+       {
+        "title": "单价",
+        "type": "number"
+       },
+       {
+        "title": "金额",
+        "type": "number"
+       },
+       {
+        "title": "状态"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "茶经",
+        "A-1",
+        2,
+        10,
+        20,
+        "在架"
+       ],
+       [
+        2,
+        "水经注",
+        "A-2",
+        3,
+        1.5,
+        5,
+        "在架"
+       ]
+      ]
+     },
+     {
+      "id": "f2",
+      "name": "二楼",
+      "columns": [
+       {
+        "title": "序号",
+        "type": "integer"
+       },
+       {
+        "title": "书名"
+       },
+       {
+        "title": "编号"
+       },
+       {
+        "title": "册数",
+        "type": "number"
+       },
+       {
+        "title": "单价",
+        "type": "number"
+       },
+       {
+        "title": "金额",
+        "type": "number"
+       },
+       {
+        "title": "状态"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "山海经",
+        "A-3",
+        1,
+        8,
+        8,
+        "借出"
+       ]
+      ]
+     },
+     {
+      "id": "count",
+      "name": "清点",
+      "columns": [
+       {
+        "title": "项"
+       },
+       {
+        "title": "数",
+        "type": "number"
+       }
+      ],
+      "rows": [
+       [
+        "茶经的册数",
+        2
+       ],
+       [
+        "水经注的册数",
+        3
+       ]
+      ]
+     }
+    ]
+   },
+   "expect": "row 金额 = 册数 * 单价 tol=0.01 sheet=f*"
+  },
+  "expect": {
+   "failed": [
+    "核对项“row 金额 = 册数 * 单价 tol=0.01 sheet=f*”未满足：一楼!F3"
+   ]
+  }
+ },
+ {
+  "id": "g_each",
+  "note": "一组行里有一行对不上",
+  "tool": "table.check",
+  "payload": {
+   "table": {
+    "title": "登记册",
+    "sheets": [
+     {
+      "id": "total",
+      "name": "总册",
+      "columns": [
+       {
+        "title": "序号",
+        "type": "integer"
+       },
+       {
+        "title": "书名"
+       },
+       {
+        "title": "编号"
+       },
+       {
+        "title": "册数",
+        "type": "number"
+       },
+       {
+        "title": "单价",
+        "type": "number"
+       },
+       {
+        "title": "金额",
+        "type": "number"
+       },
+       {
+        "title": "状态"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "茶经",
+        "A-1",
+        2,
+        10,
+        20,
+        "在架"
+       ],
+       [
+        2,
+        "水经注",
+        "A-2",
+        3,
+        1.5,
+        4.5,
+        "在架"
+       ],
+       [
+        3,
+        "山海经",
+        "A-3",
+        1,
+        8,
+        8,
+        "借出"
+       ]
+      ]
+     },
+     {
+      "id": "f1",
+      "name": "一楼",
+      "columns": [
+       {
+        "title": "序号",
+        "type": "integer"
+       },
+       {
+        "title": "书名"
+       },
+       {
+        "title": "编号"
+       },
+       {
+        "title": "册数",
+        "type": "number"
+       },
+       {
+        "title": "单价",
+        "type": "number"
+       },
+       {
+        "title": "金额",
+        "type": "number"
+       },
+       {
+        "title": "状态"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "茶经",
+        "A-1",
+        2,
+        10,
+        20,
+        "在架"
+       ],
+       [
+        2,
+        "水经注",
+        "A-2",
+        3,
+        1.5,
+        4.5,
+        "在架"
+       ]
+      ]
+     },
+     {
+      "id": "f2",
+      "name": "二楼",
+      "columns": [
+       {
+        "title": "序号",
+        "type": "integer"
+       },
+       {
+        "title": "书名"
+       },
+       {
+        "title": "编号"
+       },
+       {
+        "title": "册数",
+        "type": "number"
+       },
+       {
+        "title": "单价",
+        "type": "number"
+       },
+       {
+        "title": "金额",
+        "type": "number"
+       },
+       {
+        "title": "状态"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "山海经",
+        "A-3",
+        1,
+        8,
+        8,
+        "借出"
+       ]
+      ]
+     },
+     {
+      "id": "count",
+      "name": "清点",
+      "columns": [
+       {
+        "title": "项"
+       },
+       {
+        "title": "数",
+        "type": "number"
+       }
+      ],
+      "rows": [
+       [
+        "茶经的册数",
+        2
+       ],
+       [
+        "水经注的册数",
+        9
+       ]
+      ]
+     }
+    ]
+   },
+   "expect": "cell 一楼/…/册数 = 清点/…的册数/数"
+  },
+  "expect": {
+   "failed": [
+    "核对项“cell 一楼/…/册数 = 清点/…的册数/数”未满足：一楼/水经注/册数"
+   ]
+  }
+ },
+ {
+  "id": "g_int",
+  "note": "件数不是整数",
+  "tool": "table.check",
+  "payload": {
+   "table": {
+    "title": "登记册",
+    "sheets": [
+     {
+      "id": "total",
+      "name": "总册",
+      "columns": [
+       {
+        "title": "序号",
+        "type": "integer"
+       },
+       {
+        "title": "书名"
+       },
+       {
+        "title": "编号"
+       },
+       {
+        "title": "册数",
+        "type": "number"
+       },
+       {
+        "title": "单价",
+        "type": "number"
+       },
+       {
+        "title": "金额",
+        "type": "number"
+       },
+       {
+        "title": "状态"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "茶经",
+        "A-1",
+        1.5,
+        10,
+        20,
+        "在架"
+       ],
+       [
+        2,
+        "水经注",
+        "A-2",
+        3,
+        1.5,
+        4.5,
+        "在架"
+       ],
+       [
+        3,
+        "山海经",
+        "A-3",
+        1,
+        8,
+        8,
+        "借出"
+       ]
+      ]
+     },
+     {
+      "id": "f1",
+      "name": "一楼",
+      "columns": [
+       {
+        "title": "序号",
+        "type": "integer"
+       },
+       {
+        "title": "书名"
+       },
+       {
+        "title": "编号"
+       },
+       {
+        "title": "册数",
+        "type": "number"
+       },
+       {
+        "title": "单价",
+        "type": "number"
+       },
+       {
+        "title": "金额",
+        "type": "number"
+       },
+       {
+        "title": "状态"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "茶经",
+        "A-1",
+        2,
+        10,
+        20,
+        "在架"
+       ],
+       [
+        2,
+        "水经注",
+        "A-2",
+        3,
+        1.5,
+        4.5,
+        "在架"
+       ]
+      ]
+     },
+     {
+      "id": "f2",
+      "name": "二楼",
+      "columns": [
+       {
+        "title": "序号",
+        "type": "integer"
+       },
+       {
+        "title": "书名"
+       },
+       {
+        "title": "编号"
+       },
+       {
+        "title": "册数",
+        "type": "number"
+       },
+       {
+        "title": "单价",
+        "type": "number"
+       },
+       {
+        "title": "金额",
+        "type": "number"
+       },
+       {
+        "title": "状态"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "山海经",
+        "A-3",
+        1,
+        8,
+        8,
+        "借出"
+       ]
+      ]
+     },
+     {
+      "id": "count",
+      "name": "清点",
+      "columns": [
+       {
+        "title": "项"
+       },
+       {
+        "title": "数",
+        "type": "number"
+       }
+      ],
+      "rows": [
+       [
+        "茶经的册数",
+        2
+       ],
+       [
+        "水经注的册数",
+        3
+       ]
+      ]
+     }
+    ]
+   },
+   "expect": "range 册数 int sheet=total"
+  },
+  "expect": {
+   "failed": [
+    "核对项“range 册数 int sheet=total”未满足：总册!D2"
+   ]
+  }
+ },
+ {
+  "id": "g_none",
+  "note": "一张表都没对上：不算过，也说出来",
+  "tool": "table.check",
+  "payload": {
+   "table": {
+    "title": "登记册",
+    "sheets": [
+     {
+      "id": "total",
+      "name": "总册",
+      "columns": [
+       {
+        "title": "序号",
+        "type": "integer"
+       },
+       {
+        "title": "书名"
+       },
+       {
+        "title": "编号"
+       },
+       {
+        "title": "册数",
+        "type": "number"
+       },
+       {
+        "title": "单价",
+        "type": "number"
+       },
+       {
+        "title": "金额",
+        "type": "number"
+       },
+       {
+        "title": "状态"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "茶经",
+        "A-1",
+        2,
+        10,
+        20,
+        "在架"
+       ],
+       [
+        2,
+        "水经注",
+        "A-2",
+        3,
+        1.5,
+        4.5,
+        "在架"
+       ],
+       [
+        3,
+        "山海经",
+        "A-3",
+        1,
+        8,
+        8,
+        "借出"
+       ]
+      ]
+     },
+     {
+      "id": "f1",
+      "name": "一楼",
+      "columns": [
+       {
+        "title": "序号",
+        "type": "integer"
+       },
+       {
+        "title": "书名"
+       },
+       {
+        "title": "编号"
+       },
+       {
+        "title": "册数",
+        "type": "number"
+       },
+       {
+        "title": "单价",
+        "type": "number"
+       },
+       {
+        "title": "金额",
+        "type": "number"
+       },
+       {
+        "title": "状态"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "茶经",
+        "A-1",
+        2,
+        10,
+        20,
+        "在架"
+       ],
+       [
+        2,
+        "水经注",
+        "A-2",
+        3,
+        1.5,
+        4.5,
+        "在架"
+       ]
+      ]
+     },
+     {
+      "id": "f2",
+      "name": "二楼",
+      "columns": [
+       {
+        "title": "序号",
+        "type": "integer"
+       },
+       {
+        "title": "书名"
+       },
+       {
+        "title": "编号"
+       },
+       {
+        "title": "册数",
+        "type": "number"
+       },
+       {
+        "title": "单价",
+        "type": "number"
+       },
+       {
+        "title": "金额",
+        "type": "number"
+       },
+       {
+        "title": "状态"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "山海经",
+        "A-3",
+        1,
+        8,
+        8,
+        "借出"
+       ]
+      ]
+     },
+     {
+      "id": "count",
+      "name": "清点",
+      "columns": [
+       {
+        "title": "项"
+       },
+       {
+        "title": "数",
+        "type": "number"
+       }
+      ],
+      "rows": [
+       [
+        "茶经的册数",
+        2
+       ],
+       [
+        "水经注的册数",
+        3
+       ]
+      ]
+     }
+    ]
+   },
+   "expect": "numbered 序号 sheet=q*"
+  },
+  "expect": {
+   "verdict": "pass",
+   "summary": "适用的核对项都已满足；1 条这次不适用；“q*”没有对上哪一张表（或哪一行），1 条核对项用到它，这一部分没有核"
+  }
+ },
+ {
+  "id": "g_sheets",
+  "note": "表的先后不对",
+  "tool": "table.check",
+  "payload": {
+   "table": {
+    "title": "登记册",
+    "sheets": [
+     {
+      "id": "count",
+      "name": "清点",
+      "columns": [
+       {
+        "title": "项"
+       },
+       {
+        "title": "数",
+        "type": "number"
+       }
+      ],
+      "rows": [
+       [
+        "茶经的册数",
+        2
+       ],
+       [
+        "水经注的册数",
+        3
+       ]
+      ]
+     },
+     {
+      "id": "f2",
+      "name": "二楼",
+      "columns": [
+       {
+        "title": "序号",
+        "type": "integer"
+       },
+       {
+        "title": "书名"
+       },
+       {
+        "title": "编号"
+       },
+       {
+        "title": "册数",
+        "type": "number"
+       },
+       {
+        "title": "单价",
+        "type": "number"
+       },
+       {
+        "title": "金额",
+        "type": "number"
+       },
+       {
+        "title": "状态"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "山海经",
+        "A-3",
+        1,
+        8,
+        8,
+        "借出"
+       ]
+      ]
+     },
+     {
+      "id": "f1",
+      "name": "一楼",
+      "columns": [
+       {
+        "title": "序号",
+        "type": "integer"
+       },
+       {
+        "title": "书名"
+       },
+       {
+        "title": "编号"
+       },
+       {
+        "title": "册数",
+        "type": "number"
+       },
+       {
+        "title": "单价",
+        "type": "number"
+       },
+       {
+        "title": "金额",
+        "type": "number"
+       },
+       {
+        "title": "状态"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "茶经",
+        "A-1",
+        2,
+        10,
+        20,
+        "在架"
+       ],
+       [
+        2,
+        "水经注",
+        "A-2",
+        3,
+        1.5,
+        4.5,
+        "在架"
+       ]
+      ]
+     },
+     {
+      "id": "total",
+      "name": "总册",
+      "columns": [
+       {
+        "title": "序号",
+        "type": "integer"
+       },
+       {
+        "title": "书名"
+       },
+       {
+        "title": "编号"
+       },
+       {
+        "title": "册数",
+        "type": "number"
+       },
+       {
+        "title": "单价",
+        "type": "number"
+       },
+       {
+        "title": "金额",
+        "type": "number"
+       },
+       {
+        "title": "状态"
+       }
+      ],
+      "rows": [
+       [
+        1,
+        "茶经",
+        "A-1",
+        2,
+        10,
+        20,
+        "在架"
+       ],
+       [
+        2,
+        "水经注",
+        "A-2",
+        3,
+        1.5,
+        4.5,
+        "在架"
+       ],
+       [
+        3,
+        "山海经",
+        "A-3",
+        1,
+        8,
+        8,
+        "借出"
+       ]
+      ]
+     }
+    ]
+   },
+   "expect": "sheet_order total f1 f2 count"
+  },
+  "expect": {
+   "failed": [
+    "核对项“sheet_order total f1 f2 count”未满足：先后不对的表 清点、二楼、一楼、总册"
+   ]
   }
  }
 ]

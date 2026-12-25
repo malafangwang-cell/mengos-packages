@@ -118,7 +118,22 @@ def test_a1_functions_are_the_checker_set():
 # ─────────── A2 ───────────
 def test_a2_table_declares_no_attachment_positions():
     reg = open(model.__file__.replace("model.py", "registration.json"), encoding="utf-8").read()
-    assert "x-mengos-attachment" not in reg
+    # 2.12.0 格里放图（负责人 2026-12-24 定现在开工）：收文件的声明只在图的清单上，别处一处也没有
+    def spots(n, at):
+        if isinstance(n, dict):
+            if "x-mengos-attachment-file" in n:
+                yield at
+            for k, v in n.items():
+                yield from spots(v, f"{at}/{k}")
+        elif isinstance(n, list):
+            for v in n:
+                yield from spots(v, at)
+    reg = json.loads(reg)
+    for u in reg["units"]:
+        got = sorted(spots(u["signature"], u["tool_id"]))
+        t = f"{u['tool_id']}/input_schema/properties/table/properties"
+        assert got == ([] if u["tool_id"] == "table.fill" else sorted([f"{t}/pictures/items/properties/file", f"{t}/filled/properties/pictures/items/properties/file"]))
+    assert "x-mengos-attachment" not in json.dumps([{k: v for k, v in u.items() if k != "signature"} for u in reg["units"]])
 
 
 # ─────────── A4 ───────────
@@ -158,6 +173,7 @@ def test_b2_bad_cell_only_costs_that_cell(tmp_path):
 
 
 # ─────────── B3 ───────────
+# 2.11.19：负责人 2026-12-24 定“只留一种黄”：只标引擎报来没有出处的数，不再看核对项，也不标由它算出来的格；字和底色随之换。这一段照新规矩改过。
 def _export(table, expect, tmp_path):
     obj = {"kind": "produce-record", "tool": "table.build", "args": {"table": table}, **({"export_marks": {"expect": expect}} if expect is not None else {})}
     r = table_tool.run({"tool": "table.export", "payload": {"object": obj, "formats": ["xlsx"]}, "workdir": str(tmp_path)})
@@ -169,38 +185,37 @@ def _export(table, expect, tmp_path):
     for ws in wb.worksheets:
         for row in ws.iter_rows():
             for c in row:
-                if c.fill is not None and c.fill.fgColor is not None and str(c.fill.fgColor.rgb).upper().endswith("FFFF00"):
+                if c.fill is not None and c.fill.fgColor is not None and str(c.fill.fgColor.rgb).upper().endswith("FFF2CC"):
                     marked.setdefault(ws.title, set()).add((c.row, c.column))
     return wb, marked, data
 
 
-def test_b3_1_unsourced_number_and_formula_reading_it_are_yellow(tmp_path):
+NOTE = model.NO_SOURCE_NOTE.format(n=1)
+
+
+def test_b3_1_only_the_unsourced_number_is_yellow(tmp_path):
     t = {"title": "T", "sheets": [
         _facts([{"$id": "a", "项名": "列数", "值": {"$unaudited": 10}}]),
         _bom([{"$id": "x", "产品名称": "下立柱", "数量": {"$expr": "排布事实/列数/值 * 2"}}, {"$id": "y", "产品名称": "上立柱", "数量": 7}])]}
     wb, marked, _ = _export(t, None, tmp_path)
-    assert marked == {"排布事实": {(2, 3)}, "总清单": {(2, 3)}}
-    assert wb["排布事实"].cell(3, 1).value == "标黄数字：未严格审计"
-    assert wb["总清单"].cell(4, 1).value == "标黄数字：未严格审计"
+    assert marked == {"排布事实": {(2, 3)}}          # 2.11.19：总清单那格是由它算出来的，不标（原来标）
+    assert wb["排布事实"].cell(3, 1).value == NOTE
+    assert wb["总清单"].max_row == 3
 
 
-def test_b3_2_coverage(tmp_path):
+def test_b3_2_checks_do_not_decide_the_marks(tmp_path):
+    # 2.11.19：原来有核对项时，没被核到的数也标；现在有出处就不标，核没核到都一样
     t = {"title": "T", "sheets": [_bom([{"$id": "x", "产品名称": "下立柱", "数量": 20}, {"$id": "y", "产品名称": "上立柱", "数量": 7},
                                         {"$id": "z", "产品名称": "垫板"}])]}
-    expect = "cell 总清单/下立柱/数量 = 20\ncell 总清单/上立柱/数量 = 8"
-    wb, marked, _ = _export(t, expect, tmp_path)
-    m = marked.get("总清单", set())                     # r20：这张表没有黄格时没有这个键
-    assert (2, 3) not in m and (3, 3) not in m          # 核到且过、核到没过：都不标
-    assert (4, 3) not in m                              # 空格不标
-    assert (2, 2) not in m and (4, 2) not in m          # r20（补一 D1）盖过 B3：文字格一律不标（原为“没被核到而有值的格标黄”）
-    assert (2, 1) not in m                              # 编号列不标
+    _, marked, _ = _export(t, "cell 总清单/下立柱/数量 = 20", tmp_path)
+    assert marked == {}
 
 
 def test_b3_4_no_checks_only_unsourced(tmp_path):
     t = {"title": "T", "sheets": [_bom([{"$id": "x", "产品名称": "下立柱", "数量": 20}])]}
     wb, marked, _ = _export(t, None, tmp_path)
     assert marked == {}
-    assert all(c.value != "标黄数字：未严格审计" for row in wb["总清单"].iter_rows() for c in row)
+    assert all("没有出处" not in str(c.value) for row in wb["总清单"].iter_rows() for c in row)
 
 
 def test_b3_5_6_legend_only_row_and_no_notes_entry(tmp_path):
@@ -208,17 +223,17 @@ def test_b3_5_6_legend_only_row_and_no_notes_entry(tmp_path):
                                   {**_bom([{"$id": "y", "产品名称": "环", "数量": 1}]), "id": "b2", "name": "清单二"}],
          "sources": ["图"]}
     wb, marked, data = _export(t, None, tmp_path)
-    assert wb["总清单"].cell(3, 1).value == "标黄数字：未严格审计"
+    assert wb["总清单"].cell(3, 1).value == NOTE
     assert wb["清单二"].max_row == 2
     notes = wb["说明"]
-    assert all("未严格审计" not in str(c.value) for row in notes.iter_rows() for c in row)
+    assert all("没有出处" not in str(c.value) for row in notes.iter_rows() for c in row)
 
 
 def test_b3_7_8_label_not_in_build_receipt_nor_signature(tmp_path):
     t = {"title": "T", "sheets": [_bom([{"$id": "x", "产品名称": "下立柱", "数量": {"$unaudited": 20}}])]}
     out = build(t, tmp_path)
     s = json.dumps(out, ensure_ascii=False)
-    assert "未严格审计" not in s and "标黄" not in s and "unaudited" not in s
+    assert "没有出处" not in s and "浅黄" not in s and "unaudited" not in s
     reg = open(model.__file__.replace("model.py", "registration.json"), encoding="utf-8").read()
     assert "$unaudited" not in reg and "unaudited" not in reg
 

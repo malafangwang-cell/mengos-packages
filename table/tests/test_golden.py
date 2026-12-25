@@ -12,4 +12,4 @@ def test_golden_runner_all_pass():
     out = json.loads(p.stdout.decode("utf-8"))
     failed = {k: v["failed"] for k, v in out["tools"].items() if v["failed"]}
     assert p.returncode == 0 and not failed, failed
-    assert set(out["tools"]) == {"table.build", "table.check", "table.export"}
+    assert set(out["tools"]) == {"table.build", "table.check", "table.export", "table.fill"}

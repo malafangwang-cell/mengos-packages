@@ -3,6 +3,7 @@
   · 视图：表 id、行 id（没写的为 null）、入参行序号（分组挪过行时）、单元种类、每格依赖、派生行（row_kind derived、来源键）、
     生成行的键（与 layout 对齐）。宿主与渲染器只读这些，不解析公式；没写 id 的表、行按“#序号”定位。
   · 旧输入的表模型、Markdown、CSV 逐字节不变（test_contribution 的整表金样照旧，产出台数据只多上述字段）。"""
+import hashlib
 import json
 import subprocess
 from pathlib import Path
@@ -24,8 +25,7 @@ BOM = {"title": "物料", "columns": [{"key": "name", "title": "名称"}, {"key"
        "rows": [["输入轴", 1, 860], ["齿轮", 2, 1250.5], ["轴承", 4, 95]], "totals": ["金额"]}
 
 
-# ───────────────────────── 入参契约与 2.2.0 逐键相同 ─────────────────────────
-REF_ADD_233 = ["格里的值取自某张回执时，写 {\"$ref\": \"回执id#路径\"} 代替它：回执id 照输入材料里那张回执的 id 原样写；路径从回执顶层起照键名逐层写，每层前面写一个 /，所以路径以 / 开头；数组写序号（从 0 起）。"]
+# ───────────────────────── 入参契约不能无意改动 ─────────────────────────
 
 
 # 2.3.5（mengosv2 逐字稿 F2-1，立法者 2026-11-22 认可）：rows 句三件统一（check/export 补对象行一句），formula 说明去“行里不用写”。
@@ -39,7 +39,6 @@ ROWS_235 = [
 ]
 
 
-from strip250 import strip_250  # noqa: E402  2.5.0 反向对照
 
 
 def _strip_240(schema):
@@ -74,27 +73,21 @@ def _strip_240(schema):
     return walk(json.loads(json.dumps(schema, ensure_ascii=False)))
 
 
-def _strip_232(schema):
-    """2.3.2、2.3.3（mengosv2 工单 P4）只改 table 字段说明两处：编号列那句前加“序号、”（P5 B2）；加引用写法一句（P5 B1，2.3.3）。去掉这两处后与 2.2.0 逐键相同。"""
-    s = json.loads(json.dumps(schema, ensure_ascii=False))
-    t = s.get("properties", {}).get("table")
-    if t and "description" in t:
-        d = t["description"]
-        for new, old in ROWS_235:
-            d = d.replace(new, old)
-        for a in REF_ADD_233:
-            d = d.replace(a, "")
-        t["description"] = d.replace("；序号、编号列写 numbering", "；编号列写 numbering")
-    return s
+# 现在这一版的入参 schema 指纹（键排序后的 JSON，sha256 前 16 位）。有意改入参时，连同版本号一起改这里。
+INPUT_SCHEMA_HASHES = {
+    "table.build": "05540cd2d8df0647",
+    "table.check": "7ec7007db424eeac",
+    "table.export": "0002b6ca35ca7e4f",
+    "table.fill": "2e5c020161222afc",
+}
 
 
-def test_input_schemas_equal_2_2_0_key_by_key():
-    old = json.loads(subprocess.run(["git", "show", "main:table/registration.json"], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
-    new = json.loads((ROOT / "registration.json").read_text(encoding="utf-8"))
-    o = {u["tool_id"]: _strip_232(u["signature"]["input_schema"]) for u in old["units"]}
-    n = {u["tool_id"]: _strip_232(strip_250(u["signature"]["input_schema"])) for u in new["units"]}   # main 已是 2.4.0：只去 2.5.0 的改动（换回 oneOf、去 $count）
-    assert n == o
-    assert "local_patch" not in new
+def test_input_schemas_unchanged():
+    reg = json.loads((ROOT / "registration.json").read_text(encoding="utf-8"))
+    got = {u["tool_id"]: hashlib.sha256(json.dumps(u["signature"]["input_schema"], ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:16]
+           for u in reg["units"]}
+    assert got == INPUT_SCHEMA_HASHES
+    assert "local_patch" not in reg
 
 
 def test_output_has_no_normalized_input(tmp_path):

@@ -101,6 +101,15 @@ def card_w13_edits():
     return [(MR.CHECK_EXPECT_W13, "")]
 
 
+def card_2110_edits():
+    """2.11.0 卡上改字：期望清单说明多一段新写法：[(新, 旧)]，用来把卡还原成 2.10.0。"""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+    import make_registration as MR
+    return [(MR.CHECK_EXPECT_2110, "")]
+
+
 def card_280_edits():
     """2.8.0（工-13）卡上改字：期望清单说明多一句 result：[(新, 旧)]，用来把卡还原成 2.7.9。"""
     import sys
@@ -145,6 +154,68 @@ def card_272_edits():
     return [(new, old) for old, new in reversed(MR.CARD_272)]
 
 
+FILLED_SAME = {"type": ["object", "array"], "x-mengos-data": True, "x-mengos-ref-only": True,      # 2.11.16：核对、导出的
+               "description": "填表结果整本：一条引用 {\"$ref\": \"回执id#/book\"}，回执是 table.fill 的。写法和 table.build 的 table 一样，那时在 sheets 里另加的行、另加的表照样写上。"}
+ADDED_TOP = {"filled": {"type": ["object", "array"], "x-mengos-data": True, "x-mengos-ref-only": True, "description": "填表结果整本：一条引用 {\"$ref\": \"回执id#/book\"}，回执是 table.fill 的。填好的各张表照它出，不用再写；要在其中一张表里加行，sheets 里写那张表的 id 和 rows，接在填好的行后面；标着 closed 的表不收。"},      # 2.11.15
+             "open": {"type": "boolean", "description": "打开时先停在这一张表，最多一张写 true。由引擎照填表回执放上，不用写"},      # 2.11.11
+             "notice": {"type": "string", "title": "表上那句提示", "maxLength": 1000, "description": "标在总标题旁边的一句话。由引擎照填表回执放上，不用写"},      # 2.11.8
+             "heads": {"type": "array", "minItems": 1, "maxItems": 50, "description": "by 写 \"heads\" 时用：从哪几行起分段，每段上方写一句话。由引擎照填表回执放上，不用写",
+                       "items": {"type": "object", "required": ["row", "label"], "additionalProperties": False, "properties": {
+                           "row": {"type": "string", "minLength": 1}, "label": {"type": "string", "minLength": 1, "maxLength": 500}}}},      # 2.11.9
+             "banner": {"type": "string", "maxLength": 500, "description": "写在这张表上方的字，Excel 里在列名上面一行。由引擎照填表回执放上，不用写"}}      # 2.11.9
+
+
+PICTURES_212 = {"type": "array", "maxItems": 50, "description": "表里的图，格的类型是 picture 的列写图的 id。由引擎照填表回执放上，不用写",      # 2.12.0
+                "items": {"type": "object", "required": ["id"], "additionalProperties": False, "properties": {
+                    "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,40}$"}, "file": {"type": "object", "x-mengos-attachment-file": True},
+                    "caption": {"type": "string", "maxLength": 200}, "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}}}
+INTAKE_212 = {"media_types": ["image/png"], "max_bytes": 5 * 1024 * 1024, "max_total_bytes": 80 * 1024 * 1024, "max_count": 50}
+TYPES_212 = ["text", "integer", "number", "money", "percent", "date", "bool", "picture"]
+
+
+def strip_212(node):
+    """2.12.0：去掉格里放图加的几处（pictures、列类型 picture、收图声明），写法要正好是这样，差一点就不去。"""
+    if isinstance(node, dict):
+        out = {}
+        for k, v in node.items():
+            if (k == "attachment_file" and v == INTAKE_212):
+                continue
+            if k == "properties" and isinstance(v, dict):
+                v = {kk: vv for kk, vv in v.items() if not (kk == "pictures" and vv == PICTURES_212)}
+                if isinstance(v.get("filled"), dict) and v["filled"].get("properties") == {"pictures": PICTURES_212}:
+                    v["filled"] = {kk: vv for kk, vv in v["filled"].items() if kk != "properties"}
+            if k in ("enum", "column_types") and v == TYPES_212:
+                v = v[:-1]
+            out[k] = strip_212(v)
+        return out
+    if isinstance(node, list):
+        return [strip_212(x) for x in node]
+    return node
+
+
+def strip_2118(node):
+    """2.11.8、2.11.9：去掉新增的 notice、banner、heads、open（这一栏的写法要正好是这样，差一点就不去），还原成 2.11.7 的入参签名。2.12.0 的图先去掉。"""
+    node = strip_212(node)
+    if isinstance(node, dict):
+        if node.get("if") == {"required": ["filled"]}:      # 2.11.15：写了 filled 的不要标题、列；没写的照旧，还原成只有照旧那一支
+            assert node["then"] == {}
+            rest, whole = {k: v for k, v in node.items() if k not in ("if", "then", "else")}, node["else"]
+            if rest:                                        # 2.11.16：核对、导出原来把这两处必填直接写在 table 和它的 sheets 上
+                assert whole == {"required": ["title"], "properties": {"sheets": {"items": {"required": ["columns"]}}}} and "required" not in rest
+                sheets = rest["properties"]["sheets"]
+                assert "required" not in sheets["items"]
+                rest["required"] = ["title"]
+                rest["properties"] = {**rest["properties"], "sheets": {**sheets, "items": {**sheets["items"], "required": ["columns"]}}}
+                node = rest
+            else:
+                node = whole
+        return {k: strip_2118({kk: vv for kk, vv in v.items() if not (kk in ADDED_TOP and vv in (ADDED_TOP[kk], FILLED_SAME if kk == "filled" else None))} if k == "properties" and isinstance(v, dict) else v)
+                for k, v in node.items()}
+    if isinstance(node, list):
+        return [strip_2118(x) for x in node]
+    return node
+
+
 def strip_272(node):
     """2.7.2 TB-4：去掉样式 schema 里的 editable 与能力声明 style_properties 里的 editable（还原成 2.7.1 的签名形状）。"""
     if isinstance(node, dict):
@@ -159,3 +230,19 @@ def strip_272(node):
     if isinstance(node, list):
         return [strip_272(x) for x in node]
     return node
+
+
+def strip_places(checks):
+    """2.11.17：核对条目里每一格多写一栏 at（写在入参里的哪里）；去掉它再和从前比。每一格都要有，写法也查。"""
+    def one(p):
+        assert p["at"].startswith("/table/")
+        return {k: v for k, v in p.items() if k != "at"}
+    out = []
+    for c in checks:
+        c = dict(c)
+        if "cells" in c:
+            c["cells"] = {k: one(v) if isinstance(v, dict) else [one(p) for p in v] for k, v in c["cells"].items()}
+        if "inputs" in c:
+            c["inputs"] = [one(p) for p in c["inputs"]]
+        out.append(c)
+    return out

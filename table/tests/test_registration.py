@@ -24,7 +24,11 @@ def test_input_example_valid_and_output_matches_schema(tid, tmp_path):
     u = UNITS[tid]
     sig = u["signature"]
     jsonschema.validate(u["input_example"], sig["input_schema"])
-    r = table_tool.run({"tool": tid, "payload": u["input_example"], "workdir": str(tmp_path)})
+    # 2.10.0：给模型看的例子写的是引用、清单由引擎代填的，认证用包里的样例入参（certification_material.example_inputs）
+    real = json.loads((ROOT / "mengos-package.json").read_text(encoding="utf-8"))["certification_material"]["example_inputs"]
+    payload = json.loads((ROOT / real[tid]).read_text(encoding="utf-8")) if tid in real else u["input_example"]
+    jsonschema.validate(payload, sig["input_schema"])
+    r = table_tool.run({"tool": tid, "payload": payload, "workdir": str(tmp_path)})
     assert r["ok"], r
     jsonschema.validate(r["output"], sig["output_schema"])
 
