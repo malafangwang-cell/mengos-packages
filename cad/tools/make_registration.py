@@ -176,9 +176,11 @@ units = [
                              "properties": {"plan": PLAN, "name": NAME, "formats": FORMATS}},
             "output_schema": {"type": "object", "additionalProperties": False,
                               "required": ["name", "plan_sha256", "measure", "features", "warnings", "files", "lines", "part"],
-                              "properties": {"name": NAME, "plan_sha256": SHA, "measure": MEASURE, "features": FEATURES,
+                              # 2.10.2：features、part 写明可引用（17 TL-30d），cad.compare 的 old、new 引它们
+                              "properties": {"name": NAME, "plan_sha256": SHA, "measure": MEASURE,
+                                             "features": dict(FEATURES, **{"x-mengos-ref": True}),
                                              "warnings": WARN, "files": {"type": "array", "items": FILE_ITEM},
-                                             "lines": LINES, "part": PART}},
+                                             "lines": LINES, "part": dict(PART, **{"x-mengos-ref": True})}},
         },
         "capability": {
             "ops": ["generate"], "in_types": ["cad_plan"], "out_types": ["cad_part"],
@@ -411,7 +413,8 @@ for u in units:
     dom = u.pop("input_domain")
     if "plan" not in sch["properties"]:          # cad.compare（2.6.0）：不读计划，入参说明写在 old、new 上
         for k in ("old", "new"):
-            sch["properties"][k] = dict(sch["properties"][k], description=dom)
+            # 2.10.2：两份特征表是建模回执里现成的，写明是数据位置（17 TL-30b），features、part 可整块引用，不必重抄
+            sch["properties"][k] = dict(sch["properties"][k], description=dom, **{"x-mengos-data": True})
         u.pop("selection_cases", None)
         for task, ops, typ, exp in SELECTION[tid]:
             selection_out.append({"tool_id": tid, "task": task, "ops": ops, "required_type": typ, "expect_selected": exp})
@@ -601,7 +604,7 @@ asm_unit = {
                 "layout": {"type": "string", "minLength": 1, "maxLength": 100000, "description": ASM_LAYOUT, **DATA,
                            "x-mengos-merge": {"mode": "named-lines", "name": LINE_NAME}},
                 "formats": {"type": "array", "uniqueItems": True, "maxItems": 5, "items": {"enum": ASM_FORMATS},
-                            "description": ASM_DESC["formats"]},
+                            "description": ASM_DESC["formats"], **DATA},   # 2.10.2：rack.compile 的 assemble_args 里带着这一栏，同其余各栏可整块引用
                 "views": {"type": "string", "maxLength": 20000, "description": ASM_DESC["views"], **DATA},
                 "dims": {"type": "string", "maxLength": 20000, "description": ASM_DESC["dims"], **DATA},
                 "bom": {"type": "string", "maxLength": 20000, "description": ASM_DESC["bom"], **DATA},
@@ -764,7 +767,7 @@ for u in units:
 
 reg = {
     "family": "cad",
-    "family_version": "2.10.1",
+    "family_version": "2.10.2",
     "lock_hash": "",
     "note": "字段严格按 kernel-spec 17 章 TL-6；族名在顶层 family，由引擎下发到各件。cost 的 latency 与 timeout 单位为毫秒，price 为每次调用的平台计价单位。"
             "入参写法写在 signature.input_schema 的 description 里；选择金样（TL-12 ⑥）是认证材料，在 selection_cases.json。"
