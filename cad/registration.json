@@ -1,7 +1,7 @@
 {
   "family": "cad",
-  "family_version": "2.10.1",
-  "lock_hash": "2f2a86e91ec6883e",
+  "family_version": "2.10.2",
+  "lock_hash": "45781352fada9cf7",
   "note": "字段严格按 kernel-spec 17 章 TL-6；族名在顶层 family，由引擎下发到各件。cost 的 latency 与 timeout 单位为毫秒，price 为每次调用的平台计价单位。入参写法写在 signature.input_schema 的 description 里；选择金样（TL-12 ⑥）是认证材料，在 selection_cases.json。类型由本包的 mengos-package.json 声明、经安装器入册（TL-25），引擎不含这些名字；verdict 为平台类型。文件产出按 TL-9a。本包按安装包交付，仓库现行结构如需额外字段，报工具侧补入，施工方不改包内文件。",
   "units": [
     {
@@ -430,7 +430,8 @@
                     "uncertain": "inferred"
                   }
                 }
-              }
+              },
+              "x-mengos-ref": true
             },
             "warnings": {
               "type": "array",
@@ -603,7 +604,8 @@
                     "value"
                   ]
                 }
-              }
+              },
+              "x-mengos-ref": true
             }
           },
           "x-mengos-provenance": "echo"
@@ -661,7 +663,7 @@
           "不标注尺寸与公差（三视图只有图线、中心线与标题栏）"
         ]
       },
-      "version": "2f2a86e91ec6883e"
+      "version": "45781352fada9cf7"
     },
     {
       "tool_id": "cad.check",
@@ -866,7 +868,7 @@
           "value": "pass"
         }
       },
-      "version": "2f2a86e91ec6883e"
+      "version": "45781352fada9cf7"
     },
     {
       "tool_id": "cad.export",
@@ -1077,7 +1079,7 @@
           "不做格式间的反向转换（不读入文件）"
         ]
       },
-      "version": "2f2a86e91ec6883e"
+      "version": "45781352fada9cf7"
     },
     {
       "tool_id": "cad.compare",
@@ -1189,7 +1191,8 @@
                   }
                 }
               },
-              "description": "old、new：改前、改后的特征表，即两次建模各自的产出（含 features 与 part），特征按名字对应。"
+              "description": "old、new：改前、改后的特征表，即两次建模各自的产出（含 features 与 part），特征按名字对应。",
+              "x-mengos-data": true
             },
             "new": {
               "type": "object",
@@ -1238,7 +1241,8 @@
                   }
                 }
               },
-              "description": "old、new：改前、改后的特征表，即两次建模各自的产出（含 features 与 part），特征按名字对应。"
+              "description": "old、new：改前、改后的特征表，即两次建模各自的产出（含 features 与 part），特征按名字对应。",
+              "x-mengos-data": true
             }
           },
           "description": "比较同一零件改前、改后的两份特征表，说出哪些特征的计划行改了、哪些跟着变了、哪些只是被邻居切大切小，零件的材料、密度、质量有没有变，以及改了的行逐个参数的前后值。不建模，只读特征表。"
@@ -1397,7 +1401,7 @@
           "不比较两个不同零件"
         ]
       },
-      "version": "2f2a86e91ec6883e"
+      "version": "45781352fada9cf7"
     },
     {
       "tool_id": "cad.assemble",
@@ -1521,7 +1525,8 @@
                   "dxf"
                 ]
               },
-              "description": "要哪些文件：step（装配模型）、glb（网页查看）、csv（零件明细表）、svg 和 dxf（装配三视图）。缺省为 step、glb、csv、svg。只想先看摆得对不对时 formats 只写 glb，快得多。"
+              "description": "要哪些文件：step（装配模型）、glb（网页查看）、csv（零件明细表）、svg 和 dxf（装配三视图）。缺省为 step、glb、csv、svg。只想先看摆得对不对时 formats 只写 glb，快得多。",
+              "x-mengos-data": true
             },
             "views": {
               "type": "string",
@@ -2224,7 +2229,7 @@
           "三视图不带序号气泡"
         ]
       },
-      "version": "2f2a86e91ec6883e"
+      "version": "45781352fada9cf7"
     }
   ],
   "local_patch": {
