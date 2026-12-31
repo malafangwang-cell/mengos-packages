@@ -36,6 +36,16 @@ NAME_DESC = "交付文件的名字（不含扩展名）；缺省取标题。"
 ID = {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$"}
 SHA = {"type": "string", "pattern": "^[0-9a-f]{64}$"}
 LINE = {"type": "string", "maxLength": 200}
+# 2.7.0（17 TL-30n 收逐项数据的声明，负责人 2026-12-31 签）：章节的 fields 收“名称、值”，由工具排成栏目表；doc.note、doc.whole 由工具各排成一节
+PAIRS = {"type": "array", "maxItems": 200, "items": {"type": "object", "required": ["name", "value"], "additionalProperties": False,
+         "properties": {"name": {"type": "string", "maxLength": 200}, "value": {"type": ["string", "number", "null"]}}}}
+ITEMS_DECL = {"id": "id", "title": "heading", "fields": {"at": "fields", "name": "name", "value": "value"},
+              "product": "/doc/title", "note": "/doc/note", "whole": {"at": "/doc/whole", "name": "name", "value": "value"}}
+# 17 TL-30n：交回的整份入参和来处表，只给引擎用
+WHOLE_BACK = {"input_whole": {"type": "object", "x-mengos-provenance": "echo", "x-mengos-engine-only": True,
+                              "x-mengos-whole-args": {"list": "/input_whole_from", "at": "at", "from": "from"}},
+              "input_whole_from": {"type": "array", "x-mengos-provenance": "echo", "x-mengos-engine-only": True, "items": {
+                  "type": "object", "required": ["at", "from"], "additionalProperties": False, "properties": {"at": {"type": "string"}, "from": {"type": "string"}}}}}
 SECTION = {
     "type": "object", "required": ["heading"], "additionalProperties": False,
     "properties": {
@@ -43,6 +53,7 @@ SECTION = {
         "heading": {"type": "string", "minLength": 1, "maxLength": 200},
         "body": {"type": "string", "maxLength": 200000},
         "responds_to": {"type": "array", "items": ID, "uniqueItems": True},
+        "fields": PAIRS,
     },
 }
 # 数据图（2.4.0，设计-长文内置图表-2026-11-18 §四）。2.6.0 起为立法者 2026-11-19 补裁 C2 的定稿原文（§10.1）。
@@ -114,6 +125,7 @@ DOC = {"type": "object", "required": ["title", "sections"], "additionalPropertie
            "requirements": {"type": "array", "maxItems": 2000, "items": REQ},
            "gaps": {"type": "array", "maxItems": 500, "items": GAP},
            "sections": {"type": "array", "minItems": 1, "maxItems": 2000, "items": SECTION},
+           "note": {"type": "string", "maxLength": 20000}, "whole": PAIRS,
            "figures": {"type": "array", "maxItems": 300, "items": FIGURE},
            "tables": {"type": "array", "maxItems": 500, "items": TABLE}}}
 # ---- doc.build 贡献型声明（2.0.0）----
@@ -149,6 +161,7 @@ def _build_doc_and_branches():
             else_doc["properties"][field] = {"items": {"required": rest}}
     rows = doc["properties"]["tables"]["items"]["properties"]["rows"]
     rows["x-mengos-merge"] = {"mode": "append"}
+    doc["properties"]["sections"]["x-mengos-items"] = ITEMS_DECL
     return doc, else_doc
 
 
@@ -258,7 +271,7 @@ units = [
             "output_schema": {
                 "type": "object", "additionalProperties": False,
                 "required": ["title", "kind", "doc_sha256", "name", "outline", "stats", "trace", "warnings", "blocks", "files"],
-                "properties": {"title": {"type": "string"}, "kind": {"enum": ["document", "outline"]}, "doc_sha256": SHA,
+                "properties": {**WHOLE_BACK, "title": {"type": "string"}, "kind": {"enum": ["document", "outline"]}, "doc_sha256": SHA,
                                "name": {"type": "string"}, "outline": OUTLINE, "stats": STATS, "trace": TRACE,
                                "warnings": WARN, "blocks": BLOCKS, "files": {"type": "array", "items": FILE_ITEM}}},
         },
@@ -418,7 +431,7 @@ for u in units:
 
 reg = {
     "family": "document",
-    "family_version": "2.6.1",
+    "family_version": "2.7.0",
     "lock_hash": "",
     "note": "字段严格按 kernel-spec 17 章 TL-6；族名在顶层 family，由引擎下发到各件。cost 的 latency 与 timeout 单位为毫秒，price 为每次调用的平台计价单位。"
             "选择金样（TL-12 ⑥）是认证材料，在 selection_cases.json。类型由本包的 mengos-package.json 声明、经安装器入册（TL-25）；"

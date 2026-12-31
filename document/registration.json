@@ -1,7 +1,7 @@
 {
   "family": "document",
-  "family_version": "2.6.1",
-  "lock_hash": "dcf360dba2a1dbe2",
+  "family_version": "2.7.0",
+  "lock_hash": "b1cb231c34b1519f",
   "note": "字段严格按 kernel-spec 17 章 TL-6；族名在顶层 family，由引擎下发到各件。cost 的 latency 与 timeout 单位为毫秒，price 为每次调用的平台计价单位。选择金样（TL-12 ⑥）是认证材料，在 selection_cases.json。类型由本包的 mengos-package.json 声明、经安装器入册（TL-25）；verdict 为平台类型。文件产出按 TL-9a：结果对象顶层的 files。本包按安装包交付，仓库现行结构如需额外字段，报工具侧补入，施工方不改包内文件。",
   "units": [
     {
@@ -340,6 +340,31 @@
                           "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$"
                         },
                         "uniqueItems": true
+                      },
+                      "fields": {
+                        "type": "array",
+                        "maxItems": 200,
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "name",
+                            "value"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "maxLength": 200
+                            },
+                            "value": {
+                              "type": [
+                                "string",
+                                "number",
+                                "null"
+                              ]
+                            }
+                          }
+                        }
                       }
                     },
                     "required": [
@@ -351,6 +376,51 @@
                     "id": "id",
                     "label": "heading",
                     "fill": "body"
+                  },
+                  "x-mengos-items": {
+                    "id": "id",
+                    "title": "heading",
+                    "fields": {
+                      "at": "fields",
+                      "name": "name",
+                      "value": "value"
+                    },
+                    "product": "/doc/title",
+                    "note": "/doc/note",
+                    "whole": {
+                      "at": "/doc/whole",
+                      "name": "name",
+                      "value": "value"
+                    }
+                  }
+                },
+                "note": {
+                  "type": "string",
+                  "maxLength": 20000
+                },
+                "whole": {
+                  "type": "array",
+                  "maxItems": 200,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "name",
+                      "value"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "value": {
+                        "type": [
+                          "string",
+                          "number",
+                          "null"
+                        ]
+                      }
+                    }
                   }
                 },
                 "figures": {
@@ -625,6 +695,37 @@
             "files"
           ],
           "properties": {
+            "input_whole": {
+              "type": "object",
+              "x-mengos-provenance": "echo",
+              "x-mengos-engine-only": true,
+              "x-mengos-whole-args": {
+                "list": "/input_whole_from",
+                "at": "at",
+                "from": "from"
+              }
+            },
+            "input_whole_from": {
+              "type": "array",
+              "x-mengos-provenance": "echo",
+              "x-mengos-engine-only": true,
+              "items": {
+                "type": "object",
+                "required": [
+                  "at",
+                  "from"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "at": {
+                    "type": "string"
+                  },
+                  "from": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
             "title": {
               "type": "string"
             },
@@ -996,7 +1097,7 @@
           "不做脚注、尾注、参考文献格式与公式排版"
         ]
       },
-      "version": "dcf360dba2a1dbe2"
+      "version": "b1cb231c34b1519f"
     },
     {
       "tool_id": "doc.check",
@@ -1242,6 +1343,60 @@
                           "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$"
                         },
                         "uniqueItems": true
+                      },
+                      "fields": {
+                        "type": "array",
+                        "maxItems": 200,
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "name",
+                            "value"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "maxLength": 200
+                            },
+                            "value": {
+                              "type": [
+                                "string",
+                                "number",
+                                "null"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "note": {
+                  "type": "string",
+                  "maxLength": 20000
+                },
+                "whole": {
+                  "type": "array",
+                  "maxItems": 200,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "name",
+                      "value"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "value": {
+                        "type": [
+                          "string",
+                          "number",
+                          "null"
+                        ]
                       }
                     }
                   }
@@ -1691,7 +1846,7 @@
           "value": "pass"
         }
       },
-      "version": "dcf360dba2a1dbe2"
+      "version": "b1cb231c34b1519f"
     },
     {
       "tool_id": "doc.export",
@@ -1936,6 +2091,60 @@
                           "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$"
                         },
                         "uniqueItems": true
+                      },
+                      "fields": {
+                        "type": "array",
+                        "maxItems": 200,
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "name",
+                            "value"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "maxLength": 200
+                            },
+                            "value": {
+                              "type": [
+                                "string",
+                                "number",
+                                "null"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "note": {
+                  "type": "string",
+                  "maxLength": 20000
+                },
+                "whole": {
+                  "type": "array",
+                  "maxItems": 200,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "name",
+                      "value"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "value": {
+                        "type": [
+                          "string",
+                          "number",
+                          "null"
+                        ]
                       }
                     }
                   }
@@ -2364,7 +2573,7 @@
           "不读入已有的 Word 文件"
         ]
       },
-      "version": "dcf360dba2a1dbe2"
+      "version": "b1cb231c34b1519f"
     }
   ]
 }

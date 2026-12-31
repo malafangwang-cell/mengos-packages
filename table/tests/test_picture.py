@@ -172,8 +172,8 @@ def test_fill_takes_pictures_from_a_given_list_and_says_why_when_there_is_none()
 
 
 def test_picture_layout_is_one_rule_for_any_size(tmp_path):
-    """不超过 240×150、按原比例缩、不放大；离左边和上边一样远；没有图的行不设行高。"""
-    for n, (w, h, want) in enumerate([(1600, 160, (240, 24)), (220, 900, (37, 150)), (30, 20, (30, 20))]):
+    """不超过 480×300、按原比例缩、不放大；离左边和上边一样远；没有图的行不设行高。"""
+    for n, (w, h, want) in enumerate([(1600, 160, (480, 48)), (220, 900, (73, 300)), (30, 20, (30, 20))]):
         d = tmp_path / str(n)
         d.mkdir()
         out = run("table.build", {"table": table(staged(d, png(w, h)))}, d)
@@ -206,3 +206,21 @@ def test_picture_reaches_its_row_in_a_table_that_collects_issues():
     looked = [r for r in rows if r["问题"] == "这一种请看图"]
     assert len(looked) > 1 and [r.get("图") for r in looked].count("p1") == 1
     assert [r.get("图") for r in rows].count("p1") == 1
+
+
+def test_long_text_wraps_only_on_a_sheet_that_shows_a_picture(tmp_path):
+    """带图的表：长句换行，行高照字和图里高的那个给；不带图的表不换行、不设行高。"""
+    long = "这一句很长，" * 40
+    for pictured in (True, False):
+        d = tmp_path / str(pictured)
+        d.mkdir()
+        t = table(staged(d, png(1024, 460))) if pictured else {"title": "问题", "columns": [{"title": "问题"}], "rows": [[""], [""]]}
+        t["rows"][0][0] = t["rows"][1][0] = long
+        out = run("table.build", {"table": t}, d)
+        with zipfile.ZipFile(io.BytesIO(files(out, d)["table.excel"])) as z:
+            xml = z.read("xl/worksheets/sheet1.xml").decode()
+        tall = [float(x) for x in re.findall(r'<row r="[23]"[^>]*? ht="([0-9.]+)"', xml)]
+        if pictured:
+            assert len(tall) == 2 and tall[0] > 100 and tall[1] > 100, tall      # 第一行照图，第二行没有图、照字
+        else:
+            assert not tall

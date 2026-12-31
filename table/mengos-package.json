@@ -1,6 +1,6 @@
 {
   "package": "table",
-  "version": "2.12.1",
+  "version": "2.13.0",
   "title": "表格",
   "tool_titles": {
     "table.fill": "照清单填表",
@@ -10,7 +10,7 @@
   },
   "publisher": "mengos",
   "scope": "public",
-  "content_hash": "fa746e6ba97264c0e1442583e5c60fba0377bfbcfe15d2296a0204fa51c9a18d",
+  "content_hash": "04d8bf6f2b0f0500e4d70d089273967ced09f631ba4e5770b02403e050efc332",
   "types": [
     {
       "name": "table",

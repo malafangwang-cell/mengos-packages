@@ -75,9 +75,9 @@ def _strip_240(schema):
 
 # 现在这一版的入参 schema 指纹（键排序后的 JSON，sha256 前 16 位）。有意改入参时，连同版本号一起改这里。
 INPUT_SCHEMA_HASHES = {
-    "table.build": "05540cd2d8df0647",
-    "table.check": "7ec7007db424eeac",
-    "table.export": "0002b6ca35ca7e4f",
+    "table.build": "7fe5fba5631d0c9a",
+    "table.check": "48fc097727b81db4",
+    "table.export": "fe6e19c3a4e703d5",
     "table.fill": "2e5c020161222afc",
 }
 
