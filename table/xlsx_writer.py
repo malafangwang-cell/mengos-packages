@@ -148,9 +148,9 @@ def _formula_excel(sh, c, cell_of, agg_of, filled):
 FIXED = "这一格是算好的数，不跟着别的格变"          # 2.11.7，待签：公式放不下的那一格，写在批注里，不占格子
 
 
-PICTURE_BOX = (240, 150)        # 一格里的图最大的像素宽、高（保持长宽比，不放大）
+PICTURE_BOX = (480, 300)        # 一格里的图最大的像素宽、高（保持长宽比，不放大）
 PICTURE_MARGIN = 8              # 图离格子四边的留白（像素），页面和 Excel 一样
-PICTURE_CHARS = 36              # 图的列宽（字符），比上面的框略宽
+PICTURE_CHARS = 70              # 图的列宽（字符），比上面的框略宽
 
 
 def _png_size(data):
@@ -196,9 +196,22 @@ def _caption_points(p, c):
     return 15 * -(-_width(cap) // per_line) if cap else 0
 
 
-def _row_points(t, sh, ri):
-    """这一行有图时要多高（磅）：留白、图、图注（没有图注的下面留同样的白）；没有图返回 None，行高照旧。"""
-    got = []
+def _pictured(t, sh):
+    """这张表里真放得出图。只有这样的表放宽图的列、长字换行；别的表一个字节不变。"""
+    return any(_picture_of(t, c, r[j]) for j, c in enumerate(sh.columns) if c.type == "picture" for r in sh.rows)
+
+
+def _text_points(sh, ri, widths):
+    """这一行的字按列宽折行要多高（磅）；都只占一行返回 None。"""
+    most = max((sum(max(1, -(-_width(x) // max(1, int(w) - 2))) for x in v.split("\n"))
+                for c, v, w in zip(sh.columns, sh.rows[ri], widths) if c.type == "text" and isinstance(v, str)), default=1)
+    return 16.5 * most if most > 1 else None
+
+
+def _row_points(t, sh, ri, widths=None):
+    """带图的表里这一行要多高（磅）：图（留白、图、图注，没有图注的下面留同样的白）和换行的字，取高的那个；
+    两样都不用加高返回 None，行高照旧。widths 只在带图的表给。"""
+    got = [p] if widths and (p := _text_points(sh, ri, widths)) else []
     for j, c in enumerate(sh.columns):
         if (p := _picture_of(t, c, sh.rows[ri][j])):
             cap = _caption_points(p, c)
@@ -280,7 +293,7 @@ def to_xlsx(t: Table) -> bytes:
                 p.update({"bold": True, "bg_color": "#F2F2EF", "bottom": 1, "text_wrap": True})
             if kind == "pic":
                 p.update({"text_wrap": True, "valign": "bottom", **({"indent": 1} if align in ("left", "right") else {})})
-            if kind == "note":
+            if kind in ("note", "wrap"):
                 p["text_wrap"] = True
             if kind == "heads":
                 p.update({"text_wrap": True, "bold": True, "valign": "top"})
@@ -311,6 +324,7 @@ def to_xlsx(t: Table) -> bytes:
         col_of = {c.key: j for j, c in enumerate(sh.columns)}
         styled = any(sh.displays) or any(c.style for c in sh.columns)
         marks = no_source_cells(sh)
+        wide = _widths(sh, lang, True) if _pictured(t, sh) else None
 
         def agg_of(name, k, _i=None, _key=None):
             if name in ("xagg", "sumif", "countif"):
@@ -320,10 +334,10 @@ def to_xlsx(t: Table) -> bytes:
             return f"SUM(${col}${top + 2}:{last})"
         for ri, r in enumerate(sh.rows):
             i = ri + top + 1                      # Excel 里的行号，0 起
-            if (tall := _row_points(t, sh, ri)):
+            if (tall := _row_points(t, sh, ri, wide)):
                 ws.set_row(i, tall)
             for j, (c, v) in enumerate(zip(sh.columns, r)):
-                f = fmt("cell", nums[j], c.align, _cell_style(sh, ri, j, styled, marks))
+                f = fmt("wrap" if wide and c.type == "text" else "cell", nums[j], c.align, _cell_style(sh, ri, j, styled, marks))
                 if (pic := _picture_of(t, c, v)):
                     _put_picture(ws, i, j, c, pic, fmt("pic", None, c.align, _cell_style(sh, ri, j, styled, marks)))
                 elif c.formula is not None:
@@ -377,7 +391,7 @@ def to_xlsx(t: Table) -> bytes:
         _no_source_note(ws, marks, nrow + top + 1 + (1 if tr is not None else 0), fmt)
         if nrow and sh.rules:
             _rules(wb, ws, t, sh, col_of, nrow, [(top + 1, top + nrow)] if top else None)
-        _finish(ws, sh, lang, fmt)
+        _finish(ws, sh, lang, fmt, _pictured(t, sh))
         if nrow:
             ws.autofilter(top, 0, top + nrow, ncol - 1)
     _notes(wb, t, used, lang, f_head, fmt("cell", None, "left"), fmt("note", None, "left") if t.notice else None)
@@ -393,13 +407,13 @@ def _top(sh):
     return 1 if sh.banner else 0
 
 
-def _widths(sh, lang):
+def _widths(sh, lang, pictured=False):
     out = []
     for j, c in enumerate(sh.columns):
         if c.width is not None:
             out.append(c.width)
         elif c.type == "picture":
-            out.append(PICTURE_CHARS)
+            out.append(PICTURE_CHARS if pictured else 36)
         else:
             texts = [header(c, lang)] + [display(c, r[j], lang) for r in sh.rows[:1000]]
             out.append(max(6, min(60, max(_width(x) for x in texts) + 2)))
@@ -419,9 +433,9 @@ def _across(ws, row, text, widths, f, options=None):
     ws.write_string(row, 0, text, f)
 
 
-def _finish(ws, sh, lang, fmt):
+def _finish(ws, sh, lang, fmt, pictured=False):
     """列宽、冻结表头；有 banner 的写在最上面一行，跟着表头一起冻结。"""
-    widths = _widths(sh, lang)
+    widths = _widths(sh, lang, pictured)
     for j, w in enumerate(widths):
         ws.set_column(j, j, w)
     if sh.banner:
@@ -537,6 +551,7 @@ def _write_layout_sheet(wb, ws, t, sh, plans, fmt, f_head, lang):
     col_of = {c.key: j for j, c in enumerate(sh.columns)}
     styled = any(sh.displays) or any(c.style for c in sh.columns)
     marks = no_source_cells(sh)
+    wide = _widths(sh, lang, True) if _pictured(t, sh) else None
     data_segs = _segments(pos.values())
     ws.outline_settings(True, False, True, False)
     eff_rows = {}
@@ -550,10 +565,10 @@ def _write_layout_sheet(wb, ws, t, sh, plans, fmt, f_head, lang):
         if kind == "data":
             ri = e["ri"]
             level = 2 if "detail" in e else 1 if (e.get("group") is not None and not e.get("head")) else 0
-            ws.set_row(r, _row_points(t, sh, ri), None, {"level": level, "hidden": "detail" in e})
+            ws.set_row(r, _row_points(t, sh, ri, wide), None, {"level": level, "hidden": "detail" in e})
             for j, c in enumerate(sh.columns):
                 v = sh.rows[ri][j]
-                f = fmt("cell", nums[j], c.align, _cell_style(sh, ri, j, styled, marks))
+                f = fmt("wrap" if wide and c.type == "text" else "cell", nums[j], c.align, _cell_style(sh, ri, j, styled, marks))
 
                 def agg_of(name, k, key=None, _r=r):
                     if name in ("xagg", "sumif", "countif"):
@@ -574,7 +589,7 @@ def _write_layout_sheet(wb, ws, t, sh, plans, fmt, f_head, lang):
             continue
         kst = sh.row_styles.get(kind) if kind in ("subtotal", "group") else None
         if kind == "group" and sh.group["by"] == "heads":
-            _across(ws, r, e["label"], _widths(sh, lang), fmt("heads", None, "left", kst), {"level": 0})
+            _across(ws, r, e["label"], wide or _widths(sh, lang), fmt("heads", None, "left", kst), {"level": 0})
             continue
         if kind == "group":
             ws.set_row(r, None, None, {"level": 0})
@@ -654,7 +669,7 @@ def _write_layout_sheet(wb, ws, t, sh, plans, fmt, f_head, lang):
     _no_source_note(ws, marks, last + 1 + (1 if tr is not None else 0), fmt)
     if sh.rows and sh.rules:
         _rules(wb, ws, t, sh, col_of, len(sh.rows), _segments(pos.values()))
-    _finish(ws, sh, lang, fmt)
+    _finish(ws, sh, lang, fmt, wide is not None)
     ws.autofilter(_top(sh), 0, last, len(sh.columns) - 1)
 
 
