@@ -284,7 +284,10 @@ def table_build(payload, workdir=None):
     kept = [{"id": p["id"], "data": {"object_ref": hashlib.sha256(p["data"]).hexdigest(), "media_type": "image/png"}} for p in t.pictures if p.get("data")]
     if kept:
         out["pictures"] = kept
-    from model import blanks, notices
+    from model import blanks, input_whole, notices
+    back = input_whole(payload)          # 17 TL-30n：照声明并进来的那种写法才交回整份入参，只给引擎用
+    if back is not None:
+        out["input_whole"], out["input_whole_from"] = back
     nt = notices(t) + _not_in_csv(t, extra)
     if nt:
         out["notices"] = nt               # 2.9.2：工具报的事实，不是未填项（只在有时写出）

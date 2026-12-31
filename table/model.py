@@ -540,19 +540,41 @@ ID_LOOK = re.compile(r"^(0\d+(\.\d+)?|\d+\.\d*0|\d+(\.\d+){2,})$")     # 前导�
 
 
 def _with_whole(raw):
-    """不属于哪一行的整体结果（合计这类）：单张表另起一张“整体”。"""
+    """不属于哪一行的整体结果（合计这类）：单张表另起一张“整体”。list_name 是这时第一张表的表名（清单的名字）。"""
     if "sheets" in raw:
         raise BadInput("whole 只用于单张表的写法；写了 sheets 的，自己加一张表", "table.whole")
     whole = raw["whole"]
     if not isinstance(whole, list) or any(not isinstance(x, dict) or set(x) != {"name", "value"} for x in whole):
         raise BadInput("whole 写成 [{name, value}]", "table.whole")
     top = {k: v for k, v in raw.items() if k in ("schema", "title", "subtitle", "notice", "lang", "meta", "sources", "assumptions")}
-    rest = {k: v for k, v in raw.items() if k not in top and k != "whole"}
+    rest = {k: v for k, v in raw.items() if k not in top and k not in ("whole", "list_name")}
     if not whole:
         return {**top, **rest}
-    return {**top, "sheets": [{"id": "items", "name": "明细", **rest},
+    return {**top, "sheets": [{"id": "items", "name": str(raw.get("list_name") or "明细")[:31], **rest},
                              {"id": "whole", "name": "整体", "columns": [{"title": "项目"}, {"title": "值"}],
                               "rows": [{"$id": f"w{i + 1}", "项目": x["name"], "值": x["value"]} for i, x in enumerate(whole)]}]}
+
+
+def input_whole(payload):
+    """17 TL-30n：这件成品的整份入参（不走收逐项数据那一套、直接整件写时的那一份），和每一处来自这次入参的哪一处。"""
+    table = payload.get("table") if isinstance(payload, dict) else None
+    if not isinstance(table, dict) or ("whole" not in table and "list_name" not in table):
+        return None                  # 整件直接写的：记下的入参本来就是整份
+    if "whole" not in table:
+        whole = {**payload, "table": {k: v for k, v in table.items() if k != "list_name"}}
+        return whole, [{"at": k, "from": k} for k in (f"/{n}" for n in whole)]
+    out = _with_whole(table)
+    pairs = [{"at": f"/{n}", "from": f"/{n}"} for n in payload if n != "table"]
+    pairs += [{"at": f"/table/{k}", "from": f"/table/{k}"} for k in out if k != "sheets"]
+    if "sheets" not in out:          # whole 是空的：还是单张表
+        return {**payload, "table": out}, pairs
+    pairs += [{"at": f"/table/sheets/0/{k}", "from": f"/table/{k}"} for k in out["sheets"][0] if k not in ("id", "name")]
+    if "list_name" in table:
+        pairs.append({"at": "/table/sheets/0/name", "from": "/table/list_name"})
+    for i in range(len(table["whole"])):
+        pairs.append({"at": f"/table/sheets/1/rows/{i}/项目", "from": f"/table/whole/{i}/name"})
+        pairs.append({"at": f"/table/sheets/1/rows/{i}/值", "from": f"/table/whole/{i}/value"})
+    return {**payload, "table": out}, pairs
 
 
 def normalize(raw, build=False) -> Table:
@@ -561,6 +583,8 @@ def normalize(raw, build=False) -> Table:
         raise BadInput("table 应当是 JSON 对象：{title, sheets:[…]}，或单张表 {title, columns, rows}", "table")
     if "whole" in raw:
         raw = _with_whole(raw)
+    if "list_name" in raw:          # 没有整体结果时只有一张表，表名照旧取标题
+        raw = {k: v for k, v in raw.items() if k != "list_name"}
     _allowed(raw, TABLE_KEYS, "table")
     if raw.get("schema") not in (None, SCHEMA):
         raise BadInput(f"schema 只能是 {SCHEMA}", "table.schema")

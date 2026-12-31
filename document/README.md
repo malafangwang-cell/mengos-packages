@@ -1,6 +1,6 @@
 # document · 通用长文包 2.7.0
 
-> 2.7.0（17 TL-30n，负责人 2026-12-31 签；未认证、未入册）：登记里声明收逐项数据（`sections`），节多收 `fields`（“名称、值”列表，工具排成栏目表），`doc` 多收 `note` 和 `whole`（各排成一节）。三样都不写的文档和 2.6.1 一样。
+> 2.7.0（17 TL-30n，负责人 2026-12-31 签；未认证、未入册）：登记里声明收逐项数据（`sections`），节多收 `fields`（“名称、值”列表，工具排成栏目表），`doc` 多收 `note` 和 `whole`（各排成一节）。三样都不写的文档和 2.6.1 一样。照声明的写法交进来的，回执另带 `input_whole`（这件成品的整份入参）和 `input_whole_from`（每一处来自哪一处），只给引擎用。
 
 > 2.6.1（17 TL-30h 担保范围声明；以 2.6.0 为底；未认证、未入册）：只补显式担保范围，来源声明与判级不变。
 > ① 量出处都写 `"x-mengos-warrants": ["value"]`（与缺省相同；证据门只认写过担保范围的工具为新契约，见 mengosv2 evidence/meaning.ts）：doc.build 的 `stats`、`outline` 下 `words` 与 `words_total`、`trace` 下 `covered`；三件的 `files` 下 `bytes`、`sha256`。

@@ -41,6 +41,11 @@ PAIRS = {"type": "array", "maxItems": 200, "items": {"type": "object", "required
          "properties": {"name": {"type": "string", "maxLength": 200}, "value": {"type": ["string", "number", "null"]}}}}
 ITEMS_DECL = {"id": "id", "title": "heading", "fields": {"at": "fields", "name": "name", "value": "value"},
               "product": "/doc/title", "note": "/doc/note", "whole": {"at": "/doc/whole", "name": "name", "value": "value"}}
+# 17 TL-30n：交回的整份入参和来处表，只给引擎用
+WHOLE_BACK = {"input_whole": {"type": "object", "x-mengos-provenance": "echo", "x-mengos-engine-only": True,
+                              "x-mengos-whole-args": {"list": "/input_whole_from", "at": "at", "from": "from"}},
+              "input_whole_from": {"type": "array", "x-mengos-provenance": "echo", "x-mengos-engine-only": True, "items": {
+                  "type": "object", "required": ["at", "from"], "additionalProperties": False, "properties": {"at": {"type": "string"}, "from": {"type": "string"}}}}}
 SECTION = {
     "type": "object", "required": ["heading"], "additionalProperties": False,
     "properties": {
@@ -266,7 +271,7 @@ units = [
             "output_schema": {
                 "type": "object", "additionalProperties": False,
                 "required": ["title", "kind", "doc_sha256", "name", "outline", "stats", "trace", "warnings", "blocks", "files"],
-                "properties": {"title": {"type": "string"}, "kind": {"enum": ["document", "outline"]}, "doc_sha256": SHA,
+                "properties": {**WHOLE_BACK, "title": {"type": "string"}, "kind": {"enum": ["document", "outline"]}, "doc_sha256": SHA,
                                "name": {"type": "string"}, "outline": OUTLINE, "stats": STATS, "trace": TRACE,
                                "warnings": WARN, "blocks": BLOCKS, "files": {"type": "array", "items": FILE_ITEM}}},
         },

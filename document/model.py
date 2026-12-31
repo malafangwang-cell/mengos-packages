@@ -560,6 +560,10 @@ def _requirement(v, where):
 
 
 # ---------------------------------------------------------------- 入口
+def _long(v):
+    return isinstance(v, str) and (len(v) > 80 or "\n" in v)
+
+
 def _with_items(raw):
     """章节的 fields（名称、值）排成一张“栏目、内容”表，长的写在表后面；note 是最前面的“说明”一节，whole 是最后的“整体”一节。"""
     if not isinstance(raw, dict) or not isinstance(raw.get("sections"), list):
@@ -577,20 +581,56 @@ def _with_items(raw):
     for i, s in enumerate(secs):
         if isinstance(s, dict) and "fields" in s:
             s = dict(s)
-            long = lambda v: isinstance(v, str) and (len(v) > 80 or "\n" in v)                 # noqa: E731
             fs = pairs(s.pop("fields"), f"doc.sections[{i}].fields")
-            short = [f for f in fs if not long(f["value"])]
+            short = [f for f in fs if not _long(f["value"])]
             parts = [s["body"]] if s.get("body") else []
             if short:
                 tid = f"f{i + 1}"
                 tables.append({"id": tid, "caption": s.get("heading"), "columns": ["栏目", "内容"], "rows": [[f["name"], f["value"]] for f in short]})
                 parts.append(f"[[tab:{tid}]]")
-            s["body"] = "\n\n".join(parts + [f"**{f['name']}**\n\n{f['value']}" for f in fs if long(f["value"])])
+            s["body"] = "\n\n".join(parts + [f"**{f['name']}**\n\n{f['value']}" for f in fs if _long(f["value"])])
         out.append(s)
     raw["sections"] = ([{"id": "note", "heading": "说明", "body": note}] if note else []) + out
     if tables:
         raw["tables"] = tables
     return raw
+
+
+def input_whole(payload):
+    """17 TL-30n：这件成品的整份入参（节是 body、表在 doc.tables），和每一处来自这次入参的哪一处。"""
+    doc = payload.get("doc") if isinstance(payload, dict) else None
+    pairs = [{"at": f"/{n}", "from": f"/{n}"} for n in payload if n != "doc"]
+    out = _with_items(doc)
+    if out is doc:
+        return None                  # 整件直接写的：记下的入参本来就是整份
+    pairs += [{"at": f"/doc/{k}", "from": f"/doc/{k}"} for k in out if k not in ("sections", "tables")]
+    head = 1 if doc.get("note") else 0
+    if head:
+        pairs.append({"at": "/doc/sections/0/body", "from": "/doc/note"})
+    old_tables = len(doc.get("tables") or [])
+    pairs += [{"at": f"/doc/tables/{i}", "from": f"/doc/tables/{i}"} for i in range(old_tables)]
+    sources = [(f"/doc/sections/{i}", s) for i, s in enumerate(doc["sections"])]
+    if doc.get("whole"):
+        sources.append((None, {"fields": doc["whole"]}))
+    table_at = old_tables
+    for k, (src, sec) in enumerate(sources):
+        at = f"/doc/sections/{k + head}"
+        if src is None:
+            field = lambda j: f"/doc/whole/{j}"                                    # noqa: E731
+        else:
+            field = lambda j, src=src: f"{src}/fields/{j}"                        # noqa: E731
+            pairs += [{"at": f"{at}/{n}", "from": f"{src}/{n}"} for n in sec if n != "fields"]
+        if not isinstance(sec, dict) or "fields" not in sec:
+            continue
+        short = [j for j, f in enumerate(sec["fields"]) if not _long(f["value"])]
+        for r, j in enumerate(short):
+            pairs.append({"at": f"/doc/tables/{table_at}/rows/{r}/0", "from": f"{field(j)}/name"})
+            pairs.append({"at": f"/doc/tables/{table_at}/rows/{r}/1", "from": f"{field(j)}/value"})
+        for j, f in enumerate(sec["fields"]):
+            if _long(f["value"]):
+                pairs.append({"at": f"{at}/body", "from": f"{field(j)}/value"})
+        table_at += 1 if short else 0
+    return {**payload, "doc": out}, pairs
 
 
 def normalize(raw) -> Doc:

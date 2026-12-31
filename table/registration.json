@@ -1,7 +1,7 @@
 {
   "family": "table",
   "family_version": "2.3.0",
-  "lock_hash": "88bf77948c0917b6",
+  "lock_hash": "2cf9f5b91ca9aaa9",
   "note": "字段严格按 kernel-spec 17 章 TL-6；族名在顶层 family，由引擎下发到各件。cost 的 latency 与 timeout 单位为毫秒，price 为每次调用的平台计价单位。选择金样（TL-12 ⑥）是认证材料，在 selection_cases.json。类型由本包的 mengos-package.json 声明、经安装器入册（TL-25）；verdict 为平台类型。文件产出按 TL-9a：结果对象顶层的 files。本包按安装包交付，仓库现行结构如需额外字段，报工具侧补入，施工方不改包内文件。",
   "units": [
     {
@@ -1850,7 +1850,8 @@
                       "at": "/table/whole",
                       "name": "name",
                       "value": "value"
-                    }
+                    },
+                    "list": "/table/list_name"
                   }
                 },
                 "totals": {
@@ -2488,6 +2489,10 @@
                     }
                   }
                 },
+                "list_name": {
+                  "type": "string",
+                  "maxLength": 200
+                },
                 "sources": {
                   "type": "array",
                   "maxItems": 100,
@@ -2578,6 +2583,37 @@
             "files"
           ],
           "properties": {
+            "input_whole": {
+              "type": "object",
+              "x-mengos-provenance": "echo",
+              "x-mengos-engine-only": true,
+              "x-mengos-whole-args": {
+                "list": "/input_whole_from",
+                "at": "at",
+                "from": "from"
+              }
+            },
+            "input_whole_from": {
+              "type": "array",
+              "x-mengos-provenance": "echo",
+              "x-mengos-engine-only": true,
+              "items": {
+                "type": "object",
+                "required": [
+                  "at",
+                  "from"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "at": {
+                    "type": "string"
+                  },
+                  "from": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
             "title": {
               "type": "string"
             },
@@ -2992,7 +3028,7 @@
         "max_total_bytes": 83886080,
         "max_count": 50
       },
-      "version": "88bf77948c0917b6"
+      "version": "2cf9f5b91ca9aaa9"
     },
     {
       "tool_id": "table.check",
@@ -5417,6 +5453,10 @@
                     }
                   }
                 },
+                "list_name": {
+                  "type": "string",
+                  "maxLength": 200
+                },
                 "sources": {
                   "type": "array",
                   "maxItems": 100,
@@ -5970,7 +6010,7 @@
         "max_total_bytes": 83886080,
         "max_count": 50
       },
-      "version": "88bf77948c0917b6"
+      "version": "2cf9f5b91ca9aaa9"
     },
     {
       "tool_id": "table.export",
@@ -8371,6 +8411,10 @@
                     }
                   }
                 },
+                "list_name": {
+                  "type": "string",
+                  "maxLength": 200
+                },
                 "sources": {
                   "type": "array",
                   "maxItems": 100,
@@ -8623,7 +8667,7 @@
         "max_total_bytes": 83886080,
         "max_count": 50
       },
-      "version": "88bf77948c0917b6"
+      "version": "2cf9f5b91ca9aaa9"
     },
     {
       "tool_id": "table.fill",
@@ -9334,7 +9378,7 @@
           "不改清单，也不补清单里没有写的行"
         ]
       },
-      "version": "88bf77948c0917b6"
+      "version": "2cf9f5b91ca9aaa9"
     }
   ]
 }

@@ -405,7 +405,12 @@ WHOLE_PAIRS = {"type": "array", "maxItems": 1000, "x-mengos-data": True,
                "items": {"type": "object", "required": ["name", "value"], "additionalProperties": False,
                          "properties": {"name": {"type": "string", "maxLength": 200}, "value": CELL}}}
 ITEMS_DECL = {"id": ID_KEY, "columns": {"at": "/table/columns", "title": "title"}, "product": "/table/title", "note": "/table/note",
-              "whole": {"at": "/table/whole", "name": "name", "value": "value"}}
+              "whole": {"at": "/table/whole", "name": "name", "value": "value"}, "list": "/table/list_name"}
+# 17 TL-30n：交回的整份入参和来处表，只给引擎用
+WHOLE_BACK = {"input_whole": {"type": "object", "x-mengos-provenance": "echo", "x-mengos-engine-only": True,
+                              "x-mengos-whole-args": {"list": "/input_whole_from", "at": "at", "from": "from"}},
+              "input_whole_from": {"type": "array", "x-mengos-provenance": "echo", "x-mengos-engine-only": True, "items": {
+                  "type": "object", "required": ["at", "from"], "additionalProperties": False, "properties": {"at": {"type": "string"}, "from": {"type": "string"}}}}}
 
 
 def table_def(build=False):
@@ -443,6 +448,7 @@ def table_def(build=False):
         **sheet_props,
         **({"rows": {**rows, "x-mengos-items": ITEMS_DECL}} if build else {}),
         "whole": WHOLE_PAIRS,
+        "list_name": {"type": "string", "maxLength": 200},
         "sources": {"type": "array", "maxItems": 100, "items": {"type": "string", "maxLength": 1000}},
         "assumptions": {"type": "array", "maxItems": 100, "items": {"type": "string", "maxLength": 1000}},
     }
@@ -535,6 +541,7 @@ BUILD = {
             # 2.6.5（17 TL-4c）：去掉 warnings（全文进 <名>.diagnostics.json，files 里 role table.diagnostics）；stats 不再计告警条数
             "required": ["title", "table_sha256", "name", "sheets", "stats", "files"],
             "properties": {
+                **WHOLE_BACK,
                 "title": {"type": "string"},
                 "table_sha256": SHA,
                 "name": {"type": "string"},

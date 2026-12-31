@@ -174,7 +174,7 @@ TYPES_212 = ["text", "integer", "number", "money", "percent", "date", "bool", "p
 
 
 WHOLE_213 = {'type': 'array', 'maxItems': 1000, 'x-mengos-data': True, 'items': {'type': 'object', 'required': ['name', 'value'], 'additionalProperties': False, 'properties': {'name': {'type': 'string', 'maxLength': 200}, 'value': {'anyOf': [{'type': ['string', 'number', 'boolean', 'null']}, {'type': 'object', 'required': ['$expr'], 'additionalProperties': False, 'properties': {'$expr': {'type': 'string', 'minLength': 1, 'maxLength': 500}}}]}}}}
-ITEMS_213 = {'id': '$id', 'columns': {'at': '/table/columns', 'title': 'title'}, 'product': '/table/title', 'note': '/table/note', 'whole': {'at': '/table/whole', 'name': 'name', 'value': 'value'}}
+ITEMS_213 = {'id': '$id', 'columns': {'at': '/table/columns', 'title': 'title'}, 'product': '/table/title', 'note': '/table/note', 'whole': {'at': '/table/whole', 'name': 'name', 'value': 'value'}, 'list': '/table/list_name'}
 
 
 def strip_213(node):
@@ -185,7 +185,8 @@ def strip_213(node):
             if k == "x-mengos-items" and v == ITEMS_213:
                 continue
             if k == "properties" and isinstance(v, dict) and v.get("whole") == WHOLE_213:
-                v = {kk: vv for kk, vv in v.items() if kk != "whole"}
+                assert v.get("list_name") == {"type": "string", "maxLength": 200}
+                v = {kk: vv for kk, vv in v.items() if kk not in ("whole", "list_name")}
             out[k] = strip_213(v)
         return out
     if isinstance(node, list):

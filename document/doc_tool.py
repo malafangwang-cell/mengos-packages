@@ -211,7 +211,10 @@ def doc_build(payload, workdir=None):
     extra = _formats(payload, BUILD_EXTRA, ["docx"])
     outline = [{"id": o.sec.id, "level": o.sec.level, "number": o.number, "heading": o.sec.heading,
                 "words": o.words, "words_total": o.words_total} for o in a.sections]
+    from model import input_whole
+    back = input_whole(payload)          # 17 TL-30n：照声明并进来的那种写法才交回整份入参，只给引擎用
     return {
+        **({"input_whole": back[0], "input_whole_from": back[1]} if back is not None else {}),
         "title": a.doc.title, "kind": a.doc.kind, "doc_sha256": a.sha, "name": name,
         "outline": outline, "stats": a.stats, "trace": a.trace, "warnings": _warnings(a),
         "blocks": block_list(a),
