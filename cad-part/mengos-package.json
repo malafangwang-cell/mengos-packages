@@ -1,11 +1,11 @@
 {
   "package": "cad-part",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "publisher": "mengos",
   "scope": "public",
   "title": "零件建模规范",
   "summary": "产出单个零件的三维模型时用。不管多个零件的装配。",
-  "content_hash": "fdbf95643cb7d263c24f0bb76dc14655b29777309be4277b8ae55e62e9b3400c",
+  "content_hash": "4f77f53f1ef009203207bda2d01a79ec5d2c890da83eb8fef0bf68c08fca6a26",
   "types": [],
   "tools": [],
   "tools_lock": {
@@ -20,5 +20,16 @@
   ],
   "for": [
     "cad_part"
+  ],
+  "norm_marks": [
+    {
+      "norms": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "for": "cad_part"
+    }
   ]
 }
