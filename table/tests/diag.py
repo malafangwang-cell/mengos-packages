@@ -173,8 +173,29 @@ INTAKE_212 = {"media_types": ["image/png"], "max_bytes": 5 * 1024 * 1024, "max_t
 TYPES_212 = ["text", "integer", "number", "money", "percent", "date", "bool", "picture"]
 
 
+WHOLE_213 = {'type': 'array', 'maxItems': 1000, 'x-mengos-data': True, 'items': {'type': 'object', 'required': ['name', 'value'], 'additionalProperties': False, 'properties': {'name': {'type': 'string', 'maxLength': 200}, 'value': {'anyOf': [{'type': ['string', 'number', 'boolean', 'null']}, {'type': 'object', 'required': ['$expr'], 'additionalProperties': False, 'properties': {'$expr': {'type': 'string', 'minLength': 1, 'maxLength': 500}}}]}}}}
+ITEMS_213 = {'id': '$id', 'columns': {'at': '/table/columns', 'title': 'title'}, 'product': '/table/title', 'note': '/table/note', 'whole': {'at': '/table/whole', 'name': 'name', 'value': 'value'}}
+
+
+def strip_213(node):
+    """2.13.0（17 TL-30n 收逐项数据的声明）：去掉 table 多收的 whole 和 rows 上的声明，写法要正好是这样，差一点就不去。"""
+    if isinstance(node, dict):
+        out = {}
+        for k, v in node.items():
+            if k == "x-mengos-items" and v == ITEMS_213:
+                continue
+            if k == "properties" and isinstance(v, dict) and v.get("whole") == WHOLE_213:
+                v = {kk: vv for kk, vv in v.items() if kk != "whole"}
+            out[k] = strip_213(v)
+        return out
+    if isinstance(node, list):
+        return [strip_213(x) for x in node]
+    return node
+
+
 def strip_212(node):
-    """2.12.0：去掉格里放图加的几处（pictures、列类型 picture、收图声明），写法要正好是这样，差一点就不去。"""
+    """2.12.0：去掉格里放图加的几处（pictures、列类型 picture、收图声明），写法要正好是这样，差一点就不去。2.13.0 加的先去掉。"""
+    node = strip_213(node)
     if isinstance(node, dict):
         out = {}
         for k, v in node.items():

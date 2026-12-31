@@ -212,6 +212,10 @@ def test_whole_mode_schema_equals_1_2_5_schema_plus_section_id():
     assert doc["properties"].pop("gaps")["items"]["required"] == ["id", "text"]
     assert GAPS_SENTENCE_2_6 in doc["description"]
     doc["description"] = doc["description"].replace(GAPS_SENTENCE_2_6, "")
+    # 2.7.0 有意的改动（17 TL-30n）：节多收 fields、doc 多收 note 和 whole，sections 上写收逐项数据的声明。还原这几处再比。
+    assert doc["properties"]["sections"].pop("x-mengos-items")["id"] == "id"
+    assert sec["properties"].pop("fields") == doc["properties"].pop("whole")
+    assert doc["properties"].pop("note") == {"type": "string", "maxLength": 20000}
     assert sha(canonical_json(folded).encode()) == V125_BUILD_INPUT_SCHEMA_SHA256
 
 

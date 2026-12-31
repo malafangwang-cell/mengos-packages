@@ -400,6 +400,14 @@ PICTURES = {"type": "array", "maxItems": 50, "description": CARD_PICTURES, "item
 PICTURE_INTAKE = {"media_types": ["image/png"], "max_bytes": 5 * 1024 * 1024, "max_total_bytes": 80 * 1024 * 1024, "max_count": 50}
 
 
+# 2.13.0（17 TL-30n 收逐项数据的声明，负责人 2026-12-31 签）：不属于哪一行的整体结果收在 whole（工具另起一张表）；声明只写在出成品那件的单张表 rows 上
+WHOLE_PAIRS = {"type": "array", "maxItems": 1000, "x-mengos-data": True,
+               "items": {"type": "object", "required": ["name", "value"], "additionalProperties": False,
+                         "properties": {"name": {"type": "string", "maxLength": 200}, "value": CELL}}}
+ITEMS_DECL = {"id": ID_KEY, "columns": {"at": "/table/columns", "title": "title"}, "product": "/table/title", "note": "/table/note",
+              "whole": {"at": "/table/whole", "name": "name", "value": "value"}}
+
+
 def table_def(build=False):
     """build=True：table.build 的贡献型定义；否则核对与导出用的 1.x 定义（逐键同 1.0.1）。"""
     rows = ROWS_BUILD if build else ROWS
@@ -433,6 +441,8 @@ def table_def(build=False):
         "sheet_order": {"type": "array", "maxItems": 20, "items": SHEET_ID, "description": "表的次序（表 id 的数组）；没列进去的表排在后面"},
         "pictures": PICTURES,
         **sheet_props,
+        **({"rows": {**rows, "x-mengos-items": ITEMS_DECL}} if build else {}),
+        "whole": WHOLE_PAIRS,
         "sources": {"type": "array", "maxItems": 100, "items": {"type": "string", "maxLength": 1000}},
         "assumptions": {"type": "array", "maxItems": 100, "items": {"type": "string", "maxLength": 1000}},
     }
@@ -860,7 +870,7 @@ for _u in (BUILD, CHECK, EXPORT):
 
 REG = {
     "family": "table",
-    "family_version": "2.2.0",
+    "family_version": "2.3.0",
     "lock_hash": "",
     "note": ("字段严格按 kernel-spec 17 章 TL-6；族名在顶层 family，由引擎下发到各件。cost 的 latency 与 timeout 单位为毫秒，price 为每次调用的平台计价单位。"
              "选择金样（TL-12 ⑥）是认证材料，在 selection_cases.json。类型由本包的 mengos-package.json 声明、经安装器入册（TL-25）；verdict 为平台类型。"

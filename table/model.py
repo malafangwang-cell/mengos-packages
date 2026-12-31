@@ -539,10 +539,28 @@ ID_TITLE = re.compile(r"(编号|序号|代号|代码|编码|号码|图号|料号
 ID_LOOK = re.compile(r"^(0\d+(\.\d+)?|\d+\.\d*0|\d+(\.\d+){2,})$")     # 前导零、小数点后有末尾零、两个以上小数点
 
 
+def _with_whole(raw):
+    """不属于哪一行的整体结果（合计这类）：单张表另起一张“整体”。"""
+    if "sheets" in raw:
+        raise BadInput("whole 只用于单张表的写法；写了 sheets 的，自己加一张表", "table.whole")
+    whole = raw["whole"]
+    if not isinstance(whole, list) or any(not isinstance(x, dict) or set(x) != {"name", "value"} for x in whole):
+        raise BadInput("whole 写成 [{name, value}]", "table.whole")
+    top = {k: v for k, v in raw.items() if k in ("schema", "title", "subtitle", "notice", "lang", "meta", "sources", "assumptions")}
+    rest = {k: v for k, v in raw.items() if k not in top and k != "whole"}
+    if not whole:
+        return {**top, **rest}
+    return {**top, "sheets": [{"id": "items", "name": "明细", **rest},
+                             {"id": "whole", "name": "整体", "columns": [{"title": "项目"}, {"title": "值"}],
+                              "rows": [{"$id": f"w{i + 1}", "项目": x["name"], "值": x["value"]} for i, x in enumerate(whole)]}]}
+
+
 def normalize(raw, build=False) -> Table:
     """build=True 只给 table.build：被引用列须写 type、无行的表给警告（2.0.0）。核对与导出收的是表对象，照 1.x 口径。"""
     if not isinstance(raw, dict):
         raise BadInput("table 应当是 JSON 对象：{title, sheets:[…]}，或单张表 {title, columns, rows}", "table")
+    if "whole" in raw:
+        raw = _with_whole(raw)
     _allowed(raw, TABLE_KEYS, "table")
     if raw.get("schema") not in (None, SCHEMA):
         raise BadInput(f"schema 只能是 {SCHEMA}", "table.schema")

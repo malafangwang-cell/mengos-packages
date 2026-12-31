@@ -560,8 +560,42 @@ def _requirement(v, where):
 
 
 # ---------------------------------------------------------------- 入口
+def _with_items(raw):
+    """章节的 fields（名称、值）排成一张“栏目、内容”表，长的写在表后面；note 是最前面的“说明”一节，whole 是最后的“整体”一节。"""
+    if not isinstance(raw, dict) or not isinstance(raw.get("sections"), list):
+        return raw
+    if "note" not in raw and "whole" not in raw and not any(isinstance(s, dict) and "fields" in s for s in raw["sections"]):
+        return raw
+    def pairs(v, w):
+        if not isinstance(v, list) or any(not isinstance(x, dict) or set(x) != {"name", "value"} for x in v):
+            raise BadInput(f"{w} 写成 [{{name, value}}]", w)
+        return v
+    raw = dict(raw)
+    note, whole = raw.pop("note", None), pairs(raw.pop("whole", []), "doc.whole")
+    secs = list(raw["sections"]) + ([{"id": "whole", "heading": "整体", "fields": whole}] if whole else [])
+    tables, out = list(raw.get("tables") or []), []
+    for i, s in enumerate(secs):
+        if isinstance(s, dict) and "fields" in s:
+            s = dict(s)
+            long = lambda v: isinstance(v, str) and (len(v) > 80 or "\n" in v)                 # noqa: E731
+            fs = pairs(s.pop("fields"), f"doc.sections[{i}].fields")
+            short = [f for f in fs if not long(f["value"])]
+            parts = [s["body"]] if s.get("body") else []
+            if short:
+                tid = f"f{i + 1}"
+                tables.append({"id": tid, "caption": s.get("heading"), "columns": ["栏目", "内容"], "rows": [[f["name"], f["value"]] for f in short]})
+                parts.append(f"[[tab:{tid}]]")
+            s["body"] = "\n\n".join(parts + [f"**{f['name']}**\n\n{f['value']}" for f in fs if long(f["value"])])
+        out.append(s)
+    raw["sections"] = ([{"id": "note", "heading": "说明", "body": note}] if note else []) + out
+    if tables:
+        raw["tables"] = tables
+    return raw
+
+
 def normalize(raw) -> Doc:
     """把输入收成规范模型。兼容旧契约 {title, sections:[{heading, body}]}：缺的 id、level 取缺省。"""
+    raw = _with_items(raw)
     _obj(raw, "doc", TOP_KEYS, ("title", "sections"))
     if raw.get("schema") is not None and raw["schema"] != SCHEMA:
         raise BadInput(f"doc.schema 只能是 {SCHEMA}", "doc.schema")
